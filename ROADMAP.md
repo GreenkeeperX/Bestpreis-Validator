@@ -84,7 +84,8 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 
 ## 0.7 – Recherche und Alternativen (P1/P2)
 - [ ] P0: einfache Alternativen, Notizen, klickbare Quellen-/Testlinks und offene Recherchefragen direkt am Vorhaben.
-- [ ] P2: optionale gewichtete Vergleichskriterien, technische Eigenschaftstabellen und ausführliche Tests; nur vorhandene belegte Daten nutzen, keine Pflichtadapter je Produktkategorie.
+- [ ] P1: Bei regulären Abrufen vorhandene zusätzliche Produktmetadaten generisch mit erfassen (Eigenschaften, Beschreibungen, Bewertungen, Testlinks), mit Herkunft, Einheiten, Variante und Aktualität; Aufwand/Speicher/Rechte begrenzen. Zusatzdaten in einklappbaren Details, Tooltips oder Hover-Karten statt in Pflichtspalten der Vorhabenübersicht. Keine Pflichtadapter je Produktkategorie.
+- [ ] P2: optionale gewichtete Vergleichskriterien, ausführliche Tests und Spezialrecherche; nur vorhandene belegte Daten nutzen.
 - [ ] Optionale Netzdiagramme (P2) ausschließlich bei geeigneten, vergleichbaren, ausreichend belegten und transparent normalisierten Kriterien, insbesondere aus gezielter Recherche; fehlende Werte nicht als null oder Schätzung ausgeben. Ohne geeignete Daten Tabellen/Balken oder keine Bewertung. Kein Pflichtbestandteil von Hover-Karten und kein Blocker für die Grundanwendung.
 - [ ] P2: Rechercheaufträge mit Quellen, strukturiertem Import und Vorschau; KI optional.
 
