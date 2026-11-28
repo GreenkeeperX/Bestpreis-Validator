@@ -50,7 +50,7 @@ python3 tools/web_preview.py
 
 Öffne http://127.0.0.1:8788 im Browser. Beenden mit Strg+C. Andere lokale Ports: `--port 8790`. Die Vorschau bindet ausschließlich an 127.0.0.1; keine LAN-Freigabe, kein Reverse-Proxy-Betrieb, keine Benutzeranmeldung. Nur für vertrauenswürdige lokale Testumgebung. Eigene Datenbank `data/web-preview.sqlite` (optional `--db PFAD`); keine produktiven Originaldaten verwenden. Zentraler Web-Schema-Migrationspfad mit automatischer Vorab-Sicherung bestehender unterstützter Datenbanken; reale Abnahme bleibt offen.
 
-Funktionen: Kaufwünsche anlegen, ändern, suchen/filtern, archivieren/wiederherstellen; Notizen, Kaufabsicht, Recherche, Zielpreis. Unter **Einlesen** URLs zeilenweise oder CSV-Inhalt (Kopfzeile `title,url` oder `url`, Komma als Trennzeichen) einfügen, Quelle benennen, Vorschau prüfen und bestätigen. Maximal 100 Links je Import. Keine Webseiten werden abgerufen. Identische URLs werden beim erneuten Import übersprungen (keine Änderung vorhandener Wünsche); unterschiedliche Varianten-URLs bleiben getrennt. Noch keine Produktidentifikation oder Zusammenführung mehrerer Herkunftslisten.
+Funktionen: Kaufwünsche anlegen, ändern, suchen/filtern, archivieren/wiederherstellen; Notizen, Kaufabsicht, Recherche, Zielpreis. Unter **Einlesen** URLs zeilenweise oder CSV-Inhalt (Kopfzeile `title,url` oder `url`, Komma als Trennzeichen) einfügen, Quelle benennen, Vorschau prüfen und bestätigen. Bis 2.000 Listeneinträge je Import, 100 Links je Bestätigung. Keine Webseiten werden abgerufen. Identische URLs werden beim erneuten Import übersprungen (keine Änderung vorhandener Wünsche); unterschiedliche Varianten-URLs bleiben getrennt. Noch keine Produktidentifikation oder Zusammenführung mehrerer Herkunftslisten.
 
 Tests: `python3 tools/test_web_preview.py`. Keine echten Wunschlisten oder Zugangsdaten in Git speichern.
 
@@ -101,7 +101,7 @@ Tests: `python3 tools/test_lifecycle.py`.
 
 ### Mehrere Quellen pro Vorhaben (experimentell)
 
-Unter **Einlesen** Links wie bisher einfügen; bekannte URLs erhalten bei eindeutiger Zuordnung weitere Herkunftslabels, ohne Titel, Zielpreis, Notizen oder Lebenszyklus zu verändern. In den Vorhabendetails **Links diesem Vorhaben zuordnen** öffnen, Quelle/Liste und URLs oder CSV eingeben, Vorschau prüfen und bestätigen. Eine URL darf bewusst mehreren Vorhaben zugeordnet sein; vorhandene Zuordnungen bleiben erhalten. Ein allgemeiner Import einer mehrfach zugeordneten URL wird als mehrdeutig angezeigt und übersprungen. Bei geänderter Zuordnung oder Revision seit der Vorschau wird der ganze Import abgelehnt. Die Detailansicht zeigt Herkunft und Zeitpunkt, paginiert in 50 Belegen.
+Unter **Einlesen** Links wie bisher einfügen; bekannte URLs erhalten bei eindeutiger Zuordnung weitere Herkunftslabels, ohne Titel, Zielpreis, Notizen oder Lebenszyklus zu verändern. In den Vorhabendetails **Links diesem Vorhaben zuordnen** öffnen, Quelle/Liste und URLs oder CSV eingeben, Vorschau prüfen und bestätigen. Eine URL darf bewusst mehreren Vorhaben zugeordnet sein; vorhandene Zuordnungen bleiben erhalten. Ein allgemeiner Import einer mehrfach zugeordneten URL wird als mehrdeutig angezeigt und übersprungen. Bei geänderter Zuordnung oder Revision eines ausgewählten Links seit der Vorschau wird die aktuelle Bestätigung abgelehnt; bereits bestätigte Seiten bleiben erhalten. Die Detailansicht zeigt Herkunft und Zeitpunkt, paginiert in 50 Belegen.
 
 Additive, versionierte Quellenkomponente; die ursprüngliche Importtabelle bleibt erhalten, ihre bestehenden Belege werden einmalig transaktional übernommen. Backup prüft die Vollständigkeit der ursprünglichen Belege. Zentraler Web-Migrationspfad und automatische Vorab-Sicherung vorhanden, kein Rückwärtskompatibilitätsversprechen für ältere Webversionen. Vor Upgrade eine Kopie/Sicherung erstellen, weiterhin nur Testdaten verwenden. Kein Live-Abruf, keine privaten Portaladapter, keine automatische Produktzuordnung oder Entfernung von Quellen; generischer Dateiimport siehe unten.
 
@@ -134,6 +134,14 @@ Unter **Einstellungen** stehen Quellen und ihr geplanter Zugriffsweg. Auf ausdr�
 Die lokale HTML-Extraktionsprobe (bis 50.000 UTF-8-Bytes) nutzt den vorhandenen Extraktor; nur Anzahl unbestätigter Kandidaten, EUR, Versand, Kennung und Hinweise, keine Speicherung/Live-Verifikation. Keine privaten HTML-Inhalte einfügen. Neue Web-Schemaversion 2 migriert v1 mit Vorab-Sicherung.
 
 Tests: `python3 tools/test_source_registry.py`. CI 46092029988: 118 Tests je Python 3.12/3.13; Netzwerkresultate simuliert.
+
+### Browserexport und einzelne Importzeilen (experimentell)
+
+Unter **Einlesen → Browserexport (Bookmarklet)** die Adresse kopieren und in Firefox/Chromium ein eigenes Lesezeichen mit dieser Adresse erstellen. Auf der eigenen Geizhals-, Idealo- oder Amazon-Wunschliste den gewünschten Bereich markieren und das Lesezeichen anklicken. Ohne Markierung erst die Prüfung aller sichtbaren Links bestätigen. Das Bookmarklet untersucht ausschließlich aktuell sichtbare Produkt-Linkelemente auf dem unterstützten HTTPS-Host und erzeugt nach einer zweiten Bestätigung eine lokale JSON-Datei; kein Abruf, Login, Cookie-/Speicherzugriff oder direkter Transfer. Bekannte Trackingparameter werden entfernt, nur eng begrenzte bekannte Selektoren erhalten; unbekannte Parameter und Fragmente werden abgewiesen. Es lädt keine weiteren Listenseiten und kann Empfehlungen enthalten. Keine vollständige Datenschutzgarantie, nur auf vertrauenswürdigen eigenen Seiten verwenden und Datei/Vorschau kontrollieren. In der lokalen Anwendung die JSON-Datei einlesen und das Herkunftslabel selbst wählen. Browser-/Portal-Praxistest offen.
+
+In der Vorschau einzelne Links markieren und **Nur markierte Links übernehmen** wählen, alternativ **Alle Links dieser Seite bestätigen**. Nicht ausgewählte Links zählen als bewusst übersprungen; keine Auswahl führt zu keiner Änderung. Die gesamte Seite oder der Rest kann weiterhin übersprungen/abgebrochen werden. Jede Bestätigung ist einmalig; Konflikte verlangen neue Vorschau. Vorschau weiterhin flüchtig, kein Importjournal oder Undo.
+
+Tests: `python3 tools/test_import_selection.py`, `node --test tools/test_browser_export.js` (Node nur für Entwicklungstests).
 
 ## Datenschutz
 

@@ -36,3 +36,5 @@ jobs:
       - run: python tools/test_web_schema.py
       - run: python tools/test_source_registry.py
       - run: python tools/test_portal_import.py
+      - run: python tools/test_import_selection.py
+      - run: node --test tools/test_browser_export.js

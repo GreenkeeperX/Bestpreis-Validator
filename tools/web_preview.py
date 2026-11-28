@@ -19,6 +19,7 @@ from wish_store import add_wish
 from source_links import checked_url, plan_import, import_rows
 from list_import import parse_list, read_upload, ImportInputError
 from portal_links import product_key, key_label
+from browser_export import bookmarklet
 from collections import Counter
 from wish_lifecycle import list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
 from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
@@ -144,6 +145,18 @@ def decision_panel(db,w,token):
     return body+'</details>'
 
 
+def browser_export_panel():
+    return ('<details><summary>Browserexport (Bookmarklet, experimentell)</summary>'
+            '<p>Ein neues Browser-Lesezeichen anlegen und den folgenden Code als Adresse speichern. '
+            'Eigene Wunschliste auf Geizhals, Idealo oder Amazon öffnen, gewünschten Bereich markieren und das Lesezeichen anklicken. '
+            'Ohne Markierung wird vor dem Export aller sichtbaren Links nachgefragt. '
+            'Bekannte Trackingparameter werden entfernt, unbekannte Parameter und Fragmente führen zur Ablehnung des Links. '
+            'Keine Cookies, Kontodaten, Hintergrundabrufe oder direkte Übertragung an das Tool. '
+            'Die erzeugte JSON-Datei lokal unter Einlesen hochladen und die Vorschau prüfen. '
+            'Nur aktuell vorhandene sichtbare Links; kein Nachladen. Browser-/Portal-Abnahme offen.</p>'
+            f'<label>Bookmarklet-Adresse<textarea readonly rows="4">{esc(bookmarklet())}</textarea></label></details>')
+
+
 def import_form(token, wish=None):
     target=''
     if wish is not None:
@@ -239,7 +252,8 @@ def make_server(path,port=0):
             chosen=db.execute('SELECT title FROM wishes WHERE id=?',(target[0],)).fetchone()
             body+=f'<p>Explizite Zuordnung zu #{target[0]}: {esc(chosen[0])}. Andere Zuordnungen bleiben erhalten.</p>'
         keys=Counter(product_key(r[0]) for r in rows)
-        for (url,title,source),owners in zip(page_rows,planned):
+        body+=f'<form method="post" action="/commit-selected"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="key" value="{key}"><p>Nur markierte Links übernehmen oder die ganze Seite ausdrücklich bestätigen.</p>'
+        for index,((url,title,source),owners) in enumerate(zip(page_rows,planned)):
             if target is not None:
                 status='Zuordnen / Herkunft ergänzen'
                 if any(o[0]!=target[0] for o in owners):
@@ -250,7 +264,7 @@ def make_server(path,port=0):
                 status='Bereits importiert – Herkunft ggf. ergänzen'
             else:
                 status='Neu – neues Vorhaben'
-            body+=f'<article>{esc(title)}<p>{esc(url)}</p><small>{esc(source)} · {esc(status)}</small>'
+            body+=f'<article><label><input type="checkbox" name="include" value="{index}"> {esc(title)}</label><p>{esc(url)}</p><small>{esc(source)} · {esc(status)}</small>'
             identity=product_key(url)
             if identity:
                 body+=f'<p><small>{esc(key_label(url))}</small></p>'
@@ -259,7 +273,7 @@ def make_server(path,port=0):
             for wid,rev,name,archived,state in owners:
                 body+=f'<p><a href="/wish?id={wid}">#{wid} {esc(name)}</a> · {STATES[state]}{" · Archiviert" if archived else ""}</p>'
             body+='</article>'
-        body+=f'<form method="post" action="/commit"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="key" value="{key}"><button>Import bestätigen (diese Seite)</button></form>'
+        body+='<button>Nur markierte Links übernehmen</button> <button formaction="/commit">Alle Links dieser Seite bestätigen</button></form>'
         for action,label in [("/import-skip","Diese Seite überspringen"),("/import-cancel","Rest abbrechen")]:
             body+=f'<form method="post" action="{action}"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="key" value="{key}"><button>{label}</button></form>'
         return body
@@ -318,7 +332,7 @@ def make_server(path,port=0):
                                 body+=f'<a href="/now?{esc(urlencode(dict(intent=intent,offset=off)))}">{label}</a> '
                         return self.reply(body)
                     if p.path=='/import':
-                        return self.reply('<h2>Links einlesen</h2>'+import_form(token))
+                        return self.reply('<h2>Links einlesen</h2>'+browser_export_panel()+import_form(token))
                     if p.path=='/wish':
                         wid=int(q.get('id',['0'])[0])
                         w=db.execute('SELECT * FROM wishes WHERE id=?',(wid,)).fetchone()
@@ -391,8 +405,9 @@ def make_server(path,port=0):
                     f=read_upload(self.headers.get('Content-Type'),self.rfile.read(n))
                     fields={}
                 elif self.path!='/preview-file' and kind=='application/x-www-form-urlencoded':
-                    fields=parse_qs(self.rfile.read(n).decode('utf-8'),keep_blank_values=True,max_num_fields=60)
-                    if any(len(v)!=1 for k,v in fields.items() if not (self.path=='/bulk' and k=='selection')):
+                    max_fields=105 if self.path in ('/commit','/commit-selected') else 60
+                    fields=parse_qs(self.rfile.read(n).decode('utf-8'),keep_blank_values=True,max_num_fields=max_fields)
+                    if any(len(v)!=1 for k,v in fields.items() if not (self.path=='/bulk' and k=='selection') and not (self.path in ('/commit','/commit-selected') and k=='include')):
                         raise ValueError('Doppelte Formularfelder')
                     f={k:v[0] for k,v in fields.items()}
                 else:
@@ -452,27 +467,45 @@ def make_server(path,port=0):
                         if target is not None and len(rows)>IMPORT_PAGE:
                             raise ImportInputError('Direkte Zuordnung zu einem Vorhaben: höchstens 100 Links pro Import.')
                         return self.reply(preview_page(db,rows,stats,target))
-                    if self.path in ('/commit','/import-skip','/import-cancel'):
+                    if self.path in ('/commit','/commit-selected','/import-skip','/import-cancel'):
                         with lock:
-                            preview=previews.pop(f.get('key',''),None)
-                        if preview is None:
-                            return self.reply('Vorschau abgelaufen oder bereits verwendet',409)
-                        rows,stats,target,offset,progress,planned=preview
-                        page_rows=rows[offset:offset+IMPORT_PAGE]
+                            preview=previews.get(f.get('key',''))
+                            if preview is None:
+                                return self.reply('Vorschau abgelaufen oder bereits verwendet',409)
+                            rows,stats,target,offset,progress,planned=preview
+                            page_rows=rows[offset:offset+IMPORT_PAGE]
+                            picked=fields.get('include',[])
+                            if self.path in ('/commit','/commit-selected'):
+                                if any(not re.fullmatch(r'0|[1-9][0-9]?',x) for x in picked):
+                                    raise ValueError('invalid selection')
+                                indices=[int(x) for x in picked]
+                                if len(indices)!=len(set(indices)) or any(i>=len(page_rows) for i in indices):
+                                    raise ValueError('invalid selection')
+                                if self.path=='/commit-selected' and not indices:
+                                    return self.reply('Keine Links markiert. Bitte zur Vorschau zurückkehren.',400)
+                            previews.pop(f.get('key',''))
+                        page_count=len(page_rows)
                         if self.path=='/import-cancel':
                             return self.reply(f'<h2>Rest abgebrochen</h2><p>{progress[0]} neu, {progress[1]} ohne neues Vorhaben, {progress[2]+len(rows)-offset} übersprungen. Bereits bestätigte Seiten bleiben erhalten.</p><a href="/import">Einlesen</a>')
-                        if self.path=='/commit':
+                        if self.path in ('/commit','/commit-selected'):
+                            if self.path=='/commit-selected':
+                                indices=sorted(indices)
+                                chosen_rows=[page_rows[i] for i in indices]
+                                chosen_plan=tuple(planned[i] for i in indices)
+                            else:
+                                chosen_rows,chosen_plan=page_rows,planned
                             try:
-                                new,skipped=import_rows(db,page_rows,target=target,expected=planned)
+                                new,skipped=import_rows(db,chosen_rows,target=target,expected=chosen_plan)
                             except ValueError:
                                 # No commit on stale preview. For global imports offer a new
                                 # preview of the same page, never silently confirm again.
                                 if target is None:
                                     return self.reply(preview_page(db,rows,stats,target,offset,progress,'Zuordnung geändert. Bitte neue Vorschau ausdrücklich bestätigen.'),409)
                                 return self.reply('Zuordnung oder Vorhaben geändert. Bitte neue Vorschau erstellen.',409)
-                            ambiguous=sum(len(o)>1 for o in planned) if target is None else 0
-                            progress=(progress[0]+new,progress[1]+skipped,progress[2])
-                            notice=f'{new} neu, {skipped} ohne neues Vorhaben (davon {ambiguous} mehrdeutig übersprungen). Herkunft und explizite Zuordnungen ggf. ergänzt.'
+                            ambiguous=sum(len(o)>1 for o in chosen_plan) if target is None else 0
+                            unselected=page_count-len(chosen_rows)
+                            progress=(progress[0]+new,progress[1]+skipped,progress[2]+unselected)
+                            notice=f'{new} neu, {skipped} ohne neues Vorhaben (davon {ambiguous} mehrdeutig übersprungen). {unselected} nicht ausgewählt. Herkunft und explizite Zuordnungen ggf. ergänzt.'
                         else:
                             progress=(progress[0],progress[1],progress[2]+len(page_rows))
                             notice=f'{len(page_rows)} Links dieser Seite übersprungen.'
