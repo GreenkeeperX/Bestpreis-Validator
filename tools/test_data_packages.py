@@ -180,6 +180,79 @@ class Tests(unittest.TestCase):
             data=packages.decode(packages.export(db,'personal'),'personal')
             self.assertEqual(data['tables']['wishes'][0][1],'Valid')
 
+    def test_legacy_writes_and_migration_roundtrip(self):
+        from wish_store import add_wish,add_variant,link
+        from store_v2 import connect,update_wish,add_existing_variant
+        from field_validation import MAX_INT
+        old=self.path.with_name('legacy.sqlite')
+        with closing(connect(old)) as db:
+            for title in ('x'*2049,'bad\x00title','\ud800'):
+                with self.assertRaises(ValueError):
+                    add_wish(db,title)
+            for amount in (True,-1,MAX_INT+1):
+                with self.assertRaises(ValueError):
+                    add_wish(db,'Bad',target_cents=amount)
+            self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],0)
+            wid=add_wish(db,'ä'*2048,target_cents=MAX_INT)
+            for field in ('x'*201,'bad\x00field','\ud800'):
+                for args in ((field,'M','D'),('B',field,'D'),('B','M',field)):
+                    with self.assertRaises(ValueError):
+                        add_variant(db,*args)
+            self.assertEqual(db.execute('SELECT count(*) FROM products').fetchone()[0],0)
+            vid=add_variant(db,'B'*200,'M'*200,'D'*200)
+            link(db,wid,vid)
+            pid=db.execute('SELECT product_id FROM variants WHERE id=?',(vid,)).fetchone()[0]
+            for invalid in ('x'*201,'bad\x00description','\ud800'):
+                with self.assertRaises(ValueError):
+                    add_existing_variant(db,pid,invalid)
+            for field,value in (('title','x'*2049),('notes','x'*10001),
+                                ('notes','bad\x00notes'),('title','\ud800'),
+                                ('target_cents',MAX_INT+1)):
+                args=dict(title='Valid',intent='must',research='idea',notes='Keep')
+                args[field]=value
+                with self.assertRaises(ValueError):
+                    update_wish(db,wid,0,**args)
+            row=db.execute('SELECT title,revision,target_cents FROM wishes WHERE id=?',(wid,)).fetchone()
+            self.assertEqual(tuple(row),('ä'*2048,0,MAX_INT))
+            self.assertEqual(db.execute('SELECT count(*) FROM variants').fetchone()[0],1)
+            update_wish(db,wid,0,title='ä'*2048,intent='must',research='idea',notes='n'*10000,target_cents=MAX_INT)
+        with closing(open_web_db(old)) as db:
+            data=packages.decode(packages.export(db,'personal'),'personal')
+            self.assertEqual(data['tables']['wishes'][0][4],'n'*10000)
+        name=packages.restore(old,data)
+        with closing(open_web_db(backups.private_dir(old)/name)) as db:
+            self.assertEqual(inspect(db),2)
+            self.assertEqual(packages.decode(packages.export(db,'personal'),'personal')['tables'],data['tables'])
+
+    def test_decision_timestamp_package_parity(self):
+        from wish_store import add_wish
+        from wish_lifecycle import decide
+        from field_validation import MAX_TIMESTAMP
+        with closing(open_web_db(self.path)) as db:
+            wid=add_wish(db,'Valid')
+            for stamp in (-1,True,1.5,MAX_TIMESTAMP+1):
+                with self.assertRaises(ValueError):
+                    decide(db,[(wid,0)],'archive',now=stamp)
+            self.assertEqual(tuple(db.execute('SELECT revision,archived FROM wishes').fetchone()),(0,0))
+            self.assertEqual(db.execute('SELECT count(*) FROM wish_decisions').fetchone()[0],0)
+            decide(db,[(wid,0)],'archive',now=MAX_TIMESTAMP)
+            data=packages.decode(packages.export(db,'personal'),'personal')
+            self.assertEqual(data['tables']['wish_decisions'][0][-1],MAX_TIMESTAMP)
+        name=packages.restore(self.path,data)
+        with closing(open_web_db(backups.private_dir(self.path)/name)) as db:
+            self.assertEqual(inspect(db),2)
+            self.assertEqual(db.execute('SELECT reviewed_at FROM wish_lifecycle').fetchone()[0],MAX_TIMESTAMP)
+
+    def test_old_nonexportable_text_is_not_repaired(self):
+        from wish_store import add_wish
+        with closing(open_web_db(self.path)) as db:
+            wid=add_wish(db,'Valid')
+            with db:
+                db.execute('UPDATE wishes SET title=? WHERE id=?',('x'*2049,wid))
+            with self.assertRaisesRegex(ValueError,'wishes #1'):
+                packages.export(db,'personal')
+            self.assertEqual(db.execute('SELECT title FROM wishes').fetchone()[0],'x'*2049)
+
     def test_invalid_diagnostic_and_types(self):
         data=json.loads(self.export('sync'))
         data['tables']['source_checks']=[['geizhals','running',100,None,None,160,None,None]]

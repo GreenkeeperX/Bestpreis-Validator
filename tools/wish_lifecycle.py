@@ -1,5 +1,6 @@
 """Versioned additive wish lifecycle, review history and sorted overview."""
 from revision_guard import NEXT_REVISION
+from field_validation import MAX_TIMESTAMP, valid_int
 from manual_prices import included, offer_state, variant_included
 import sqlite3
 import time
@@ -55,6 +56,8 @@ def decide(db, selections, action, now=None):
     if len({w for w,r in selections})!=len(selections):
         raise ValueError('duplicate selection')
     now=int(time.time()) if now is None else now
+    if not valid_int(now,0,MAX_TIMESTAMP):
+        raise ValueError('invalid decision timestamp')
     try:
         db.execute('BEGIN IMMEDIATE')
         for wid,rev in selections:

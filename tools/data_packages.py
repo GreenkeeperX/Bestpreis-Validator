@@ -17,6 +17,7 @@ from source_links import checked_url
 from offer_validation import normalize_gtin
 from manual_prices import MAX_CENTS, PRICE_AUDIT_TABLES, validate_reason, OFFER_AUDIT_TABLES, OFFER_STATES, VARIANT_AUDIT_TABLES
 from list_import import unique_object
+from field_validation import BASE_TEXT_LIMITS, MAX_TIMESTAMP, checked_text, valid_int
 
 MAX_BYTES=4*1024*1024
 MAX_ROWS=70000
@@ -63,7 +64,7 @@ from purchase_planning import TABLES as PLANNING_TABLES, validate as validate_pl
 from personal_budgets import TABLES as BUDGET_TABLES, validate as validate_budget
 from purchase_history import TABLES as HISTORY_TABLES, AUDIT_TABLES as PURCHASE_AUDIT_TABLES, REPLACEMENT_TABLES as PURCHASE_REPLACEMENT_TABLES, validate as validate_purchase
 SEQUENCES={'import_batches','source_changes','organization_labels','organization_changes','reminder_changes','saved_views','personal_budgets','purchase_history'}
-TEXT_LIMIT={'title':2048,'notes':10000,'url':2048,'source':100,'manufacturer':200,'model':200,'description':200,'name':200,
+TEXT_LIMIT={**BASE_TEXT_LIMITS,'url':2048,'source':100,
             'gtin':14,'imported_at':40,'intent':30,'research':30,'state':30,'action':30,'old_state':30,'new_state':30,
             'status':30,'condition':30,'availability':30,'source_id':40,'kind':20,'name_key':240,'due_date':10,'old_date':10,'new_date':10,'view_state':8192,'planned_start':10,'planned_end':10,'scope_key':19,'purchased_on':10,'merchant_text':200,'reason':500}
 TIMES={'created_at','updated_at','decided_at','reviewed_at','observed_at','changed_at','started_at','finished_at','last_success','next_at'}
@@ -146,10 +147,6 @@ def read_upload(content_type,body):
     return result
 
 
-def valid_int(value,low=0,high=2**63-1):
-    return type(value) is int and low<=value<=high
-
-
 def validate_row(table,columns,row):
     if not isinstance(row,list) or len(row)!=len(columns):
         raise ValueError('invalid row shape')
@@ -164,21 +161,18 @@ def validate_row(table,columns,row):
                 raise ValueError('unexpected null')
             continue
         if col in TEXT_LIMIT:
-            if not isinstance(value,str) or len(value)>TEXT_LIMIT[col] or '\x00' in value or (col not in ('notes','merchant_text') and not value.strip()):
-                raise ValueError('invalid text')
+            checked_text(value,TEXT_LIMIT[col],allow_blank=col in ('notes','merchant_text'))
             if col=='url' and checked_url(value)!=value:
                 raise ValueError('invalid URL')
             if col=='gtin' and normalize_gtin(value)!=value:
                 raise ValueError('invalid GTIN')
-            # Reject unpaired surrogate escapes before passing text to SQLite.
-            value.encode('utf-8')
             if col=='imported_at':
                 # SQLite DEFAULT CURRENT_TIMESTAMP is always UTC text.
                 from datetime import datetime
                 if len(value)!=19 or datetime.strptime(value,'%Y-%m-%d %H:%M:%S').strftime('%Y-%m-%d %H:%M:%S')!=value:
                     raise ValueError('invalid import timestamp')
         elif col in TIMES:
-            if not valid_int(value,0,253402300799):
+            if not valid_int(value,0,MAX_TIMESTAMP):
                 raise ValueError('invalid timestamp')
         elif not valid_int(value,1 if col=='id' or col.endswith('_id') or col=='undo_of' else 0):
             raise ValueError('invalid integer')
@@ -251,8 +245,12 @@ def decode(raw,kind):
         count+=len(rows)
         if count>MAX_ROWS:
             raise ValueError('row limit')
-        for row in rows:
-            validate_row(table,columns,row)
+        for index,row in enumerate(rows,1):
+            try:
+                validate_row(table,columns,row)
+            except ValueError as exc:
+                # Report only trusted table name and row number, never private values.
+                raise ValueError(f'invalid package row: {table} #{index}') from exc
     if kind=='sync':
         rows=data['tables']['source_checks']
         if len({r[0] for r in rows})!=len(rows):

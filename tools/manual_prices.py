@@ -5,6 +5,7 @@ from offer_validation import normalize_gtin
 from revision_guard import MAX_REVISION, NEXT_REVISION
 from import_journal import transaction
 from source_links import checked_url
+from field_validation import BASE_TEXT_LIMITS, stripped_text
 
 MAX_CENTS = 99_999_999_999
 MAX_AGE = 86400
@@ -293,14 +294,13 @@ def _init_prices(db):
     db.execute("CREATE INDEX IF NOT EXISTS observation_offer_time ON price_observations(offer_id,observed_at DESC,id DESC)")
 
 
-def text_value(s, limit=200):
-    if not isinstance(s,str) or not s.strip() or len(s.strip())>limit or '\x00' in s:
-        raise ValueError('missing or invalid text')
-    return s.strip()
+def text_value(s, limit=BASE_TEXT_LIMITS['name']):
+    return stripped_text(s,limit)
 
 
 def alternative_fields(manufacturer,model,description,gtin):
-    fields=[text_value(x) for x in (manufacturer,model,description)]
+    fields=[text_value(value,BASE_TEXT_LIMITS[field]) for field,value in
+            zip(('manufacturer','model','description'),(manufacturer,model,description))]
     normalized=normalize_gtin(gtin) if gtin else None
     if gtin and normalized is None:
         raise ValueError('invalid GTIN')

@@ -9,6 +9,7 @@ from contextlib import contextmanager
 
 from offer_validation import normalize_gtin
 from private_files import prepare_database
+from field_validation import BASE_TEXT_LIMITS, checked_text, stripped_text, valid_int
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS wishes (
@@ -92,19 +93,20 @@ def open_db(path):
 
 
 def add_wish(db, title, intent='maybe', research='idea', target_cents=None):
-    if target_cents is not None and (type(target_cents) is not int or target_cents < 0):
+    title = stripped_text(title, BASE_TEXT_LIMITS['title'])
+    if target_cents is not None and not valid_int(target_cents):
         raise ValueError('invalid target price')
     with write_transaction(db):
         return db.execute('INSERT INTO wishes(title,intent,research,target_cents) VALUES (?,?,?,?)',
-                          (title.strip(), intent, research, target_cents)).lastrowid
+                          (title, intent, research, target_cents)).lastrowid
 
 
 def add_variant(db, manufacturer, model, description, gtin=None):
     normalized = normalize_gtin(gtin) if gtin is not None else None
     if gtin is not None and normalized is None:
         raise ValueError('invalid GTIN')
-    if not all(isinstance(v, str) and v.strip() for v in (manufacturer, model, description)):
-        raise ValueError('missing product fields')
+    for field,value in zip(('manufacturer','model','description'),(manufacturer,model,description)):
+        checked_text(value,BASE_TEXT_LIMITS[field])
     with write_transaction(db):
         product_id = db.execute('INSERT INTO products(manufacturer,model) VALUES (?,?)',
                                 (manufacturer, model)).lastrowid

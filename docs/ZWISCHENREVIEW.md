@@ -149,3 +149,26 @@ Etappe 27.9a: R19 Variantenkorrektur CI 46158866520 bestätigt (262 Python + 5 N
 | `tools/private_files.py` | 33ab215 | Implementierung und gezielte statische Prüfung | R17 | CI 46159323335 bestätigt, lokale Abnahme offen |
 
 Stand 27.9a bestätigt: 64 versionierte Dateien, 50 Python, 2 JS, 22 separate Testdateien; web_preview.py 129161 Bytes. Beide CI-Jobs 46159323335 mit je 264 Python + 5 Node erfolgreich (538 Ausführungen). R19-Kernkorrekturen CI-bestätigt, globale GTIN/Identität Etappe 32 und veraltete Korrekturformulare 27.9c bleiben offen. R17-Dateipolitik CI-bestätigt, weitere Integritäts-/Restore-Grenzen offen. Keine Gleichsetzung von Inventar, CI, unabhängiger Prüfung und praktischer Abnahme. Nächster Schwerpunkt R15/R21 (27.9b).
+
+## Etappe 27.9b.1 – Schreib-/Paketparität (R15/R21)
+
+Basis 09ed3e226d6fdabad2946dd533c404fb21470238; CI 46159691994 abgeschlossen, beide Matrixjobs erfolgreich. Gezielter Vergleich, kein abgeschlossener Gesamtdateireview.
+
+| Feld / Pfad | Vorherige Abweichung zur Paketgrenze | Teilkorrektur / Rest |
+|---|---|---|
+| wishes.title / wish_store.add_wish, store_v2.update_wish, Web add/edit | Legacy akzeptiert >2048 Zeichen und NUL (SQLite CHECK prüft nur nichtleer); Paket lehnt ab | gemeinsame Textgrenze, nichtleer nach strip, UTF-8, kein NUL |
+| wishes.notes / store_v2.update_wish, Web | Legacy akzeptiert >10000 oder NUL | gemeinsame Grenze, Leertext erlaubt |
+| products.manufacturer/model, variants.description / Legacy add_variant/add_existing_variant, manuelle Preise | Legacy akzeptiert >200, NUL; Paket lehnt ab | gemeinsame Textgrenzen, bestehende Strip-Semantik beibehalten |
+| wishes.target_cents / Legacy create/edit | bool/negativ bereits abgewiesen, >SQLite MAX_INT erst beim Binden | exakte Integergrenze 0..2^63-1 oder NULL; niedrigere Web-Formulargrenze bleibt; keine Änderung bestehender zulässiger Pakete |
+| wish_lifecycle.reviewed_at, wish_decisions.decided_at / decide | injizierbarer Zeitstempel ungeprüft (negativ oder REAL speicherbar) | exakter int 0..253402300799 vor Writer-Lock |
+| Paketdiagnose | generische Zeilenfehler | Tabellenname und 1-basierte Zeilennummer ohne private Feldwerte |
+
+Isoliertes SQLite-Experiment mit originalen Schemaausschnitten bestätigt Speicherung eines 2049-Zeichen-Titels, eines NUL-Titels und reviewed_at=-1. Kein vollständiger lokaler Projektlauf (DNS/Checkout nicht verfügbar). Neue Regressionen für Legacy-Migration, Grenzwerte, fehlgeschlagene Writes, separate Restore-Rundreise und unveränderten nicht exportierbaren Altbestand; CI ausstehend. Vollsicherungen bleiben bewusst von JSON-Kapazitätsgrenzen und dieser Teilvalidierung getrennt; keine automatische Reparatur. Restprüfung: Importjournal-Statistik/Quellenchecks und Zeitgrenzen, übrige IDs/Revisionen, alle weiteren fachlichen Invarianten, Altbestandsdiagnose und Schema-/Restore-Parität. R15/R21 offen.
+
+| Datei / Komponente | Geprüfte Basis | Prüftiefe | Befunde | Status |
+|---|---|---|---|---|
+| tools/field_validation.py (neu) | 27.9b.1 | gezielte statische Änderung | R15/R21 | CI ausstehend |
+| tools/wish_store.py, tools/store_v2.py | 09ed3e2 | gezielte CRUD-/Schema-Pfade | R15/R21/R23 | Regressionen eingereicht; Vollreview offen |
+| tools/manual_prices.py, tools/web_preview.py | 09ed3e2 | gezielte Textschreibpfade | R21 | CI ausstehend; übrige Pfade offen |
+| tools/wish_lifecycle.py | 09ed3e2 | gezielte Entscheidungsschreibpfade | R15 | CI ausstehend |
+| tools/data_packages.py, tools/test_data_packages.py | 09ed3e2 | Pakettext-/Zeitgrenzen und neue Regressionen | R15/R21 | CI ausstehend, übrige Invarianten offen |

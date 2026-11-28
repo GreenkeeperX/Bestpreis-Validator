@@ -19,6 +19,7 @@ from store_v2 import update_wish
 from web_schema import open_web_db
 from source_registry import SOURCES, STATUSES, check_source, sample_summary
 from wish_store import add_wish
+from field_validation import BASE_TEXT_LIMITS, checked_text, stripped_text
 from source_links import checked_url, plan_import, import_rows, import_conflict
 from list_import import parse_list, read_upload, ImportInputError
 from portal_links import product_key, key_label
@@ -1415,9 +1416,9 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
                         decide(db,pairs,f['action'])
                         return self.redirect('/?archived=1' if f['action'] in ('archive','defer','discard','done') else '/')
                     if self.path in ('/add','/edit'):
-                        title=f['title'].strip()
-                        notes=f.get('notes','')
-                        if not title or len(title)>2048 or len(notes)>10000 or '\x00' in title or '\x00' in notes or f['intent'] not in INTENTS or f['research'] not in RESEARCH:
+                        title=stripped_text(f['title'],BASE_TEXT_LIMITS['title'])
+                        notes=checked_text(f.get('notes',''),BASE_TEXT_LIMITS['notes'],allow_blank=True)
+                        if f['intent'] not in INTENTS or f['research'] not in RESEARCH:
                             raise ValueError('Ungültiger Kaufwunsch')
                         target=price_input(f.get('target',''))
                         if self.path=='/add':
