@@ -65,9 +65,24 @@ def open_db(path):
         if version not in (0, 1):
             raise ValueError('unsupported schema version')
         if version == 0:
-            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' LIMIT 1").fetchone():
-                raise ValueError('refusing to initialize unrelated database')
-            db.executescript('BEGIN IMMEDIATE;\n' + SCHEMA + '\nCOMMIT;')
+            # Initialization also competes with web migration. Re-read after
+            # acquiring the lock; executescript would implicitly commit it.
+            with db:
+                db.execute('BEGIN IMMEDIATE')
+                version = db.execute('PRAGMA user_version').fetchone()[0]
+                if version == 0:
+                    if db.execute("SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' LIMIT 1").fetchone():
+                        raise ValueError('refusing to initialize unrelated database')
+                    statement = ''
+                    for line in SCHEMA.splitlines(keepends=True):
+                        statement += line
+                        if sqlite3.complete_statement(statement):
+                            db.execute(statement)
+                            statement = ''
+                    if statement.strip():
+                        raise ValueError('incomplete legacy schema')
+                elif version != 1:
+                    raise ValueError('unsupported schema version')
         return db
     except BaseException:
         db.close()

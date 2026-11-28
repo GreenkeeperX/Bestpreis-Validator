@@ -167,6 +167,26 @@ class Tests(unittest.TestCase):
             writer.rollback()
         self.assertEqual(self.backups(),[])
 
+    def test_legacy_initialization_rechecks_after_web_wins(self):
+        from wish_store import LegacyConnection
+        path=self.path
+
+        class InterleavedConnection(LegacyConnection):
+            def execute(self,sql,*args):
+                if sql=='BEGIN IMMEDIATE':
+                    # Deterministically interleave a complete competing web
+                    # initialization between the legacy read and writer lock.
+                    with closing(open_web_db(path)):
+                        pass
+                return super().execute(sql,*args)
+
+        with patch('wish_store.LegacyConnection',InterleavedConnection):
+            with self.assertRaisesRegex(ValueError,'unsupported schema version'):
+                open_db(path)
+        with closing(open_web_db(path)) as db:
+            self.assertEqual(inspect(db),2)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],10)
+
     def test_already_open_legacy_connections_cannot_write_after_migration(self):
         self.legacy_v1()
         with closing(open_db(self.path)) as v1, closing(connect(self.path)) as v2:
