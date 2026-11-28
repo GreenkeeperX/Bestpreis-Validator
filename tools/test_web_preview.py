@@ -159,6 +159,45 @@ class Tests(unittest.TestCase):
         for route in ('/','/wish?id=1','/organization','/import','/import-detail?id='+str(bid)):
             self.assertEqual(self.request('GET',route)[0],200)
 
+    def test_server_transient_state_isolation(self):
+        from web_state import ServerState
+        from organization import create
+        first,second=ServerState(self.path),ServerState(self.path)
+        self.assertNotEqual(first.token,second.token)
+        first.staged_package['test']=True
+        first.staged_organization['test']=True
+        self.assertEqual(second.staged_package,{})
+        self.assertEqual(second.staged_organization,{})
+        for name in ('package_lock','organization_lock'):
+            self.assertIsNot(getattr(first,name),getattr(second,name))
+        self.assertEqual(self.add()[0],303)
+        with closing(open_web_db(self.path)) as db:
+            category=create(db,'category','Test')
+        status,_,body=self.post('/organization-bulk-preview',selection='1:0',category=category,project='keep')
+        self.assertEqual(status,200)
+        key=re.search(r'name="key" value="([^"]+)"',body).group(1)
+        other=make_server(self.path)
+        thread=threading.Thread(target=other.serve_forever,daemon=True)
+        thread.start()
+        self.addCleanup(other.server_close)
+        self.addCleanup(thread.join,2)
+        self.addCleanup(other.shutdown)
+        original=self.server
+        try:
+            self.server=other
+            status,_,body=self.request('GET','/')
+            self.assertEqual(status,200)
+            other_csrf=re.search(r'name="csrf" value="([^"]+)"',body).group(1)
+            self.assertNotEqual(other_csrf,self.csrf)
+            self.assertEqual(self.post('/organization-bulk-confirm',key=key)[0],403)
+            self.assertEqual(self.request('POST','/organization-bulk-confirm',{'csrf':other_csrf,'key':key})[0],409)
+        finally:
+            self.server=original
+        self.assertEqual(self.post('/organization-bulk-confirm',key=key)[0],200)
+        self.assertEqual(self.post('/organization-bulk-confirm',key=key)[0],409)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT label_id FROM wish_labels').fetchone()[0],category)
+
     def test_add_edit_archive(self):
         self.assertEqual(self.add()[0],303)
         self.assertIn('110,99',self.request('GET','/')[2])

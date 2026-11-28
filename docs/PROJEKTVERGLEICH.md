@@ -205,3 +205,5 @@ R35/R36: historische Diagnosewerte vor Anzeige und Cool-down-Entscheidung prüfe
 28.1d–f: Fachseiten mit expliziten Abhängigkeiten auslagern, versteckte Closure-Abhängigkeiten wie CSRF-Token als Parameter übergeben, schreibende Vorschau nicht als rein lesenden Renderer ausgeben. Geschwisterprojekte eigenständig bewerten.
 
 28.1g.1: HTTP-Transport und Formulardekodierung von Fachrouting trennen, Requestgrenzen und Sicherheitsheader als explizite Regressionen sichern. Für Geschwisterprojekte eigenständig prüfen; kein verpflichtender gemeinsamer Kern.
+
+28.1g.2: serverlokale transiente Vorschauen und Locks als expliziten Zustand modellieren, nie modulglobal teilen; CSRF und Vorschautoken über zwei Instanzen gegenprüfen. Transport vor Fachrouting; separate Sicherungsrouten mit unveränderten Sicherheitsgrenzen. Geschwisterprojekte eigenständig bewerten.
