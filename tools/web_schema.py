@@ -10,7 +10,8 @@ import sqlite3
 from pathlib import Path
 
 from backup_db import (snapshot, inspect, REQUIRED, PRICE_TABLES,
-                       LIFECYCLE_TABLES, SOURCE_TABLES, WEB_TABLES)
+                       LIFECYCLE_TABLES, SOURCE_TABLES, WEB_TABLES, CHECK_TABLES)
+from source_registry import init_checks
 from manual_prices import init_prices
 from source_links import init_sources
 from wish_lifecycle import init_lifecycle
@@ -18,7 +19,9 @@ from wish_store import SCHEMA
 
 IMPORT_TABLES={'imported_links'}
 COMPLETE=REQUIRED | PRICE_TABLES | LIFECYCLE_TABLES | SOURCE_TABLES | IMPORT_TABLES | WEB_TABLES
-WEB_VERSION=1
+BASE_COMPLETE=COMPLETE
+COMPLETE=BASE_COMPLETE | CHECK_TABLES
+WEB_VERSION=2
 
 
 def table_names(db):
@@ -43,8 +46,11 @@ def check_layout(db, version, tables):
     if tables & SOURCE_TABLES and not IMPORT_TABLES<=tables:
         raise ValueError('missing original import table')
     if tables & WEB_TABLES:
-        if version!=2 or tables!=COMPLETE or [tuple(r) for r in db.execute('SELECT id,version FROM web_schema')]!=[(1,WEB_VERSION)]:
+        marker=[tuple(r) for r in db.execute('SELECT id,version FROM web_schema')]
+        if version!=2 or not ((marker==[(1,1)] and tables==BASE_COMPLETE) or (marker==[(1,WEB_VERSION)] and tables==COMPLETE)):
             raise ValueError('incomplete or unsupported web schema')
+    elif tables & CHECK_TABLES:
+        raise ValueError('orphan source checks')
 
 
 def open_web_db(path):
@@ -68,7 +74,8 @@ def open_web_db(path):
         version=db.execute('PRAGMA user_version').fetchone()[0]
         tables=table_names(db)
         check_layout(db,version,tables)
-        if 'web_schema' not in tables:
+        marker=db.execute('SELECT version FROM web_schema WHERE id=1').fetchone()[0] if 'web_schema' in tables else 0
+        if marker<WEB_VERSION:
             if version!=0:
                 # Back up even an already complete legacy v2 web database before
                 # adding the new marker. No writes have occurred yet.
@@ -90,14 +97,17 @@ def open_web_db(path):
                 db.execute('ALTER TABLE wishes ADD COLUMN revision INTEGER NOT NULL DEFAULT 0')
                 db.execute('CREATE INDEX alternatives_variant ON alternatives(variant_id)')
                 db.execute('PRAGMA user_version=2')
-            db.execute("""CREATE TABLE IF NOT EXISTS imported_links (
-                url TEXT PRIMARY KEY, wish_id INTEGER NOT NULL REFERENCES wishes(id),
-                source TEXT NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
-            init_prices(db,managed=True)
-            init_lifecycle(db,managed=True)
-            init_sources(db,managed=True)
-            db.execute('CREATE TABLE web_schema(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL)')
-            db.execute('INSERT INTO web_schema VALUES(1,?)',(WEB_VERSION,))
+            if marker==0:
+                db.execute("""CREATE TABLE IF NOT EXISTS imported_links (
+                    url TEXT PRIMARY KEY, wish_id INTEGER NOT NULL REFERENCES wishes(id),
+                    source TEXT NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+                init_prices(db,managed=True)
+                init_lifecycle(db,managed=True)
+                init_sources(db,managed=True)
+                db.execute('CREATE TABLE web_schema(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL)')
+                db.execute('INSERT INTO web_schema VALUES(1,1)')
+            init_checks(db)
+            db.execute('UPDATE web_schema SET version=? WHERE id=1',(WEB_VERSION,))
             check_layout(db,2,table_names(db))
             inspect(db)
         db.commit()

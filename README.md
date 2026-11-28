@@ -119,11 +119,19 @@ Tests: `python3 tools/test_list_import.py`.
 
 ### Automatische Vorab-Sicherung und zentraler Web-Schema-Stand
 
-Die lokale Webvorschau benutzt jetzt einen gemeinsamen Migrationspfad: Basis-v1/v2, Import, Preise, Lebenszyklus und Quellen werden in einer SQLite-Transaktion migriert. Die Basis bleibt bei user_version=2; der Web-Versionsmarker web_schema=1 kennzeichnet die zusammenhängende Webmigration. Bei einer bestehenden unterstützten Datenbank ohne diesen Marker entsteht vor Änderungen eine geprüfte SQLite-Sicherung neben der Datenbank: DATEINAME.pre-migration-<Zufall>.sqlite (Dateirechte 0600). Bei Sicherungs-/Migrationsfehlern bricht die Initialisierung ab; die Transaktion wird zurückgerollt. Bestehende unvollständige oder unbekannte Komponenten werden nicht stillschweigend neu angelegt. Neue Web-DBs werden mit 0600 angelegt; bestehende Dateirechte bleiben unverändert. Kein Rückwärtskompatibilitätsversprechen für alte Programme, diese vor Update beenden. Nur vertrauenswürdige lokale Dateien/Testdaten; Migrationen über eigenständige alte CLI-Prototypen nutzen den Web-Schutz nicht.
+Die lokale Webvorschau benutzt jetzt einen gemeinsamen Migrationspfad: Basis-v1/v2, Import, Preise, Lebenszyklus und Quellen werden in einer SQLite-Transaktion migriert. Die Basis bleibt bei user_version=2; der Web-Versionsmarker web_schema=2 kennzeichnet die zusammenhängende Webmigration. Bei einer bestehenden unterstützten Datenbank mit älterem oder ohne diesen Marker entsteht vor Änderungen eine geprüfte SQLite-Sicherung neben der Datenbank: DATEINAME.pre-migration-<Zufall>.sqlite (Dateirechte 0600). Bei Sicherungs-/Migrationsfehlern bricht die Initialisierung ab; die Transaktion wird zurückgerollt. Bestehende unvollständige oder unbekannte Komponenten werden nicht stillschweigend neu angelegt. Neue Web-DBs werden mit 0600 angelegt; bestehende Dateirechte bleiben unverändert. Kein Rückwärtskompatibilitätsversprechen für alte Programme, diese vor Update beenden. Nur vertrauenswürdige lokale Dateien/Testdaten; Migrationen über eigenständige alte CLI-Prototypen nutzen den Web-Schutz nicht.
 
 Wiederherstellung weiterhin in eine **neue** Datei über backup_db.py bei gestoppter Anwendung; keine GUI-Wiederherstellung, kein automatischer Restore-Test und keine automatische Löschung der Vorab-Sicherungen. Reale Migrations-/Mehrprozessabnahme weiterhin offen.
 
 Tests: `python3 tools/test_web_schema.py`.
+
+### Quellenregister und Verbindungstest (experimentell)
+
+Unter **Einstellungen** stehen Quellen und ihr geplanter Zugriffsweg. Auf ausdrücklichen Klick wird für fest hinterlegte öffentliche Hosts DNS/TLS geprüft; nur der Referenzhost example.com erhält einen HTTP-HEAD-Abruf. Keine Portal-HTTP-Abrufe, Login-Daten, importierten URLs oder Wunschdaten. DNS-Adressen werden auf öffentliche Ziele geprüft, numerisch verbunden und TLS-Zertifikate zum ursprünglichen Host validiert; keine Weiterleitung, kein Proxy, ein Verbindungsversuch, 12 Sekunden Worker-Zeitlimit. Globale Laufbegrenzung, mindestens 60 Sekunden Ruhezeit pro Quelle, bei HTTP 403/429 mindestens eine Stunde bzw. längeres Retry-After. Letzter Versuch und letzter Verbindungserfolg bleiben getrennt gespeichert. Noch kein Sammeltest, Verlaufsprotokoll, Zeitplan oder Live-Adapter. Bei Prozessabbruch wird ein veralteter Lauf beim nächsten Test bereinigt.
+
+Die lokale HTML-Extraktionsprobe (bis 50.000 UTF-8-Bytes) nutzt den vorhandenen Extraktor; nur Anzahl unbestätigter Kandidaten, EUR, Versand, Kennung und Hinweise, keine Speicherung/Live-Verifikation. Keine privaten HTML-Inhalte einfügen. Neue Web-Schemaversion 2 migriert v1 mit Vorab-Sicherung.
+
+Tests: `python3 tools/test_source_registry.py`.
 
 ## Datenschutz
 

@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, urlsplit, urlencode
 
 from store_v2 import update_wish
 from web_schema import open_web_db
+from source_registry import SOURCES, STATUSES, check_source, sample_summary
 from wish_store import add_wish
 from source_links import checked_url, plan_import, import_rows
 from list_import import parse_list, read_upload, ImportInputError
@@ -57,7 +58,7 @@ def page(body):
     return ('''<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bestpreis-Validator</title><style>
 :root{color-scheme:light dark;font:16px system-ui}body{max-width:65rem;margin:auto;padding:1rem}nav{display:flex;gap:1rem;flex-wrap:wrap}article,form.panel{border:1px solid #8886;border-radius:.6rem;padding:1rem;margin:1rem 0}label{display:block;margin:.6rem 0}input,select,textarea,button{font:inherit;max-width:100%;box-sizing:border-box;padding:.45rem}input[type=text],textarea{width:100%}textarea{min-height:5rem}button{cursor:pointer}small{opacity:.8}h2{font-size:1.2rem}a{overflow-wrap:anywhere}.line{display:flex;gap:.7rem;flex-wrap:wrap}.line>*{flex:1;min-width:9rem}p{overflow-wrap:anywhere}summary{cursor:pointer}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{padding:.5rem;text-align:left;border-bottom:1px solid #8884;vertical-align:top}th{white-space:nowrap}td.price{white-space:nowrap}.positive{color:#147c47}.negative{color:#b82e38}.review{color:#7950a5}.muted{opacity:.8}@media(prefers-color-scheme:dark){.positive{color:#79d6a1}.negative{color:#ff9299}.review{color:#c4a5ef}}.table-wrap details{min-width:12rem}.compact{font-size:.85rem} </style>
-<header><h1>Bestpreis-Validator</h1><nav><a href="/now">Jetzt</a><a href="/">Vorhaben</a><a href="/?review=1">Zu erledigen</a><a href="/?archived=1">Archiv</a><a href="/import">Einlesen</a></nav><p><small>Lokaler Prototyp · Keine automatischen Preisabfragen</small></p></header>'''+body+'</html>').encode('utf-8')
+<header><h1>Bestpreis-Validator</h1><nav><a href="/now">Jetzt</a><a href="/">Vorhaben</a><a href="/?review=1">Zu erledigen</a><a href="/?archived=1">Archiv</a><a href="/import">Einlesen</a><a href="/settings">Einstellungen</a></nav><p><small>Lokaler Prototyp · Keine automatischen Preisabfragen</small></p></header>'''+body+'</html>').encode('utf-8')
 
 
 def wish_form(token,w=None):
@@ -183,6 +184,34 @@ def wish_table(db,rows,token,params):
     return body+'</tbody></table></div><p class="compact">¹ Niedrigster manuell erfasster vergleichbarer Preis einer hinterlegten Alternative, höchstens 24 Stunden alt; nicht live verifiziert. Variantenpreise in den Einzelheiten.</p>'
 
 
+def settings_panel(db,token):
+    rows={r['source_id']:r for r in db.execute('SELECT * FROM source_checks')}
+    body='<h2>Einstellungen</h2><details open><summary>Betriebsstatus und Quellen</summary><p>Keine aktiven Live-Preisadapter. Verbindungstest nur auf ausdrücklichen Klick: feste öffentliche Hosts, DNS/TLS, HTTP HEAD ausschließlich am Referenzhost example.com. Keine Wunschdaten werden übertragen. Eine Prüfung gleichzeitig, mindestens 60 Sekunden Ruhezeit je Quelle.</p>'
+    body+='<div class="table-wrap"><table><thead><tr><th>Quelle</th><th>Rolle / Zugriff</th><th>Letzter Versuch</th><th>Letzter Verbindungserfolg</th><th>Test</th></tr></thead><tbody>'
+    for sid,source in SOURCES.items():
+        row=rows.get(sid)
+        status=STATUSES.get(row['status'],'Unbekannt') if row else 'Nicht getestet'
+        stamp=lambda v: datetime.fromtimestamp(v,timezone.utc).strftime('%d.%m.%Y %H:%M:%S UTC') if v is not None else '–'
+        label=source_link(source.url,source.name) if source.url else esc(source.name)
+        if source.alias:
+            label+=' · '+source_link(source.alias,'Alias')
+        body+=f'<tr><td>{label}</td><td>{esc(source.role)}<br><small>{esc(source.access)}</small></td><td>{esc(status)}'
+        if row:
+            body+=f'<br><small>{stamp(row["started_at"])} · {row["duration_ms"] if row["duration_ms"] is not None else "–"} ms'
+            if row['http_status'] is not None:
+                body+=f' · HTTP {row["http_status"]}'
+            body+=f'<br>Frühestens erneut: {stamp(row["next_at"])}</small>'
+        body+=f'</td><td>{stamp(row["last_success"]) if row else "–"}</td><td>'
+        if source.mode!='none':
+            body+=f'<form method="post" action="/source-check"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="source_id" value="{sid}"><button>{"HTTP" if source.mode=="http" else "DNS/TLS"} prüfen</button></form>'
+        else:
+            body+='Nicht freigegeben'
+        body+='</td></tr>'
+    body+='</tbody></table></div><p>Verbindungserfolg ist kein Beleg für Listenimport, Preisgenauigkeit oder Nutzungsrechte.</p></details>'
+    body+=f'<details><summary>Lokale HTML-Extraktionsprobe</summary><p>Nur freigegebene lokale Produktseiten-Auszüge ohne private Daten einfügen. Keine Netzabfrage, kein Speichern, kein bestätigter Preis.</p><form method="post" action="/source-sample"><input type="hidden" name="csrf" value="{token}"><label>HTML<textarea name="sample" required maxlength="50000"></textarea></label><button>Extraktion prüfen</button></form></details>'
+    return body
+
+
 def make_server(path,port=0):
     token = secrets.token_urlsafe(32)
     previews = {}
@@ -225,6 +254,8 @@ def make_server(path,port=0):
                 p=urlsplit(self.path)
                 q=parse_qs(p.query)
                 with closing(open_web_db(path)) as db:
+                    if p.path=='/settings':
+                        return self.reply(settings_panel(db,token))
                     if p.path=='/now':
                         offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
                         intent=q.get('intent',[''])[0]
@@ -319,6 +350,16 @@ def make_server(path,port=0):
                 if not secrets.compare_digest(f.get('csrf','').encode('utf-8'),token.encode('ascii')):
                     return self.reply('Ungültige Formularfreigabe',403)
                 with closing(open_web_db(path)) as db:
+                    if self.path=='/source-check':
+                        state=check_source(db,f['source_id'])
+                        if state!='finished':
+                            return self.reply('Verbindungstest läuft bereits oder Ruhezeit aktiv. <a href="/settings">Einstellungen</a>',409)
+                        return self.redirect('/settings')
+                    if self.path=='/source-sample':
+                        if len(f['sample'].encode('utf-8'))>50000:
+                            raise ValueError('sample too large')
+                        result=sample_summary(f['sample'])
+                        return self.reply(f'<h2>Lokale Extraktionsprobe</h2><p>{result["count"]} unbestätigte Kandidaten · {result["eur"]} EUR · {result["shipping"]} mit Versand · {result["identity"]} mit Kennung · {result["issues"]} Hinweise</p><p>Keine Live-Verifikation oder Zuordnung. <a href="/settings">Einstellungen</a></p>')
                     if self.path in ('/decision','/bulk','/priority'):
                         if self.path=='/priority':
                             wid=int(f['id'])

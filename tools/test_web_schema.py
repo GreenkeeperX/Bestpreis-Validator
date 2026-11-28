@@ -51,7 +51,7 @@ class Tests(unittest.TestCase):
         for _ in range(2):
             with closing(open_web_db(self.path)) as db:
                 self.assertEqual(inspect(db),2)
-                self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],1)
+                self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],2)
         self.assertEqual(self.backups(),[])
         self.assertEqual(stat.S_IMODE(self.path.stat().st_mode),0o600)
 
@@ -112,7 +112,7 @@ class Tests(unittest.TestCase):
             with closing(open_web_db(self.path)) as db:
                 return db.execute('SELECT version FROM web_schema').fetchone()[0]
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-            self.assertEqual(list(pool.map(lambda _:run(),range(4))),[1,1,1,1])
+            self.assertEqual(list(pool.map(lambda _:run(),range(4))),[2,2,2,2])
         self.assertEqual(len(self.backups()),1)
 
     def test_wal_migration_includes_committed_data(self):

@@ -34,3 +34,4 @@ jobs:
       - run: python tools/test_source_links.py
       - run: python tools/test_list_import.py
       - run: python tools/test_web_schema.py
+      - run: python tools/test_source_registry.py

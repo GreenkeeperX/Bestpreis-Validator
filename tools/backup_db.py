@@ -13,6 +13,7 @@ REQUIRED = {'wishes','products','variants','alternatives'}
 LIFECYCLE_TABLES = {'lifecycle_component','wish_lifecycle','wish_decisions'}
 SOURCE_TABLES = {'source_component','source_evidence'}
 WEB_TABLES = {'web_schema'}
+CHECK_TABLES = {'source_checks'}
 PRICE_TABLES = {'price_component','merchants','manual_offers','price_observations'}
 
 
@@ -38,8 +39,11 @@ def inspect(db):
             raise ValueError('missing original source evidence')
     if tables & WEB_TABLES:
         expected=REQUIRED | PRICE_TABLES | LIFECYCLE_TABLES | SOURCE_TABLES | WEB_TABLES | {'imported_links'}
-        if version!=2 or not expected<=tables or [tuple(r) for r in db.execute('SELECT id,version FROM web_schema')]!=[(1,1)]:
+        marker=[tuple(r) for r in db.execute('SELECT id,version FROM web_schema')]
+        if version!=2 or not expected<=tables or marker not in ([(1,1)],[(1,2)]) or (marker==[(1,2)])!=(CHECK_TABLES<=tables):
             raise ValueError('incomplete or unsupported web schema')
+    elif tables & CHECK_TABLES:
+        raise ValueError('orphan source checks')
     if [tuple(r) for r in db.execute('PRAGMA integrity_check')] != [('ok',)]:
         raise ValueError('integrity check failed')
     if db.execute('PRAGMA foreign_key_check').fetchone() is not None:
