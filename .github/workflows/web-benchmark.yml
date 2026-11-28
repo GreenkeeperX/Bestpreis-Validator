@@ -4,6 +4,11 @@ on:
   push:
     paths:
       - tools/benchmark_web.py
+      - tools/web_*.py
+      - tools/manual_prices.py
+      - tools/wish_lifecycle.py
+      - tools/purchase_planning.py
+      - tools/personal_budgets.py
       - .github/workflows/web-benchmark.yml
 permissions:
   contents: read

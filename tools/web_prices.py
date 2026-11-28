@@ -34,12 +34,9 @@ def price_panel(db,wid,token,target):
                 body+=f'<details><summary>Preisbeobachtung erfassen</summary><form class="panel" method="post" action="/observation">{hidden}<input type="hidden" name="offer_id" value="{oid}"><input type="hidden" name="offer_revision" value="{o["offer_revision"]}"><input type="hidden" name="variant_revision" value="{data["variant_revision"]}"><label>Artikelpreis (€)<input name="price" inputmode="decimal"></label><label>Versand (€; 0 nur wenn kostenlos)<input name="shipping" inputmode="decimal"></label><label>Verfügbarkeit<select name="availability">{options(AVAILABILITY,"unknown")}</select></label><label>Rabattbedingungen<select name="conditional"><option value="">Unbekannt</option><option value="0">Keine</option><option value="1">Bedingt</option></select></label><button>Beobachtung speichern</button></form></details>'
             else:
                 body+='<p>Keine aktuellen Vergleiche oder neuen Beobachtungen für dieses Angebot.</p>'
-            body+=f'<p><a href="/price-history?wish_id={wid}&amp;offer_id={oid}">Preisverlauf / Beobachtungen korrigieren</a></p>'
-            body+='<details><summary>Letzte 30 Beobachtungen (einschließlich ausgeschlossener)</summary>'
-            for h in history(db,wid,oid):
-                stamp=datetime.fromtimestamp(h['observed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
-                body+=f'<p>{stamp} · Artikel {money(h["price_cents"])} · Versand {money(h["shipping_cents"])} · {AVAILABILITY[h["availability"]]} · Bedingungen: { {None:"unbekannt",0:"keine",1:"bedingt"}[h["conditional"]] }{" · Ausgeschlossen" if h["excluded"] else ""}</p>'
-            body+='</details></article>'
+            body+=f'<p><a href="/price-history?wish_id={wid}&amp;offer_id={oid}">Preisverlauf (auch ausgeschlossene Beobachtungen) / korrigieren</a></p>'
+            # Load original observations only on the dedicated, paginated page.
+            body+='</article>'
         body+='</article>'
     return body
 

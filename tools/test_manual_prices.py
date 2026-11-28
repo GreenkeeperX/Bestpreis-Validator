@@ -193,8 +193,10 @@ class Tests(unittest.TestCase):
         body=self.request('GET','/wish?id=1')[2]
         self.assertIn('Manueller Bestpreis: unbekannt',body)
         self.assertIn('Historisches Tief: unbekannt',body)
-        self.assertIn('Ausgeschlossen',body)
+        self.assertIn('auch ausgeschlossene Beobachtungen',body)
+        self.assertNotIn('Letzte 30 Beobachtungen',body)
         body=self.request('GET','/price-history?wish_id=1&offer_id=1')[2]
+        self.assertIn('Ausgeschlossen',body)
         self.assertIn('&lt;wrong&gt;',body)
         self.assertNotIn('<wrong>',body)
         self.assertIn('Wieder aufnehmen',body)
@@ -519,6 +521,41 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.post('/observation',wish_id=1,offer_id=1,price='1',shipping='0',availability='in_stock',conditional='0')[0],400)
         self.assertEqual(self.post('/variant-state',wish_id=1,id=1,revision=1,excluded=0,reason='Verified',confirm=1)[0],303)
         self.assertIn('Manueller Bestpreis: 1,00',self.request('GET','/wish?id=1')[2])
+
+    def test_history_only_on_request_preserves_full_price_summary(self):
+        import time
+        now=int(time.time())
+        with closing(open_web_db(self.path)) as db:
+            v,w,a,b,c=self.setup_prices(db)
+            record(db,1,a,123,0,'in_stock',False,now-60*3600)
+            for i in range(54):
+                record(db,1,a,9999,0,'in_stock',False,now-(54-i)*3600)
+            bad=record(db,1,a,1,0,'in_stock',False,now-1)
+            change_observation(db,1,bad,0,True,'Excluded sentinel')
+            expected=overview(db,1,v,now)
+            self.assertEqual((expected['best'],expected['low']),(9999,123))
+            before=list(db.iterdump())
+        with patch('web_prices.history',side_effect=AssertionError('history eagerly loaded')):
+            status,_,body=self.request('GET','/wish?id=1')
+        self.assertEqual(status,200)
+        self.assertIn('Manueller Bestpreis: 99,99',body)
+        self.assertIn('Historisches Tief: 1,23',body)
+        self.assertIn(f'/price-history?wish_id=1&amp;offer_id={a}',body)
+        self.assertNotIn('Letzte 30 Beobachtungen',body)
+        self.assertNotIn('Excluded sentinel',body)
+        route=f'/price-history?wish_id=1&offer_id={a}'
+        status,_,first=self.request('GET',route)
+        self.assertEqual(status,200)
+        self.assertIn('Excluded sentinel',first)
+        self.assertIn('Ausgeschlossen',first)
+        self.assertIn('offset=50',first)
+        self.assertNotIn('Artikel: 1,23',first)
+        status,_,second=self.request('GET',route+'&offset=50')
+        self.assertEqual(status,200)
+        self.assertIn('Artikel: 1,23',second)
+        self.assertNotIn('Excluded sentinel',second)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(list(db.iterdump()),before)
 
     def test_http_workflow(self):
         self.assertEqual(self.add()[0],303)

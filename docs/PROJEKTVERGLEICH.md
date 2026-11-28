@@ -211,3 +211,5 @@ R35/R36: historische Diagnosewerte vor Anzeige und Cool-down-Entscheidung prüfe
 28.1g.3: explizite exakte Routenzuordnung nach zentraler Validierung, doppelte Pfade als Startfehler erkennen; Fachaktionen entlang Domänen trennen. Unbekannte Pfade und unveränderten Datenbestand testen.
 
 28.2a: synthetische, reproduzierbare Größenstaffel und bewusst dichte Detailansicht vor Performanceänderungen messen; Antwortbytes, SQL-Statements, Laufzeiten und Python-Speicher getrennt ausweisen, keine CI-Zeitwerte als Zielhardware-Nachweis. Für Geschwisterprojekte eigenständig bewerten.
+
+28.2b.1: eingeklappte Details nicht mit Lazy Loading verwechseln; umfangreiche Historien über explizite paginierte Route abrufen. Vollständige fachliche Aggregationen von angezeigtem Seitenausschnitt trennen. Strukturbezogene SQL-/Antwortgrößengrenzen statt fragiler Zeit-Gates. Für Geschwisterprojekte eigenständig bewerten.
