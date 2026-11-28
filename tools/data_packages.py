@@ -21,7 +21,7 @@ from list_import import unique_object
 MAX_BYTES=4*1024*1024
 MAX_ROWS=70000
 FORMAT='bestpreis-validator.data'
-VERSION=3
+VERSION=4
 PERSONAL={
     'wishes':('id','title','intent','research','notes','archived','target_cents','revision'),
     'products':('id','manufacturer','model'),
@@ -43,23 +43,25 @@ PERSONAL={
     'wish_reminders':('wish_id','due_date'),
     'reminder_changes':('id','wish_id','old_date','new_date','changed_at'),
     'reminder_preferences':('id','review_days'),
+    'saved_views':('id','name','name_key','view_state','revision'),
 }
 SYNC={'source_checks':('source_id','status','started_at','finished_at','last_success','next_at','duration_ms','http_status')}
 TABLES={'personal':PERSONAL,'sync':SYNC}
 MARKERS={'web_schema','price_component','lifecycle_component','source_component'}
 ORG_TABLES={'organization_labels','wish_labels','organization_changes'}
 from review_reminders import TABLES as REMINDER_TABLES, parse_date, review_days
-SEQUENCES={'import_batches','source_changes','organization_labels','organization_changes','reminder_changes'}
+from saved_views import TABLES as VIEW_TABLES, decode_state, normalized_name
+SEQUENCES={'import_batches','source_changes','organization_labels','organization_changes','reminder_changes','saved_views'}
 TEXT_LIMIT={'title':2048,'notes':10000,'url':2048,'source':100,'manufacturer':200,'model':200,'description':200,'name':200,
             'gtin':14,'imported_at':40,'intent':30,'research':30,'state':30,'action':30,'old_state':30,'new_state':30,
-            'status':30,'condition':30,'availability':30,'source_id':40,'kind':20,'name_key':240,'due_date':10,'old_date':10,'new_date':10}
+            'status':30,'condition':30,'availability':30,'source_id':40,'kind':20,'name_key':240,'due_date':10,'old_date':10,'new_date':10,'view_state':8192}
 TIMES={'created_at','updated_at','decided_at','reviewed_at','observed_at','changed_at','started_at','finished_at','last_success','next_at'}
 NULLABLE={'old_date','new_date','target_cents','gtin','price_cents','shipping_cents','conditional','priority','reviewed_at','target_id','target_revision',
           'preview_key','preview_hashes','wish_id','decided_at','undo_of','finished_at','last_success','duration_ms','http_status'}
 
 
 def schema_guard():
-    if WEB_VERSION!=6 or set(PERSONAL)|set(SYNC)|MARKERS!=COMPLETE:
+    if WEB_VERSION!=7 or set(PERSONAL)|set(SYNC)|MARKERS!=COMPLETE:
         raise ValueError('data package schema requires review')
 
 
@@ -175,6 +177,10 @@ def validate_row(table,columns,row):
                 raise ValueError('invalid reminder date')
     if table=='reminder_preferences':
         review_days(r['review_days'])
+    if table=='saved_views':
+        if normalized_name(r['name'])!=(r['name'],r['name_key']):
+            raise ValueError('invalid view name')
+        decode_state(r['view_state'])
     if table=='organization_labels':
         from organization import normalized,KINDS
         if r['kind'] not in KINDS or normalized(r['name'])!=(r['name'],r['name_key']):
@@ -198,11 +204,11 @@ def decode(raw,kind):
     if kind not in TABLES or not isinstance(raw,bytes) or not 0<len(raw)<=MAX_BYTES:
         raise ValueError('invalid package')
     data=json.loads(raw.decode('utf-8'),object_pairs_hook=unique_object)
-    if not isinstance(data,dict) or set(data)!={'format','version','web_schema','kind','created_at','tables','sequences'} or data['format']!=FORMAT or type(data['version']) is not int or type(data['web_schema']) is not int or (data['version'],data['web_schema']) not in ((1,4),(2,5),(VERSION,WEB_VERSION)) or data['kind']!=kind or not valid_int(data['created_at'],0,253402300799):
+    if not isinstance(data,dict) or set(data)!={'format','version','web_schema','kind','created_at','tables','sequences'} or data['format']!=FORMAT or type(data['version']) is not int or type(data['web_schema']) is not int or (data['version'],data['web_schema']) not in ((1,4),(2,5),(3,6),(VERSION,WEB_VERSION)) or data['kind']!=kind or not valid_int(data['created_at'],0,253402300799):
         raise ValueError('unsupported manifest')
     tables=TABLES[kind]
     legacy=data['version']<VERSION
-    missing=(ORG_TABLES | REMINDER_TABLES if data['version']==1 else REMINDER_TABLES if data['version']==2 else set())
+    missing=(ORG_TABLES | REMINDER_TABLES | VIEW_TABLES if data['version']==1 else REMINDER_TABLES | VIEW_TABLES if data['version']==2 else VIEW_TABLES if data['version']==3 else set())
     if kind=='personal':
         tables={k:v for k,v in tables.items() if k not in missing}
     if not isinstance(data['tables'],dict) or set(data['tables'])!=set(tables) or not isinstance(data['sequences'],dict) or set(data['sequences'])-((SEQUENCES-missing) if kind=='personal' else set()):

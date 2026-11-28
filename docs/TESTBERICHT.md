@@ -171,3 +171,5 @@ C2a-Abschluss: [CI 46100256182](https://github.com/GreenkeeperX/Bestpreis-Valida
 C2c.1: zwei zusätzliche Tests in test_organization.py für globale Gruppen-/Spaltensortierung über 50er-Seitengrenze, fehlende Werte, gefilterte Gesamtanzahlen, Gruppenvalidierung und HTTP/Archiv/Escaping/Einzelauswahl. CI ausstehend. Keine visuelle Abnahme.
 
 C2b-Abschluss: [CI 46100427983](https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46100427983) für 037753c37a0a0ad824da1bdb936ac9fc2eabb238, beide Joblogs geprüft: je 195 Python + 5 Node erfolgreich (400 Ausführungen). C2c.2a: ein zusätzlicher HTTP-Test für Spaltenauswahl, versteckte Sortierung, Linkzustand, Pflichtspalten, ungültige/doppelte IDs und Standardansicht. CI ausstehend.
+
+C2c.1 CI 46100548736: 197 Python + 5 Node je Matrixlauf erfolgreich; C2c.2a CI 46100604114: 198 Python + 5 Node je Matrixlauf erfolgreich, beide Joblogs geprüft. C2c.2b.1: vier Tests für Ansichten, Revision, Limits, Sicherungen, Paket v3/v4 und Migration 6→7 mit Rollback. CI ausstehend.

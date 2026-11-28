@@ -108,3 +108,5 @@ C2b.2: serverseitige Vorschau in flüchtigem Speicher, ein Vorgang pro Server, 1
 C2c.1: gruppierte Abfrage verwendet dieselben Filter wie ungegruppierte Liste; Gruppen nach normalisiertem Namen, ohne Zuordnung zuletzt, stabile Sortierung innerhalb der Gruppe vor Pagination. Fensterzählung im gefilterten SQL-Bestand, keine zusätzliche Tag-Doppelzählung, höchstens 51 geladene Zeilen. Kein Schemawechsel. Persistente Ansichten folgen.
 
 C2c.2a: Spaltenauswahl als validierter URL-Zustand, keine Datenbankänderung; Vorhaben und Auswahl Pflicht, kanonische feste Spaltenreihenfolge. Bestehende Sortierung bleibt bei ausgeblendeter Sortierspalte wirksam und wird angezeigt. Persistente Ansichten und Klappzustände folgen separat.
+
+C2c.2b.1: persönliche benannte Ansichten als begrenzte kanonische JSON-Objekte mit erlaubten Filter-, Sortier-, Spalten-, Gruppierungs- und Klappwerten, keine beliebigen URLs oder Skripte. Stabile Label-IDs, Revision bei Änderung/Löschung, 50 Ansichten, Namen normalisiert. Web-Schema 7, Paketformat 4, alte Pakete v1–v3 lesbar. UI folgt.

@@ -19,6 +19,7 @@ JOURNAL_TABLES = {'import_batches','import_entries'}
 CORRECTION_TABLES = {'source_changes'}
 ORGANIZATION_TABLES = {'organization_labels','wish_labels','organization_changes'}
 from review_reminders import TABLES as REMINDER_TABLES, inspect_reminders
+from saved_views import TABLES as VIEW_TABLES, inspect_views
 PRICE_TABLES = {'price_component','merchants','manual_offers','price_observations'}
 
 
@@ -47,6 +48,7 @@ def inspect(db):
         marker=[tuple(r) for r in db.execute('SELECT id,version FROM web_schema')]
         layouts={1:expected,2:expected | CHECK_TABLES,3:expected | CHECK_TABLES | JOURNAL_TABLES,4:expected | CHECK_TABLES | JOURNAL_TABLES | CORRECTION_TABLES,5:expected | CHECK_TABLES | JOURNAL_TABLES | CORRECTION_TABLES | ORGANIZATION_TABLES}
         layouts[6]=layouts[5] | REMINDER_TABLES
+        layouts[7]=layouts[6] | VIEW_TABLES
         if version!=2 or len(marker)!=1 or marker[0][0]!=1 or marker[0][1] not in layouts or tables!=layouts[marker[0][1]]:
             raise ValueError('incomplete or unsupported web schema')
         if marker[0][1]>=3:
@@ -74,7 +76,9 @@ def inspect(db):
                 raise ValueError('organization capacity exceeded')
         if marker[0][1]>=6:
             inspect_reminders(db)
-    elif tables & (CHECK_TABLES | JOURNAL_TABLES | CORRECTION_TABLES | ORGANIZATION_TABLES | REMINDER_TABLES):
+        if marker[0][1]>=7:
+            inspect_views(db)
+    elif tables & (CHECK_TABLES | JOURNAL_TABLES | CORRECTION_TABLES | ORGANIZATION_TABLES | REMINDER_TABLES | VIEW_TABLES):
         raise ValueError('orphan web component')
     if [tuple(r) for r in db.execute('PRAGMA integrity_check')] != [('ok',)]:
         raise ValueError('integrity check failed')

@@ -97,6 +97,7 @@ class Tests(unittest.TestCase):
     def test_schema_v1_upgrade_backup(self):
         # Reconstruct the exact previous web layout (no diagnostic table).
         with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute('DROP TABLE saved_views')
             db.execute('DROP TABLE reminder_changes')
             db.execute('DROP TABLE wish_reminders')
             db.execute('DROP TABLE reminder_preferences')
@@ -110,7 +111,7 @@ class Tests(unittest.TestCase):
             db.execute('UPDATE web_schema SET version=1')
             db.execute("INSERT INTO wishes(title,intent,research) VALUES ('Keep','must','idea')")
         with closing(open_web_db(self.path)) as db:
-            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],6)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],7)
             self.assertEqual(db.execute('SELECT title FROM wishes').fetchone()[0],'Keep')
         backup,=list(self.path.parent.glob('*.pre-migration-*.sqlite'))
         with closing(sqlite3.connect(backup)) as db:
@@ -119,7 +120,7 @@ class Tests(unittest.TestCase):
         target=self.path.with_name('copy.sqlite')
         snapshot(self.path,target)
         with closing(sqlite3.connect(target)) as db:
-            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],6)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],7)
 
 
 if __name__=='__main__':

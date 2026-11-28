@@ -207,3 +207,6 @@ Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschrän
 - [x] C2c.1: tatsächlich gruppierte Vorhabentabelle nach Kategorie/Kaufprojekt; alphabetische Gruppen, ohne Zuordnung zuletzt, Sortierung innerhalb der Gruppe vor Pagination, gefilterte Gesamtzahl pro Gruppe und Seitenanteil, einklappbare Gruppen; zwei Tests ergänzt, CI ausstehend.
 - [x] C2c.2a: individuelle Spaltenwahl mit Pflichtspalten Auswahl/Vorhaben, URL-Zustand und Beibehaltung von Filter/Gruppierung/Sortierung/Pagination; ein HTTP-Test, CI ausstehend.
 - [ ] C2c.2b: dauerhaft gespeicherte Ansichten und Klappzustände einschließlich persönlicher Sicherung/Restore und Tests; C3 bleibt offen.
+
+- [x] C2c.2b.1: persistente benannte Ansichten, validierte Filter-/Sortier-/Spalten-/Gruppierungs- und Klappdaten, Revision/Löschung, max. 50, Schema 7 mit Vorab-Sicherung und persönliche Pakete v4 (v1–v3 lesbar); vier Tests, CI ausstehend.
+- [ ] C2c.2b.2: UI zum Speichern, Öffnen, Aktualisieren und Löschen sowie explizite Klappzustände und HTTP-Tests.
