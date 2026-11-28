@@ -28,7 +28,8 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 ## 0.2 – Grundgerüst (P0)
 - [x] Experimenteller SQLite-Kern: Kaufwunsch, Kaufabsicht, Recherchestatus, Zielpreis, Produkt, Variante, Alternativen (6 Tests; CLI add/list).
 - [x] Experimentelle Migration 1→2, Kaufwünsche bearbeiten/archivieren/wiederherstellen, Revisionsschutz, mehrere Varianten pro Modell (8 Tests).
-- [ ] Vollständige CRUD/API, konsistente Detailabfragen bei Parallelzugriff, Migration mit Backup/Rollback- und Mehrprozessprüfung, Angebote/Beobachtungen und Weboberfläche ergänzen; Prototyp noch nicht produktiv.
+- [x] Experimentelle lokale Weboberfläche: Wunschliste, Suche, Absichtsfilter, Pagination, Anlegen/Bearbeiten, Archivieren/Wiederherstellen.
+- [ ] Vollständige CRUD/API und Variantenpflege in UI, konsistente Detailabfragen bei Parallelzugriff, Migration mit Backup/Rollback- und Mehrprozessprüfung, Angebote/Beobachtungen; Prototyp noch nicht produktiv.
 - [ ] Datenmodell: Kaufprojekt, Kaufwunsch, Produkt, Variante, Kennung, Quelle, Händler, Angebot, Beobachtung, Preisregel, Recherche, Kauf.
 - [ ] Lokale persistente Datenhaltung, Migrationen, API, responsive deutsche Oberfläche.
 - [ ] Installation Linux/Docker, Sicherheitsmodell, Backups, Tests und Releases.
@@ -36,10 +37,12 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 
 ## 0.3 – Wunschlisten und Import (P0)
 - [x] Kaufabsicht und Recherchestatus unabhängig sowie Kaufideen ohne Produkt im SQLite-Prototyp.
-- [ ] Deutschsprachige Bedienung dieser Funktionen; Kaufmenge, Dringlichkeit, Kaufzeitpunkt, Priorität und Pausierung ergänzen.
+- [x] Deutschsprachige Browserformulare für Kaufabsicht, Recherche, Zielpreis und Notizen.
+- [ ] Kaufmenge, Dringlichkeit, Kaufzeitpunkt, Priorität und Pausierung ergänzen.
 - [ ] Kategorien, Tags, Notizen, Filter, Massenbearbeitung und gespeicherte Ansichten.
 - [ ] Geizhals, Idealo, Amazon, Preiswecker soweit zugänglich; Browserimport für private Listen ohne serverseitige Passwortspeicherung.
-- [ ] URLs, CSV/JSON/XLSX, Browser-Lesezeichen; Vorschau, Herkunft, wiederholbarer Import ohne Duplikate.
+- [x] Offline-URL- und CSV-Textimport mit Vorschau, Bestätigung, Quelllabel, exakter URL-Deduplikation und Schutz bestehender manueller Felder.
+- [ ] Dateiupload, JSON/XLSX/TXT-Dateien, Browser-Lesezeichen, mehrere Herkunftsbelege je URL, manuelle Verknüpfung zu bestehendem Kaufwunsch und produktbezogene Deduplikation.
 - [ ] Variantenabgleich über GTIN/EAN/MPN/ASIN; unklare Zuordnungen prüfen, reversible Zusammenführung.
 
 ## 0.4 – Preise und Jetzt-Ansicht (P0)
@@ -82,8 +85,10 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 - [ ] Preisprognosen nur bei nachweislich ausreichender Datenbasis.
 
 ## Nächste konkrete Etappe
-- [ ] Kleine lokale Webanwendung mit paginierter Wunschliste und CRUD/Archiv; sichere lokale Bindung und HTTP/UI-Tests.
-- [ ] Importvorschau für CSV/URLs mit Provenienz, stabiler Importkennung und Schutz manueller Felder; wiederholbare Importe testen.
+- [x] Lokale Webvorschau mit paginierter Wunschliste, Bearbeitung/Archiv und sechs HTTP-/Importtests angelegt; Ergebnis des erweiterten CI-Laufs separat im Testbericht festhalten.
+- [x] Importvorschau für CSV/URLs mit Provenienz und Schutz manueller Felder, exakte URL-Identität.
+- [ ] Browser-E2E-/Mobiltests, Backup/Wiederherstellung, Import-Dateiupload, Listenadapter und Variantenpflege.
+- [ ] Web- und Datenbank-Prototyp zu installierbarer, sicherer Anwendung konsolidieren (inkl. Authentifizierung für LAN-Betrieb und versionierter Migration der Importtabelle).
 - [ ] Datenmodell für Händler, Angebot, Abrufversuch, Preisbeobachtung und Zielpreisregeln.
 - [ ] Unabhängiger Matching-Testbestand, externe Adaptervergleichsmessungen und zulässige Live-Quellenproben parallel fortführen.
 
