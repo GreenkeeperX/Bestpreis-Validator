@@ -10,6 +10,7 @@ from contextlib import closing
 from pathlib import Path
 
 REQUIRED = {'wishes','products','variants','alternatives'}
+LIFECYCLE_TABLES = {'lifecycle_component','wish_lifecycle','wish_decisions'}
 PRICE_TABLES = {'price_component','merchants','manual_offers','price_observations'}
 
 
@@ -23,6 +24,9 @@ def inspect(db):
             raise ValueError('incomplete price schema')
         if db.execute('SELECT id,version FROM price_component').fetchall() != [(1,1)]:
             raise ValueError('unsupported price schema')
+    if tables & LIFECYCLE_TABLES:
+        if not LIFECYCLE_TABLES <= tables or db.execute('SELECT id,version FROM lifecycle_component').fetchall() != [(1,1)]:
+            raise ValueError('unsupported lifecycle schema')
     if db.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
         raise ValueError('integrity check failed')
     if db.execute('PRAGMA foreign_key_check').fetchone() is not None:
