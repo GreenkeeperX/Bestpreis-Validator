@@ -8,11 +8,15 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 
 - [ ] Eingangsbereich für neue/importierte und noch nicht gesichtete Wünsche; unmittelbare Übernahme aus Links ohne Pflicht zur Produkt-/Variantenpflege; Herkunft und direkte klickbare Preisvergleichs-/Händlerlinks erhalten.
 - [ ] Kaufvorhaben als zentrale Einheit, mit beliebig vielen Links/Alternativen und optional konkretem Produkt, Kategorien/Projekten, Kaufabsicht, Priorität, Zielpreis und Notizen; mehrere Alternativen eines Vorhabens nicht als mehrere geplante Ausgaben zählen.
-- [ ] Lebenszyklus getrennt von Kaufabsicht und Recherchestatus: aktiv, zurückgestellt, gekauft/erledigt, verworfen; archivieren und reaktivieren mit Erhalt von Notizen, Links, Historie und Entscheidungen. Grund und Zeitpunkt optional sichtbar. Bestehende Archivfunktion ist nur erster Teilschritt.
-- [ ] Schnellsichtung: alte/ungesichtete Wünsche, letzte persönliche Prüfung getrennt vom letzten Datenabruf, optional Wiedervorlage/Filter, schnelle Einzel- und Massenaktionen für Behalten, Zurückstellen, Archivieren, Verwerfen und Wiederherstellen; keine automatische Löschung wegen Alter oder Quellenänderung.
-- [ ] Wiederimport darf archivierte/verworfene/erledigte Wünsche nicht automatisch reaktivieren; stabile Quellidentität und Zuordnungen behalten; unklare Treffer zur Prüfung, Änderungen und endgültige Löschung transparent und explizit.
+- [x] Lebenszyklus-Prototyp getrennt von Kaufabsicht/Recherche und Archivflag: aktiv, zurückgestellt, erledigt, verworfen, reaktivieren; Entscheidung mit Zeitpunkt protokolliert. Priorität und persönliche Sichtung gespeichert; Bestandsdaten bleiben erhalten.
+- [ ] Optionaler Entscheidungsgrund, Wiedervorlage, Undo und vollständige Ablösung des alten Archiv-Checkbox-Wegs durch protokollierte Aktionen.
+- [x] Zu-erledigen-Ansicht für ungesichtete und >180 Tage nicht persönlich geprüfte aktive Vorhaben; Einzel-/Massenentscheidungen (max. 50 explizit ausgewählte, atomar, Revisionsschutz).
+- [ ] Einstellbare Sichtungsfrist, Wiedervorlage, weitere Filter, Gruppierung und Vorschau für Massenaktionen; keine automatische Löschung.
+- [x] Identischer URL-Wiederimport reaktiviert verworfene/archivierte/erledigte Wünsche nicht; bestehende Zuordnung bleibt.
+- [ ] Stabile quellenspezifische Identität, mehrere Herkunftsbelege, produktbezogene Konflikte, reversibles Zusammenführen und explizite endgültige Löschung.
 
-- [ ] Kompakte Vorhabenübersicht (Liste/Tabelle als Standard, Bilder optional), Gruppierung, Suche, Filter, sortierbare Priorität, Status, Preis/Zielpreis, Alter, Herkunft und offene Entscheidung. Archive standardmäßig aus Jetzt, aktiver Planung und Abgleich ausschließen, sofern keine andere aktive Zuordnung besteht; manuelle Reaktivierung möglich.
+- [x] Kompakte Vorhabentabelle mit sortierbaren Titel-, Kaufabsicht-, Status-, Prioritäts-, Preis-, Zielpreis- und Sichtungsspalten, unbekannt zuletzt, Sortierung vor Pagination; einklappbare Zeilen/Filter, klickbare Quellenlinks. Jetzt schließt nichtaktive Vorhaben aus.
+- [ ] Gruppierung, Spaltenwahl, gemerkte Klappzustände, Bilder, weitere Filter, aktive Planung/Abgleich und gemeinsame Zuordnungen vollständig absichern.
 - [ ] Erste alltagstaugliche Version erst nach Backup-/Migrationssicherheit und Bedien-/Importtests. Automatische Preise, Quellenprüfung und Importe parallel weiterführen; keine Produktdetail-Vollständigkeit verlangen.
 
 ## 0.1 – Machbarkeit und Vorlagenwahl (P0)
@@ -138,7 +142,10 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [ ] Angebot/Alternative bearbeiten, pausieren, bestehende Variante verknüpfen und Korrekturen historischer Fehlbeobachtungen protokollieren.
 - [x] Erste Jetzt-Ansicht und manuelles Backup/Restore-Werkzeug implementiert.
 - [ ] Preisregel- und Abrufversuchsmodell, automatische Preisabfragen und versionierte Import-/Preisschema-Migrationen.
-- [ ] Priorität für nächste Etappe: Migration/Backup-Integration, Vorhaben-Lebenszyklus und Schnellsichtung/Massenaktionen, klickbare Links und Eingangsbereich; parallel Quellenimport und zulässige Live-Proben. Danach Angebotskorrekturen und weitere Preisverwaltung. Keine Detailrecherche als Blocker.
+- [x] Vorhaben-Lebenszyklus, Priorität, Schnellsichtung, erste Massenaktionen, klickbare Links und sortierbare Tabelle als Prototyp; versionierte additive Lebenszykluskomponente und Backup-Prüfung.
+- [ ] Nächste Etappe A (P0): Quellimport mit mehreren Links je Vorhaben, Quellenbelegen und Konfliktvorschau; zulässige Live-Proben und Verbindungstest parallel (kein weiterer reiner UI-Ausbau als Ersatz).
+- [ ] Nächste Etappe B (P0): Einheitliche Migrationen/Backup-Integration und GUI-Sicherung/Restore; Migrationsabnahme vor Produktivnutzung.
+- [ ] Nächste Etappe C (P0): Gruppierung, Kategorie/Projekt, gespeicherte Zustände, Massenaktionsvorschau, Planung/Budget; anschließend Angebotskorrekturen und weitere Preisverwaltung. Keine Detailrecherche als Blocker.
 - [ ] Unabhängiger Matching-Testbestand, externe Adaptervergleichsmessungen und zulässige Live-Quellenproben parallel fortführen.
 
 Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschränkungen und übertragbare Erkenntnisse.
