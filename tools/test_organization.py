@@ -1,5 +1,6 @@
 """Organization, filtered sorting, migration and personal backup roundtrips."""
 import sqlite3
+import re
 import unittest
 from contextlib import closing
 
@@ -203,6 +204,55 @@ class Tests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT count(*) FROM wish_labels').fetchone()[0],0)
             self.assertEqual(db.execute('SELECT count(*) FROM organization_changes').fetchone()[0],0)
             self.assertEqual([r[0] for r in db.execute('SELECT revision FROM wishes ORDER BY id')],[0,0])
+
+    def test_bulk_http_preview_confirm_replay(self):
+        self.add('Bulk One')
+        self.add('Bulk Two')
+        with closing(open_web_db(self.path)) as db:
+            c=org.create(db,'category','Home')
+            tag=org.create(db,'tag','Keep')
+            org.assign(db,1,0,None,None,[tag])
+        from test_lifecycle import Tests as Multi
+        status,_,body=Multi.post(self,'/organization-bulk-select',selection=['1:1','2:0'])
+        self.assertEqual(status,200)
+        self.assertIn('Bulk One',body)
+        self.assertIn('Bulk Two',body)
+        status,_,body=Multi.post(self,'/organization-bulk-preview',selection=['1:1','2:0'],category=c,project='keep')
+        self.assertEqual(status,200)
+        self.assertIn('2 Änderungen',body)
+        self.assertIn('Vorher',body)
+        key=re.search(r'name="key" value="([^"]+)"',body).group(1)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM wish_labels').fetchone()[0],1)
+        self.assertEqual(self.request('POST','/organization-bulk-confirm',{'csrf':'bad','key':key})[0],403)
+        self.assertEqual(self.post('/organization-bulk-confirm',key=key)[0],200)
+        self.assertEqual(self.post('/organization-bulk-confirm',key=key)[0],409)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM wish_labels').fetchone()[0],3)
+
+    def test_bulk_http_stale_cancel_and_expiry(self):
+        self.add('Bulk')
+        with closing(open_web_db(self.path)) as db:
+            c=org.create(db,'category','Home')
+        def preview():
+            status,_,body=self.post('/organization-bulk-preview',selection='1:0',category=c,project='keep')
+            self.assertEqual(status,200)
+            return re.search(r'name="key" value="([^"]+)"',body).group(1)
+        key=preview()
+        self.assertEqual(self.post('/organization-bulk-cancel',key=key)[0],303)
+        self.assertEqual(self.post('/organization-bulk-confirm',key=key)[0],409)
+        key=preview()
+        with closing(open_web_db(self.path)) as db:
+            org.rename(db,c,0,'Other')
+        self.assertEqual(self.post('/organization-bulk-confirm',key=key)[0],409)
+        from unittest.mock import patch
+        import time
+        key=preview()
+        with patch('web_preview.time.monotonic',return_value=time.monotonic()+601):
+            self.assertEqual(self.post('/organization-bulk-confirm',key=key)[0],409)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM wish_labels').fetchone()[0],0)
+            self.assertEqual(db.execute('SELECT revision FROM wishes').fetchone()[0],0)
 
 
 if __name__=='__main__':

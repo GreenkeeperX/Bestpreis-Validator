@@ -263,9 +263,55 @@ def group_panel(db,params):
     return body+'</details>'
 
 
+def bulk_org_selection(fields):
+    pairs=[tuple(map(int,x.split(':'))) for x in fields.get('selection',[])]
+    if any(len(x)!=2 for x in pairs):
+        raise ValueError('invalid selection')
+    return pairs
+
+
+def bulk_org_form(db,token,selections):
+    plan=org.preview_bulk(db,selections)
+    hidden=f'<input type="hidden" name="csrf" value="{token}">'
+    for wid,rev,title,before,after in plan[0]:
+        hidden+=f'<input type="hidden" name="selection" value="{wid}:{rev}">'
+    labels=org.labels(db)
+    body='<h2>Massenorganisation vorbereiten</h2><p>Nur die ausdrücklich markierten Vorhaben werden berücksichtigt. Andere Felder bleiben unverändert.</p>'
+    body+='<details><summary>Ausgewählte Vorhaben ('+str(len(selections))+')</summary><ul>'
+    for wid,rev,title,before,after in plan[0]:
+        body+=f'<li>{esc(title)} (#{wid})</li>'
+    body+='</ul></details><form class="panel" method="post" action="/organization-bulk-preview">'+hidden
+    for kind in ('category','project'):
+        choices={'keep':'Unverändert lassen','none':'Zuordnung entfernen',**{str(r['id']):r['name'] for r in labels if r['kind']==kind}}
+        body+=f'<label>{org.KINDS[kind]}<select name="{kind}">{options(choices,"keep")}</select></label>'
+    for field,label in [('add_tag','Tags hinzufügen'),('remove_tag','Tags entfernen')]:
+        body+=f'<details><summary>{label}</summary>'
+        for row in labels:
+            if row['kind']=='tag':
+                body+=f'<label><input type="checkbox" name="{field}" value="{row["id"]}"> {esc(row["name"])}</label>'
+        body+='</details>'
+    return body+'<button>Änderungsvorschau</button></form><p><a href="/">Abbrechen</a></p>'
+
+
+def bulk_org_preview_page(plan,token,key):
+    rows,label_rows=plan
+    names={(kind,lid):name for lid,kind,name,rev in label_rows}
+    def description(items):
+        return '; '.join(org.KINDS[kind]+': '+names[(kind,lid)] for kind,lid in items) or 'Keine Zuordnung'
+    changed=sum(before!=after for wid,rev,title,before,after in rows)
+    body=f'<h2>Änderungsvorschau – Organisation</h2><p>{changed} Änderungen · {len(rows)-changed} unverändert · {len(rows)} ausgewählt. Noch nichts gespeichert.</p>'
+    body+='<div class="table-wrap"><table><thead><tr><th>Vorhaben</th><th>Vorher</th><th>Nachher</th><th>Ergebnis</th></tr></thead><tbody>'
+    for wid,rev,title,before,after in rows:
+        body+=f'<tr><td>{esc(title)} (#{wid})</td><td>{esc(description(before))}</td><td>{esc(description(after))}</td><td>{"Ändern" if before!=after else "Unverändert"}</td></tr>'
+    body+='</tbody></table></div><p>Bei geänderten Vorhaben oder Gruppen ist eine neue Vorschau erforderlich. Gültig für 10 Minuten, einmalig verwendbar.</p>'
+    hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="key" value="{key}">'
+    body+=f'<form method="post" action="/organization-bulk-confirm">{hidden}<button>Änderungen bestätigen</button></form>'
+    return body+f'<form method="post" action="/organization-bulk-cancel">{hidden}<button>Abbrechen</button></form>'
+
+
 def wish_table(db,rows,token,params):
     body='<form id="bulk" method="post" action="/bulk">'
-    body+=f'<input type="hidden" name="csrf" value="{token}"><label>Ausgewählte Einträge auf dieser Seite <select name="action">{options(ACTIONS,"keep")}</select></label><button>Auswahl bearbeiten</button></form>'
+    body+=f'<input type="hidden" name="csrf" value="{token}"><label>Ausgewählte Einträge auf dieser Seite <select name="action">{options(ACTIONS,"keep")}</select></label><button>Auswahl bearbeiten</button> <button formaction="/organization-bulk-select">Organisation vorbereiten</button></form>'
     body+='<div class="table-wrap"><table><thead><tr><th>Auswahl</th>'
     for key,label in [('title','Vorhaben'),('category','Kategorie'),('project','Kaufprojekt'),('intent','Kaufabsicht'),('state','Status'),('priority','Priorität'),('price','Preis¹'),('target','Zielpreis'),('reviewed','Persönlich geprüft'),('reminder','Wiedervorlage')]:
         active=params['sort']==key
@@ -382,6 +428,8 @@ def make_server(path,port=0):
     token = secrets.token_urlsafe(32)
     package_lock=threading.Lock()
     staged_package={}
+    organization_lock=threading.Lock()
+    staged_organization={}
     def preview_page(db,bid,notice=''):
         b,page_rows,planned,key,c=journal.preview(db,bid)
         target=journal.target_of(b)
@@ -605,9 +653,9 @@ def make_server(path,port=0):
                     f=read_upload(self.headers.get('Content-Type'),self.rfile.read(n))
                     fields={}
                 elif self.path not in ('/preview-file','/package-preview') and kind=='application/x-www-form-urlencoded':
-                    max_fields=205 if self.path=='/organization-assign' else 105 if self.path in ('/commit','/commit-selected') else 60
+                    max_fields=455 if self.path=='/organization-bulk-preview' else 205 if self.path=='/organization-assign' else 105 if self.path in ('/commit','/commit-selected') else 60
                     fields=parse_qs(self.rfile.read(n).decode('utf-8'),keep_blank_values=True,max_num_fields=max_fields)
-                    if any(len(v)!=1 for k,v in fields.items() if not (self.path=='/bulk' and k=='selection') and not (self.path in ('/commit','/commit-selected') and k=='include') and not (self.path=='/organization-assign' and k=='tag')):
+                    if any(len(v)!=1 for k,v in fields.items() if not (self.path in ('/bulk','/organization-bulk-select','/organization-bulk-preview') and k=='selection') and not (self.path=='/organization-bulk-preview' and k in ('add_tag','remove_tag')) and not (self.path in ('/commit','/commit-selected') and k=='include') and not (self.path=='/organization-assign' and k=='tag')):
                         raise ValueError('Doppelte Formularfelder')
                     f={k:v[0] for k,v in fields.items()}
                 else:
@@ -729,6 +777,40 @@ def make_server(path,port=0):
                     if self.path=='/review-days':
                         reminders.set_review_days(db,int(f['days']))
                         return self.redirect('/settings')
+                    if self.path=='/organization-bulk-select':
+                        return self.reply(bulk_org_form(db,token,bulk_org_selection(fields)))
+                    if self.path in ('/organization-bulk-preview','/organization-bulk-confirm','/organization-bulk-cancel'):
+                        if not organization_lock.acquire(blocking=False):
+                            return self.reply('Andere Organisationsaktion läuft bereits.',409)
+                        try:
+                            if staged_organization and staged_organization['deadline']<=time.monotonic():
+                                staged_organization.clear()
+                            if self.path=='/organization-bulk-preview':
+                                # Only one outstanding preview per local server.
+                                staged_organization.clear()
+                                selections=bulk_org_selection(fields)
+                                def single(value):
+                                    return 'keep' if value=='keep' else None if value=='none' else int(value)
+                                kwargs=dict(category=single(f['category']),project=single(f['project']),
+                                            add_tags=[int(x) for x in fields.get('add_tag',[])],
+                                            remove_tags=[int(x) for x in fields.get('remove_tag',[])])
+                                plan=org.preview_bulk(db,selections,**kwargs)
+                                key=secrets.token_urlsafe(32)
+                                staged_organization.update(key=key,deadline=time.monotonic()+600,plan=plan,selections=selections,kwargs=kwargs)
+                                return self.reply(bulk_org_preview_page(plan,token,key))
+                            if not staged_organization or not secrets.compare_digest(f.get('key','').encode('utf-8'),staged_organization['key'].encode('ascii')):
+                                return self.reply('Vorschau ungültig oder abgelaufen. Bitte erneut auswählen. <a href="/">Vorhaben</a>',409)
+                            staged=dict(staged_organization)
+                            staged_organization.clear()
+                            if self.path=='/organization-bulk-cancel':
+                                return self.redirect('/')
+                            try:
+                                count=org.apply_bulk(db,staged['plan'],staged['selections'],**staged['kwargs'])
+                            except (ValueError,sqlite3.Error):
+                                return self.reply('Organisation nicht geändert. Konflikt oder Fehler; bitte neue Vorschau erstellen. <a href="/">Vorhaben</a>',409)
+                            return self.reply(f'<h2>Organisation gespeichert</h2><p>{count} Vorhaben geändert; {len(staged["selections"])-count} unverändert.</p><a href="/">Vorhaben</a>')
+                        finally:
+                            organization_lock.release()
                     if self.path in ('/organization-create','/organization-rename','/organization-assign'):
                         if self.path=='/organization-create':
                             org.create(db,f['kind'],f['name'])
