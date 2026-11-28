@@ -138,12 +138,12 @@ def reached_targets(db, now=None, offset=0, limit=50, intent=None):
         o.id AS offer_id,m.name AS merchant,b.observed_at,b.price_cents+b.shipping_cents AS total,
         ROW_NUMBER() OVER(PARTITION BY w.id,v.id ORDER BY b.price_cents+b.shipping_cents,
             b.observed_at DESC,o.id) AS rank
-        FROM wishes w JOIN alternatives a ON a.wish_id=w.id
+        FROM wishes w LEFT JOIN wish_lifecycle l ON l.wish_id=w.id JOIN alternatives a ON a.wish_id=w.id
         JOIN variants v ON v.id=a.variant_id JOIN products p ON p.id=v.product_id
         JOIN manual_offers o ON o.variant_id=v.id JOIN merchants m ON m.id=o.merchant_id
         JOIN price_observations b ON b.id=(SELECT id FROM price_observations
             WHERE offer_id=o.id ORDER BY observed_at DESC,id DESC LIMIT 1)
-        WHERE w.archived=0 AND w.target_cents IS NOT NULL AND (? IS NULL OR w.intent=?)
+        WHERE w.archived=0 AND COALESCE(l.state,'active')='active' AND w.target_cents IS NOT NULL AND (? IS NULL OR w.intent=?)
           AND o.condition='new' AND b.availability='in_stock' AND b.conditional=0
           AND b.price_cents IS NOT NULL AND b.shipping_cents IS NOT NULL
           AND b.observed_at BETWEEN ? AND ? AND b.price_cents+b.shipping_cents<=w.target_cents
