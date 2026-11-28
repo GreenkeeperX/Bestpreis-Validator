@@ -56,6 +56,13 @@ class Tests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             snapshot(self.path,self.path)
 
+    def test_reject_existing_sidecar(self):
+        target=self.path.with_name('restore.sqlite')
+        self.path.with_name('restore.sqlite-wal').write_bytes(b'old sidecar')
+        with self.assertRaises(FileExistsError):
+            snapshot(self.path,target)
+        self.assertFalse(target.exists())
+
     def test_reject_unrelated_and_broken(self):
         for name in ('unrelated.sqlite','broken.sqlite'):
             other=self.path.with_name(name)
