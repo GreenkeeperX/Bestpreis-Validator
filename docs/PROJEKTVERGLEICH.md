@@ -229,3 +229,65 @@ R35/R36: historische Diagnosewerte vor Anzeige und Cool-down-Entscheidung prüfe
 28.3b kontrollierter Versuch 46180469072: 64/64 exakte Ergebnisparität; bei 10000 Vorhaben Datum 348000→136000 VM-Schritte / 6,934→3,077 ms, Menge 360000→137000 / 7,075→2,766 ms, Dringlichkeit 385000→137000 / 7,451→2,824 ms, Restkosten 411000→272000 / 7,690→5,120 ms, gekauft 420000→254000 / 8,288→5,291 ms, Restmenge 301000→250000 / 6,094→5,148 ms. Titel leicht schlechter (2,098→2,422 ms); kleine Bestände teils langsamer. Kostenübersicht/Budget weitgehend neutral bis schlechter, daher remaining_scope und beide Aggregationsänderungen zurückgenommen: cost_summary und personal_budgets exakt auf Referenzimplementierung zurückgesetzt. Kaufplanung bleibt optimiert. Rohdaten des Versuchs (nicht finaler Zustand) docs/performance/planning-experiment-28.3b.json. Erneute vollständige Messung und CI nach Rücknahme ausstehend. Kein Schemawechsel. Keine Zielhardwareabnahme.
 
 28.3c: nur gemessene Optimierungen behalten, auch negative Resultate archivieren. 29.1b.1: Basis-Digest, Commit-Label, geprüfter Export/Import mit Image-ID und Prüfsummen, Paketinventar; keine automatische Registry-Freigabe. Eigenständig für Geschwisterprojekte bewerten.
+
+## Feature-Abdeckung und Integrationsentscheidungen (V1–V11)
+
+Eigenvergleich auf 9584bd79beb1aaee096b5003458bd9eecf259493. Startmatrix, keine abschließende Prüfung. E = Eigenlösung/Teilfunktion vorhanden, Gleichwertigkeit offen; O = offen; K = Konzept. D/S/P wie oben. Normative Aufgaben ausschließlich in ROADMAP.md. Bei Bearbeitung je Feature eine separate Nachweiszeile mit festem Commit/Datei/Test, Lizenz, Prüftiefe, Entscheidung, Akzeptanzkriterien und Implementierungs-/Testreferenz ergänzen.
+
+| Kandidat | Featuregruppen und Eigenstand | Roadmap |
+|---|---|---|
+| eShop-Kompass | E: Cent, Quellenregister, UI/Betrieb; O: Scheduler, Preisbewertung, Alarme, Abgleichlimits | V5/V6/V8 |
+| tet0r/price-tracker | E: JSON-LD/Microdata, Angebotsmodell; O: Selektor/Regex/Browser, Abruf/Scheduler | V2/V4/V5 |
+| andrewschultzw/price-tracker | E: Kaufhistorie/Mehrhändler manuell; O: Tiefpreise, Datenabdeckung, PWA, Alarme | V6/V8 |
+| PriceBuddy | E: manuelle Angebote/Browserexport; O: Erweiterung, automatische Erfassung | V4/V6/V8 |
+| App Price Tracker | E: Wünsche/Zielpreise; O: automatische Überwachung und Adapter | V4/V6/V8 |
+| PriceStalker | E: Extraktion/Validierung; O: Strategien, Preisarten, Abruf | V2/V4 |
+| armanckeser/wishlist | E: Budget/Planung/Priorität; O: PWA, optionale Bedenkzeit | V8 |
+| Discount Bandit | E: Quellenregister/Browserexport; O: Adapter, Erweiterung, Preisregeln | V4/V6/V8 |
+| furey/price-tracker | E: freie Kaufidee; O: Produktsuche; Zugriff/Lizenz offen | V9 |
+| Centsible | E: Diagnosegrundlagen; O: Extraktionslabor, Erhalt letzter guter automatischer Preise | V5/V7 |
+| devoidx/price-tracker | E: manuelle Historie; O: Mehrhändlerdiagramme, automatische Historie | V6 |
+| Price Pulse | E: Mehrangebotsmodell; O: automatische Überwachung | V4/V5/V6 |
+| PriceGhost | E: Extraktionsprototyp; O: weitere Strategien/Fork-Herkunft prüfen | V2 |
+| Yaadegar | E: Wünsche/Prioritäten/Mengen/CSV; O: API-/Import-UX-Vergleich | V8 |
+| Pricecious | O: Vision, Prognose; optional | V2/V10 |
+| wishthis | E: Wünsche/Organisation; O: verbleibende UX | V8/V10 |
+| Wilik | E: Wünsche/Notizen/URL; O: Erfassungskomfort | V8/V10 |
+| Munus | E: Importgrundlage; O: PWA/mobil | V8/V10 |
+| Noted | E: Wünsche/Recherchegrundlage; O: Browserintegration/Produktsuche | V8/V10 |
+| Dataprice | E: allgemeines Preis-/Speicherkonzept; O: verbleibende Legacy-Ideen | V10 |
+| Catalog Forge | E: Produkt/Variante/Angebot; O: Regeln, Blocking, Matching, Benchmarks | V3 |
+| CommerceLens | E: eigenes Modell/Extraktion; O: Normalisierung, Extraktoren, Matching | V2/V3 |
+| product-matcher | E: GTIN-Validierung; O: Kennungs-/Modell-/Attributkonflikte, Kandidaten | V3 |
+| PriceGrabber | E: Portal-URL-Erkennung; O: reale Portaladapter, eval ausgeschlossen | V4 |
+| changedetection.io | E: Diagnosegrundlage; O: Watch/Selektoren/Worker/Fehlerstrategie | V4/V5/V7 |
+| extruct | E: JSON-LD/Microdata; O: weitere Formate/Bibliotheksvergleich | V2 |
+| price-parser | E: strikte EUR-Cent-Konvertierung; O: internationale Preistexte/Locale/Währung | V2 |
+| SearXNG | O: Händlersuche als Kandidatenquelle | V9 |
+| RapidFuzz | O: begrenzte Kandidatensuche, kein Merge anhand Score | V3 |
+| Dedupe | E: manuelle Konfliktbehandlung; O: trainierbares Matching | V3 |
+| price-scraper | E: GTIN-Prüfung; O: EAN-basierte Händlersuche | V3/V4/V9 |
+| price-tracker-bot | E: Quellenregister; O: Plugin/Quarantäne/Observability | V5/V7 |
+| product-extraction-benchmark | E: synthetischer Benchmark; O: unabhängige Fixtures/Vergleich | V2 |
+| Price Scout | E: Budgetplanung; O: Warenkorboptimierung | V9/V10 |
+| rahman-io/price-tracker | E: eigene synthetische Tests; O: realistischere Händler-Fixtures | V2/V7 |
+| sonoyumi/price-tracker | E: manuelle SQLite-Historie; O: schlanker automatischer Abgleich | V5/V6 |
+| Kydenius/pricetracker | E: EUR-Parser; O: Währung/Preistextvergleich | V2/V10 |
+| Cashback Optimizer | K: Sparvorteilmodell; O: Datenbelege, Händler-UX, Rechenregeln | V9 |
+| VR-Navigator | E: Importvorschau/Quellenbelege; O: Recherchekomfort, Browser-/Import-UX | V8/V9 |
+| Pokédex | E: SQLite/Varianten/Tabellen; O: Tooltips/Hover, Vergleiche | V8 |
+| Buch-Radar | E: persistente Verarbeitung; O: Abgleichjobs, Barcode/EAN | V3/V5 |
+| Webpage Analyzer | E: Offline-Extraktion/Quellenbelege; O: Adapterqualität, Holdouts, Browser-Fallback | V2/V7 |
+
+### V1a – erste vertiefte statische Gegenüberstellung
+
+Referenzversionen und Lizenzmetadaten per GitHub API geprüft: extruct d24f5414fd32c874989492ebd04cb1deb6d7d04e (BSD-3-Clause), price-parser 80bd24fd0daf79ea0917b0ee78eec8a8b4ce9d6d (BSD-3-Clause), RapidFuzz 05172672e5865b18d667f389184e01623f1f4eaf (MIT), product-matcher 7908e1d8da715c3af04f2368cf249a022699a262 (MIT), Catalog Forge 748f6d698e18baf9c8817d62047f5f2a7800f167 (MIT), CommerceLens d41d90e6f56b1327fcb5f9fd0c4a2d194d784bb6 (Apache-2.0). Alle sechs nicht archiviert laut API. Lizenzdateien noch abschließend prüfen; kein Codeimport.
+
+| Feature | Statischer Befund | Entscheidung / nächster Nachweis |
+|---|---|---|
+| V2: strukturierter Betrag vs. Preistext | Eigenes tools/price_probe.py Blob 8bcc872f1567f849386d47ae73e5a2f5b87933bf, cents(): strikter Dezimaltext mit maximal zwei Nachkommastellen. price-parser price_parser/parser.py Blob a7b0552e879037618004f1ed6cb41deb4c55c917: Decimal, Währungssymbol/-hinweis, explizite oder geratene Trennzeichen. | Strikten Parser behalten, separate Preistextstufe vergleichen. Fälle: 1.234,56 EUR; 1,234.56 USD; 1.000 mit/ohne Locale; mehrere Beträge; Rate/UVP; kostenlos; fehlende Währung; negative Beträge; Überlauf/Rundung. Mehrdeutigkeit darf nicht zur Freigabe führen. |
+| V3: harte Identitätsregeln | Catalog Forge src/catalog_forge/match/rules.py Blob bb6ce74d8f7b1f72309dfa33d420f6033d059adb: unterschiedliche gültige GTIN, gleiche GTIN mit Markenwiderspruch, Marke+MPN, Mengen-/produktdefinierende Konflikte und Erklärungen. Eigene GTIN-Prüfung und manuelle Varianten-/Angebotskorrekturen, kein gleichwertig geprüfter automatischer Matcher. | Regeln vergleichen, Produkt-/Variantenidentität getrennt behandeln, Kandidaten statt Auto-Merge. Negative Paare für Größe, Farbe, Packmenge, Edition, GTIN, Marke. Unbekannt nicht als Übereinstimmung zählen. |
+| V3: zusammengesetzter Score | product-matcher src/composite-matcher.ts Blob d14b2c0a0a463611b864d4d8e621876f19b5a9a5, gewichtete Score-Schnittstelle identifiziert; Detailprüfung offen. | Kein Score als alleinige Merge-Erlaubnis. Identifier-/Modell-/Fuzzy-/Attributmodule und Tests einzeln prüfen. |
+| V2/V3: Extraktion/Normalisierung | extruct _extruct.py, jsonld.py, w3cmicrodata.py, opengraph.py, rdfa.py; CommerceLens extractors/{jsonld,opengraph,price,product,adapters}.py und matching/evaluation.py, corrections.py im Git-Inventar identifiziert. | Gezielte Quell-/Testprüfung und gemeinsame Adapter-Schnittstelle; noch keine gemessene Güte. |
+
+Nächster praktischer Schritt: eigene Offline-Fixtures unverändert als Regression erhalten, zusätzliche Preistext-/Metadatenfälle separat definieren und externe Parser gegen identischen Kandidatenvertrag messen. V3: unabhängige Produktpaar-Fixtures mit Variantengegenbelegen. Laufzeitvergleiche, Lizenzdateiprüfung und Integration offen; vollständige lokale Testumgebung nicht nachgewiesen. Keine Laufzeit-/Workflowänderung in dieser Dokumentationsetappe.
