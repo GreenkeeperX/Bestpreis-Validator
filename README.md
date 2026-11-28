@@ -54,6 +54,17 @@ Funktionen: Kaufwünsche anlegen, ändern, suchen/filtern, archivieren/wiederher
 
 Tests: `python3 tools/test_web_preview.py`. Keine echten Wunschlisten oder Zugangsdaten in Git speichern.
 
+### Manuelle Preisverwaltung
+
+In den Einzelheiten eines Kaufwunsches unter **Produktalternativen und Angebote**:
+1. Eine konkrete Produktalternative mit Hersteller, Modell, Variante und optionaler GTIN anlegen.
+2. Pro Variante Händlerangebot mit Produkt-URL und Zustand anlegen.
+3. Artikelpreis, Versand, Verfügbarkeit und Rabattbedingungen als neue Beobachtung erfassen. Leere Preise bleiben unbekannt; Versand 0 nur bei tatsächlich kostenlosem Versand.
+
+Der manuelle Bestpreis wird je Variante aus der letzten Beobachtung jedes Angebots berechnet (maximal 24 Stunden alt, EUR, Neuware, verfügbar, keine Bedingungen, beide Preisbestandteile bekannt). Das historische Tief nutzt vergleichbare vergangene Beobachtungen, auch wenn das Angebot inzwischen nicht mehr verfügbar ist. Die letzten 30 Beobachtungen je Angebot und Zielpreisabstand sind in den Details sichtbar. Alle Angaben sind manuell, nicht live verifiziert. Keine automatische Zusammenführung von Produkten oder Händleridentitäten. Preisbeobachtungen sind noch nicht korrigierbar; weiter nur Testdaten verwenden. Die zusätzlichen Preistabellen haben eine separate Komponenten-Schemaversion; vollständige Migration und Backup/Restore bleiben offen.
+
+Tests: `python3 tools/test_manual_prices.py`.
+
 ## Datenschutz
 
 Dieses Repository ist öffentlich. Private Wunschlisten, Kontodaten, Cookies, Zugangsdaten, echte Kaufdaten und private Screenshots gehören ausschließlich in lokale Datenverzeichnisse und niemals in Git.
