@@ -47,3 +47,16 @@ PYTHONPATH=tools python3 -c "from extraction_v2 import extract_v2, benchmark; pr
 Gleicher bekannter 15-Fälle-Korpus: v1 7/9 erwartete EUR-Rohpreise, v2 9/9, keine falschen Kandidaten und keine Ausnahmen. Kein Holdout, keine reale Händlergenauigkeit. v2 erkennt lokale eindeutige JSON-LD-Referenzen und einen engen Microdata-Teilbereich (explizite Scopes, meta/link); komplexe HTML-Strukturen, widersprüchliche Formate und doppelte JSON-Schlüssel bleiben offen. v2 bleibt experimentell und ist NICHT in evaluate() der alten Review-Pipeline eingebunden. GTIN-Konflikt und potenzielle Preisbedingungen werden markiert, Verkäufer nur als Hinweis; keine bestätigten Preise.
 
 SQLite-Prototyp: CLI add/list mit temporärer Datei zusätzlich erfolgreich ausprobiert. Tests zu Persistenz, Kaufidee ohne Produkt, n:m-Alternativen, idempotentem Link, GTIN-Konflikt mit Transaktionsrollback, ungültigen Eingaben/Fremdschlüsseln, unbekannter Schemaversion. Kein produktiver Speicher: keine Migration von Version 1, keine Händlerangebote, keine vollständige Produktpflege (add_variant erzeugt je Aufruf ein Produkt), keine API/GUI, keine belastbaren Mehrprozess-/Backup-Tests.
+
+## Vierter Offline-Testlauf (28.11.2026)
+
+Vorheriger CI-Lauf 46087200659 erfolgreich (Commit 9e4409f26893776fb65cc886acb80d3c0b1138b7). Lokal Python 3.13.5: alle bisherigen 39 Tests erneut bestanden, dazu 8 Tests in store_v2.py und 6 in review_v2.py, insgesamt 53. Nach Fehlerbehebung bei fremder DB wurden die acht store_v2-Tests erneut ausgeführt. Lokale und veröffentlichte Git-Blobs der sieben Module abgeglichen; neue Blobs: store_v2.py 8ae06eed5de4f5c34cdf6ba6e5d3d034a0208277, review_v2.py 82acbeb6334c6994f477889216786baccd307260.
+
+```sh
+python3 tools/store_v2.py test
+python3 tools/review_v2.py
+```
+
+Migration: Schema 1→2 erhält Wunsch/Preis/Zuordnung, neue DB, Wiederöffnen, Bearbeitung/Archiv/Rücknahme, Revisionskonflikt, zusätzliche Modellvariante, ungültige Daten und Fremd-/Zukunftsschema geprüft. Kein Backup-/Restore- oder Mehrprozess-Stresstest. CLI weiterhin add/list; Bearbeitung über Python-Funktionen. Migration nicht an produktiven Daten verwenden.
+
+Review v2: bindet explizite manuelle Freigabe an Snapshot, Kandidatenindex, Extraktorversion und Extraktionsergebnis; alte Review-Objekte abgelehnt. Erkannte Bedingungen, GTIN-Konflikte, Verkäuferwiderspruch blockieren. Kein Nachweis für unerkannte Bedingungen, echte Verkäuferidentität, Variante, Menge oder Versand; keine Live-Verifikation. Komplexe Formate und unabhängiger Holdout offen. CI erweitert, neuer Lauf separat bestätigen.
