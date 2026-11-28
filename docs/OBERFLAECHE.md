@@ -87,3 +87,5 @@ C3b.3c: Kaufplanung mit Sollmenge, bereits gekauft, Restmenge und sortierbaren R
 Zwischenreview: serverseitige Überlastantwort HTTP 503 mit Retry-After, keine aufdringlichen Statusmeldungen. Reale Browser-/Mobil-/Tastaturabnahme weiterhin offen; UI-Leitfaden bleibt maßgeblich.
 
 Importvorschau (Etappe 27.4): Ein Konflikt mit einer anderen URL gleicher unbestätigter Portal-Kennung nennt die frühere manuelle Entfernung bzw. das inaktive Vorhaben und verlinkt die betroffenen Vorhaben. Allgemeiner Import überspringt den Eintrag; direkte Zuordnung ist eine ausdrückliche Entscheidung, keine Reaktivierung. Veränderte Konflikte erzwingen eine neue Vorschau; Journal vermerkt mehrdeutig übersprungen. Keine praktische Browserabnahme.
+
+Etappe 27.5: Link „Änderungshistorie“ je Kaufbuchung öffnet separat die paginierte Liste (50 pro Seite) mit Revision, UTC-Zeit und vorher/nachher Cashback sowie Stornierungsstatus. Altbestand ohne einzelne Belege wird sichtbar benannt. Keine zusätzliche Gesundheitsseite; Kauf- und Budgetübersichten bleiben kompakt. Praktische Browserabnahme offen.

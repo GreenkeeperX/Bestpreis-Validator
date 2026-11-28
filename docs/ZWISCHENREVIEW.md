@@ -74,10 +74,10 @@ Basis 09769b90ddcbbc6d8a4c9d24438a79ea2f2800ea; CI 46104952558 vollständig erfo
 | `docs/QUELLEN.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
 | `docs/TESTBERICHT.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
 | `docs/ZWISCHENREVIEW.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
-| `tools/backup_db.py` | 73dc58b | gezielte Revisions-/Transaktionspfade | R22 | CI 46106000686 bestätigt; Vollreview offen |
+| `tools/backup_db.py` | b9d29f1 | gezielte Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/browser_export.js` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
 | `tools/browser_export.py` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
-| `tools/data_packages.py` | 09769b9 | statisch gelesen; keine vollständige unabhängige Abnahme | R15/R17/R21/R22 | kein eigener CI-Schritt nachgewiesen |
+| `tools/data_packages.py` | b9d29f1 | gezielte Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/extraction_v2.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/import_journal.py` | 338a3fc | statisch gelesen: Vorschauhash, Transaktion, Konfliktjournal | R16 | CI für neue Konflikte offen; Vollreview offen |
 | `tools/list_import.py` | 09769b9 → 96ae4ad | statisch gelesen; keine vollständige unabhängige Abnahme | R21 | R21 CI 46105168515 erfolgreich; Vollreview offen |
@@ -89,40 +89,40 @@ Basis 09769b90ddcbbc6d8a4c9d24438a79ea2f2800ea; CI 46104952558 vollständig erfo
 | `tools/personal_budgets.py` | 73dc58b | gezielte Revisions-/Transaktionspfade | R22 | CI 46106000686 bestätigt; Vollreview offen |
 | `tools/portal_links.py` | 338a3fc | statisch gelesen: Host/Pfad/URL-Kennung | R16/R10 | synthetische Muster; unabhängige Portalabnahme offen |
 | `tools/price_probe.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
-| `tools/purchase_history.py` | 73dc58b | gezielte Revisions-/Transaktionspfade | R22 | CI 46106000686 bestätigt; Vollreview offen |
+| `tools/purchase_history.py` | b9d29f1 | gezielte Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/purchase_planning.py` | 73dc58b | gezielte Revisions-/Transaktionspfade | R22 | CI 46106000686 bestätigt; Vollreview offen |
 | `tools/review_reminders.py` | 73dc58b | gezielte Revisions-/Transaktionspfade | R22 | CI 46106000686 bestätigt; Vollreview offen |
 | `tools/revision_guard.py` | 73dc58b | neuer zentraler SQL-Ausdruck und Revisionsprüfung | R22 | CI 46106000686 bestätigt |
 | `tools/review_v2.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/saved_views.py` | 73dc58b | gezielte Revisions-/Transaktionspfade | R22 | CI 46106000686 bestätigt; Vollreview offen |
 | `tools/source_corrections.py` | 73dc58b | gezielte Revisions-/Transaktionspfade | R22 | CI 46106000686 bestätigt; Vollreview offen |
-| `tools/source_links.py` | aa59d23 | gezielte Konflikt-/Vorschau-/Regressionspfade | R16 (weitere frühere Befunde siehe oben) | erneute CI offen; Vollreview offen |
+| `tools/source_links.py` | aa59d23 | gezielte Konflikt-/Vorschau-/Regressionspfade | R16 (weitere frühere Befunde siehe oben) | CI 46106250193 bestätigt; Vollreview offen |
 | `tools/source_registry.py` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
 | `tools/store_v2.py` | 73dc58b | gezielte Revisions-/Transaktionspfade | R22/R23 | CI 46106000686 bestätigt; Vollreview offen |
 | `tools/test_backup_now.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/test_browser_export.js` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/test_data_packages.py` | 09769b9 → 96ae4ad | statisch gelesen; keine vollständige unabhängige Abnahme | R21/R22 | R21 CI 46105168515 erfolgreich; Vollreview offen |
-| `tools/test_import_journal.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/test_import_journal.py` | b9d29f1 | gezielte Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/test_import_selection.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/test_lifecycle.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/test_list_import.py` | 09769b9 | statisch gelesen; keine vollständige unabhängige Abnahme | R21 | CI-Schritt 46104952558 |
 | `tools/test_managed_backups.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/test_manual_prices.py` | 09769b9 | gezielte statische Pfade | R19/R21 | CI-Schritt 46104952558 |
-| `tools/test_organization.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
-| `tools/test_personal_budgets.py` | 09769b9 (Basis vorheriger Etappe) | gezielte Pfade in Etappe 27.1 | R09/R16 | CI-Schritt 46104952558; Vollreview offen |
+| `tools/test_organization.py` | b9d29f1 | gezielte Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_personal_budgets.py` | b9d29f1 | gezielte Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/test_portal_import.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
-| `tools/test_purchase_history.py` | 09769b9 (Basis vorheriger Etappe) | gezielte Pfade in Etappe 27.1 | R09/R16 | CI-Schritt 46104952558; Vollreview offen |
-| `tools/test_purchase_planning.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
-| `tools/test_reminder_store.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/test_purchase_history.py` | b9d29f1 | gezielte Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_purchase_planning.py` | b9d29f1 | gezielte Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_reminder_store.py` | b9d29f1 | gezielte Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/test_revision_guard.py` | 73dc58b | neue Grenzfall- und Rollbacktests | R22 | CI 46106000686 bestätigt |
-| `tools/test_saved_views.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
-| `tools/test_source_corrections.py` | aa59d23 | gezielte Konflikt-/Vorschau-/Regressionspfade | R16 (weitere frühere Befunde siehe oben) | erneute CI offen; Vollreview offen |
+| `tools/test_saved_views.py` | b9d29f1 | gezielte Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_source_corrections.py` | b9d29f1 | gezielte Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/test_source_links.py` | 09769b9 (Basis vorheriger Etappe) | gezielte Pfade in Etappe 27.1 | R09/R16 | CI-Schritt 46104952558; Vollreview offen |
-| `tools/test_source_registry.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/test_source_registry.py` | b9d29f1 | gezielte Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/test_web_preview.py` | 09769b9 | gezielte statische Pfade | R02/R04/R21 | CI-Schritt 46104952558 |
-| `tools/test_web_schema.py` | 73dc58b + Initialisierungskorrektur | gezielte Revisions-/Transaktionspfade | R22/R23 | CI 46106000686 bestätigt; Vollreview offen |
-| `tools/web_preview.py` | aa59d23 | gezielte Konflikt-/Vorschau-/Regressionspfade | R16 (weitere frühere Befunde siehe oben) | erneute CI offen; Vollreview offen |
-| `tools/web_schema.py` | 09769b9 | statisch gelesen; keine vollständige unabhängige Abnahme | R06/R17/R23 | kein eigener CI-Schritt nachgewiesen |
+| `tools/test_web_schema.py` | b9d29f1 | gezielte Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/web_preview.py` | b9d29f1 | gezielte Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/web_schema.py` | b9d29f1 | gezielte Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/wish_lifecycle.py` | 73dc58b | gezielte Revisions-/Transaktionspfade | R22 | CI 46106000686 bestätigt; Vollreview offen |
 | `tools/wish_store.py` | 73dc58b + Initialisierungskorrektur | gezielte Revisions-/Transaktionspfade | R22/R23 | CI 46106000686 bestätigt; Vollreview offen |
 
@@ -131,3 +131,5 @@ Nächste Reviewblöcke: Datenbankmutationen/Revisionen und Paket-/Backupgrenzen;
 Etappe 27.3: R21-Teilkorrektur CI 46105168515 bestätigt (238 Python + 5 Node je Matrixlauf), 46105237971 ebenfalls erfolgreich. R22: alle erfassten Revisionsinkremente nutzen NEXT_REVISION; im ungültigen/exhausted Fall führt NOT NULL zur atomaren Ablehnung. Backup-Inspektion prüft Typ und Bereich aller fünf Tabellen sowie import_batches.target_revision. MAX_INT als letzte exakte Revision weiterhin exportierbar. R23: Legacy-CRUD-Helfer prüfen Webmarker unter BEGIN IMMEDIATE, nicht nur beim Öffnen; Legacy-Initialisierung liest Version erneut unter Sperre. Neue Regressionen im CI, Ergebnis noch offen. Keine Änderung an Schema 10/Paket 7, kein automatisches Umschreiben von Beständen, keine Zusicherung gegen beliebige externe SQLite-Schreibprogramme. Vollständige unabhängige Abnahme weiterhin offen.
 
 Etappe 27.4: R22/R23 final bestätigt (338a3fc, CI 46106000686, 244 Python + 5 Node je Matrixlauf). R16 erweitert: bekannte Portal-Kennungen werden ausschließlich als Hinweis auf Konflikte mit entfernten Belegen oder inaktiven Vorhaben verwendet. Vollständige URL/Herkunft bleibt maßgeblich, ausdrückliche Zuordnung möglich, keine automatische Zusammenführung/Reaktivierung. Ein Scan je Importseite über relevante historische bzw. inaktive Belege (kein Netzwerk, keine Schemaänderung); Skalierbarkeit bei großen Beständen nicht gemessen, dauerhafte Kennungsindizes und unabhängige Identitätsprüfung verbleiben R05/Etappe 31/32. Vier neue Tests, CI offen. Nächster Schwerpunkt R19: auditierbare Kauf-/Preis-/Angebotskorrekturen. Vollständige unabhängige Prüfung und praktische Abnahme weiterhin offen.
+
+Etappe 27.5: CI 46106250193 bestätigt R16-Portal-Konfliktschutz, 248 Python + 5 Node je Matrixlauf. R19 Teilkorrektur Kaufhistorie: purchase_changes ab Schema 11, persönliche Pakete v8, alte Formate lesbar. Audit von Cashback/Storno/Wiederaufnahme, No-op ohne Beleg, atomare Revisionen, Prüfung der vorhandenen Kette einschließlich Endzustand, paginierte Anzeige. Frühere Revisionen ohne Beleg bleiben ausdrücklich unbelegt; keine manipulationssichere Auditierung und keine automatische Rekonstruktion. Andere Buchungsfelder sowie Preis-/Varianten-/Angebotskorrekturen bleiben offen. Zwei neue Testmethoden und angepasste historische Fixtures, CI 46106767936 offen. Reviewmatrix fortgeschrieben, keine vollständige unabhängige Abnahme. Inventarzahl unverändert (63 Dateien).
