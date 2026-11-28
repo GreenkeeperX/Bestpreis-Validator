@@ -499,3 +499,18 @@ Referenzstand 62afc5c: PR-CI 46182036026 erfolgreich (Jobs 141093533277/14109353
 | tools/test_web_proxy.py, .github/workflows/offline-tests.yml | bc44cd9 + Änderung | drei Unix-Socket-Regressionsgruppen | R46/R47 | CI offen |
 
 Übertragbarkeit: private IPC-Backends sind bei Web-Geschwisterprojekten eine mögliche Alternative zu intern veröffentlichten TCP-Ports. Eignung separat prüfen; keine Änderungen anderer Projekte.
+
+29.3c.2a: PR-Offline 46192295078 fehlgeschlagen (Row-vs-Tuple-Vergleich nach erfolgreicher authentifizierter Änderung; zweiter Matrixlauf abgebrochen), Push-Offline 46192290910 ebenfalls fehlgeschlagen. Vergleich auf Titelwerte korrigiert; Container 46192295097/46192290883 und Benchmark 46192290923 erfolgreich laut Konklusion.
+
+## 29.3c.2b – isolierter Reverse-Proxy
+| ID | Priorität | Befund/Maßnahme |
+|---|---|---|
+| R48 | P0 | Konkrete TLS-Terminierung und sichere Weiterleitung fehlten. Isolierter nginx-Teststack mit Socket-only-Backend, expliziten Headern, begrenztem Upload, privaten getrennten Mounts und E2E-Test eingereicht; CI und Produktionsvertrag offen. |
+| R49 | P1 | Proxy-Image-Lieferkette und Ressourcenabnahme offen. CI löst Testtag auf einen Digest auf, kein Produktionsdigest; beide Container ohne Netzwerk, Root oder Hostports. Gepinnter geprüfter Produktionsdigest, Updateverfahren und reale Messung bleiben erforderlich. |
+
+| Datei | Basis | Prüftiefe | Befunde | Status |
+|---|---|---|---|---|
+| deploy/nginx-proxy.conf, compose.proxy-test.yaml | c233907 + Änderung | statische Prüfung TLS, Header, Limits, Isolation und private Mounts | R46–R49 | CI offen |
+| .github/workflows/proxy-smoke.yml, tools/test_web_proxy.py | c233907 + Änderung | E2E-Prüfvertrag und Row-Fixture-Korrektur | R46–R49 | CI offen |
+
+Übertragbarkeit: getrennte Proxy-/Backend-Mounts und automatisierte TLS-/Auth-Negativtests bei Web-Geschwisterprojekten separat prüfen. Keine Änderung anderer Projekte.

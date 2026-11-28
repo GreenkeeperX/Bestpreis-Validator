@@ -140,7 +140,7 @@ class Tests(unittest.TestCase):
         fields={'csrf':csrf,'title':'Synthetic proxy','intent':'want','research':'idea'}
         self.assertEqual(self.request('POST','/add',fields,{'Cookie':active,'Origin':ORIGIN})[0],303)
         with closing(open_web_db(self.path)) as db:
-            self.assertEqual(db.execute('SELECT title FROM wishes').fetchall(),[('Synthetic proxy',)])
+            self.assertEqual([row[0] for row in db.execute('SELECT title FROM wishes')],['Synthetic proxy'])
 
 
 if __name__=='__main__':
