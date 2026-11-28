@@ -161,6 +161,33 @@ def validate_finished_check(source_id,status,started,finished,last_success,next_
         raise ValueError('invalid HTTP status')
 
 
+def validate_stored_check(row):
+    source_id,status,started,finished,last_success,next_at,duration_ms,http_status=tuple(row)
+    if status!='running':
+        validate_finished_check(*tuple(row))
+        return
+    if (not isinstance(source_id,str) or source_id not in SOURCES or SOURCES[source_id].mode=='none'
+            or not valid_int(started,0,MAX_TIMESTAMP-COOLDOWN)
+            or next_at!=started+COOLDOWN or not valid_int(next_at,0,MAX_TIMESTAMP)
+            or (last_success is not None and not valid_int(last_success,0,started))
+            or any(v is not None for v in (finished,duration_ms,http_status))):
+        raise ValueError('invalid running diagnostic')
+
+
+def invalid_checks(db):
+    """Report counts/known source IDs only; never return corrupt field values."""
+    known=set()
+    count=0
+    for row in db.execute('SELECT source_id,status,started_at,finished_at,last_success,next_at,duration_ms,http_status FROM source_checks'):
+        try:
+            validate_stored_check(row)
+        except ValueError:
+            count+=1
+            if isinstance(row[0],str) and row[0] in SOURCES:
+                known.add(row[0])
+    return known,count
+
+
 def reserve(db,source_id,now):
     if not isinstance(source_id,str) or source_id not in SOURCES or SOURCES[source_id].mode=='none':
         raise ValueError('source not enabled')
@@ -168,6 +195,11 @@ def reserve(db,source_id,now):
         raise ValueError('invalid diagnostic start')
     try:
         db.execute('BEGIN IMMEDIATE')
+        # Preserve damaged historical records, but never use them for a
+        # cooldown/lease decision or issue another network request.
+        if invalid_checks(db)[1]:
+            db.commit()
+            return 'invalid_history'
         # Expired runs are explicitly marked interrupted; lease exceeds worker limit.
         db.execute("UPDATE source_checks SET status='timeout',finished_at=? WHERE status='running' AND started_at<=?",(now,now-LEASE))
         if db.execute("SELECT 1 FROM source_checks WHERE status='running'").fetchone():
@@ -198,6 +230,13 @@ def finish(db,source_id,started,result,now,duration_ms):
     validate_finished_check(source_id,status,started,now,now if status in SUCCESS else None,
                             next_at,duration_ms,result.get('http_status'))
     with db:
+        db.execute('BEGIN IMMEDIATE')
+        row=db.execute("SELECT source_id,status,started_at,finished_at,last_success,next_at,duration_ms,http_status FROM source_checks WHERE source_id=? AND started_at=? AND status='running'",(source_id,started)).fetchone()
+        if row is None:
+            return False
+        validate_stored_check(row)
+        last_success=now if status in SUCCESS else row[4]
+        validate_finished_check(source_id,status,started,now,last_success,next_at,duration_ms,result.get('http_status'))
         cursor=db.execute("""UPDATE source_checks SET status=?,finished_at=?,next_at=?,duration_ms=?,http_status=?,
             last_success=CASE WHEN ? THEN ? ELSE last_success END
             WHERE source_id=? AND started_at=? AND status='running'""",
@@ -212,8 +251,16 @@ def check_source(db,source_id):
         return state
     tick=time.monotonic()
     result=run_worker(source_id)
-    finish(db,source_id,started,result,int(time.time()),int((time.monotonic()-tick)*1000))
-    return 'finished'
+    ended=int(time.time())
+    duration=int((time.monotonic()-tick)*1000)
+    if ended<started:
+        # Never claim success with a reversed wall clock. Keep the lease's
+        # original time as a conservative lower bound for cooldowns, including
+        # any server-requested delay. Direct finish() remains strictly validated.
+        delay=max(result.get('retry_after',0),BLOCK_COOLDOWN if result.get('status')=='http_blocked' else 0)
+        result={'status':'internal_error','retry_after':delay}
+        ended=started
+    return 'finished' if finish(db,source_id,started,result,ended,duration) else 'superseded'
 
 
 def sample_summary(html):

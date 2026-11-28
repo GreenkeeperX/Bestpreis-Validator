@@ -204,6 +204,31 @@ class Tests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT count(*) FROM source_evidence').fetchone()[0],0)
             self.assertEqual(db.execute('SELECT status FROM import_entries').fetchone()[0],'ambiguous')
 
+    def test_anchor_and_superseded_restore_inspection(self):
+        with closing(open_web_db(self.path)) as db:
+            import_rows(db,[(A,'First','List')])
+            db.execute('BEGIN')
+            try:
+                db.execute('DELETE FROM imported_links')
+                with self.assertRaisesRegex(ValueError,'missing original source anchor'):
+                    inspect(db)
+            finally:
+                db.rollback()
+            first=remove(db,1,0,A,'List')
+            import_rows(db,[(A,'First','List')],target=(1,1))
+            second=remove(db,1,2,A,'List')
+            self.assertEqual(inspect(db),2)  # repeated removal after explicit reimport is legal
+            db.execute('BEGIN')
+            try:
+                db.execute("""INSERT INTO source_changes(wish_id,url,source,imported_at,action,changed_at,undo_of)
+                    SELECT wish_id,url,source,imported_at,'restore',123,id FROM source_changes WHERE id=?""",(first,))
+                with self.assertRaisesRegex(ValueError,'inconsistent source correction history'):
+                    inspect(db)
+            finally:
+                db.rollback()
+            restore(db,1,3,second)
+            self.assertEqual(inspect(db),2)
+
     def test_rollback_on_audit_failure(self):
         with closing(open_web_db(self.path)) as db:
             import_rows(db,[(A,'First','List')])

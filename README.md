@@ -256,3 +256,5 @@ Etappe 27.9b.1 (in Arbeit): Basistextgrenzen, Legacy-Zielpreis und Entscheidungs
 27.9c.4 CI 46164175990 bestätigt (285 Python + 5 Node je Matrixlauf). 27.9c.5: Restore-Test vergleicht typisierte tatsächliche SQLite-Werte, Schema, Zeilenidentität und Sequenzen anstelle von SQL-Dump-Text. Alte Testbelege bleiben sichtbar, gelten jedoch nicht mehr als aktuell; erneuten Restore-Test in Einstellungen ausführen. Bestehende Sicherungen unverändert. CI ausstehend; keine produktive Freigabe.
 
 27.9c.6: Importjournal prüft strukturelle Abbruch-, Positions- und Zielzuordnungsinvarianten vor Bestätigung und Sicherung. Beschädigte Vorschauhashes autorisieren keine Übernahme; Vorschau ausdrücklich erneut öffnen. Rein transiente Fehler verhindern die Vollsicherung nicht. CI ausstehend.
+
+27.9c.6 CI 46166861430 bestätigt (290 Python + 5 Node je Matrixlauf). 27.9c.7: ungültige historische Quellenprüfungen im Betriebsstatus sichtbar; keine neuen Verbindungstests bis Prüfung, Vollsicherung bleibt möglich. Rückwärts springende Uhr wird als Diagnosefehler mit konservativem Cool-down behandelt. Herkunftsanker/Restore-Audit zusätzlich geprüft. CI ausstehend.

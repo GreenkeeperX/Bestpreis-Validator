@@ -63,6 +63,45 @@ class Tests(unittest.TestCase):
             self.assertEqual(reserve(db,'diagnostic',7000),'cooldown')
             self.assertEqual(reserve(db,'diagnostic',7341),'started')
 
+    def test_invalid_history_visible_and_blocks_network_not_backup(self):
+        with closing(open_web_db(self.path)) as db,db:
+            db.execute("INSERT INTO source_checks VALUES ('geizhals','tls_ok',100,101,101,999999999999999,0,NULL)")
+            db.execute("INSERT INTO source_checks VALUES ('unknown','fake',100,101,NULL,160,0,NULL)")
+        with patch('source_registry.run_worker') as worker:
+            status,_,body=self.request('GET','/settings')
+            self.assertEqual(status,200)
+            self.assertIn('2 ungültige historische Quellenprüfungen',body)
+            self.assertIn('Historischer Datensatz ungültig',body)
+            self.assertNotIn('999999999999999',body)
+            self.assertEqual(self.post('/source-check',source_id='idealo')[0],409)
+            worker.assert_not_called()
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(reserve(db,'idealo',200),'invalid_history')
+            before=list(db.iterdump())
+        target=self.path.with_name('historical.sqlite')
+        snapshot(self.path,target)
+        with closing(open_web_db(target)) as db:
+            self.assertEqual(list(db.iterdump()),before)
+
+    def test_backward_clock_and_superseded_worker(self):
+        from source_registry import invalid_checks
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(reserve(db,'geizhals',100),'started')
+            self.assertTrue(finish(db,'geizhals',100,{'status':'tls_ok'},101,1))
+            with patch('source_registry.time.time',side_effect=[200,190]),patch('source_registry.run_worker',return_value={'status':'tls_ok'}):
+                self.assertEqual(check_source(db,'geizhals'),'finished')
+            row=db.execute("SELECT status,started_at,finished_at,last_success,next_at FROM source_checks").fetchone()
+            self.assertEqual(tuple(row),('internal_error',200,200,101,260))
+            self.assertEqual(reserve(db,'geizhals',190),'cooldown')
+            self.assertEqual(invalid_checks(db),(set(),0))
+            def expire(_):
+                with closing(open_web_db(self.path)) as other:
+                    self.assertEqual(reserve(other,'idealo',300+LEASE),'started')
+                return {'status':'tls_ok'}
+            with patch('source_registry.time.time',side_effect=[300,341]),patch('source_registry.run_worker',side_effect=expire):
+                self.assertEqual(check_source(db,'geizhals'),'superseded')
+            self.assertEqual(db.execute("SELECT status FROM source_checks WHERE source_id='geizhals'").fetchone()[0],'timeout')
+
     def test_settings_no_network_and_csrf(self):
         with patch('source_registry.run_worker') as worker:
             status,_,body=self.request('GET','/settings')

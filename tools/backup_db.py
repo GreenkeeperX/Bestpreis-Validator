@@ -53,6 +53,9 @@ def inspect(db):
             SELECT 1 FROM source_evidence e WHERE e.wish_id=i.wish_id AND e.url=i.url
             AND e.source=i.source AND e.imported_at=i.imported_at) LIMIT 1""").fetchone():
             raise ValueError('missing original source evidence')
+        if db.execute("""SELECT 1 FROM source_evidence e WHERE NOT EXISTS(
+            SELECT 1 FROM imported_links i WHERE i.url=e.url) LIMIT 1""").fetchone():
+            raise ValueError('missing original source anchor')
     if tables & WEB_TABLES:
         expected=REQUIRED | PRICE_TABLES | LIFECYCLE_TABLES | SOURCE_TABLES | WEB_TABLES | {'imported_links'}
         marker=[tuple(r) for r in db.execute('SELECT id,version FROM web_schema')]
@@ -76,7 +79,9 @@ def inspect(db):
             LEFT JOIN source_changes o ON o.id=r.undo_of
             WHERE r.action='restore' AND (o.id IS NULL OR o.action!='remove'
               OR o.wish_id!=r.wish_id OR o.url!=r.url OR o.source!=r.source
-              OR o.imported_at!=r.imported_at OR o.id>=r.id) LIMIT 1""").fetchone():
+              OR o.imported_at!=r.imported_at OR o.id>=r.id
+              OR EXISTS(SELECT 1 FROM source_changes newer WHERE newer.wish_id=r.wish_id
+                AND newer.url=r.url AND newer.source=r.source AND newer.id>o.id AND newer.id<r.id)) LIMIT 1""").fetchone():
             raise ValueError('inconsistent source correction history')
         if marker[0][1]>=5:
             import unicodedata

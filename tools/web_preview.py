@@ -17,7 +17,7 @@ from urllib.parse import parse_qs, urlsplit, urlencode
 
 from store_v2 import update_wish
 from web_schema import open_web_db
-from source_registry import SOURCES, STATUSES, check_source, sample_summary
+from source_registry import SOURCES, STATUSES, check_source, sample_summary, invalid_checks
 from wish_store import add_wish
 from field_validation import BASE_TEXT_LIMITS, checked_text, stripped_text
 from source_links import checked_url, plan_import, import_rows, import_conflict
@@ -835,12 +835,15 @@ def package_panel(token):
 
 
 def settings_panel(db,token,path):
-    rows={r['source_id']:r for r in db.execute('SELECT * FROM source_checks')}
+    invalid,invalid_count=invalid_checks(db)
+    rows={r['source_id']:r for r in db.execute('SELECT * FROM source_checks') if r['source_id'] not in invalid}
     body='<h2>Einstellungen</h2><details open><summary>Betriebsstatus und Quellen</summary><p>Keine aktiven Live-Preisadapter. Verbindungstest nur auf ausdrücklichen Klick: feste öffentliche Hosts, DNS/TLS, HTTP HEAD ausschließlich am Referenzhost example.com. Keine Wunschdaten werden übertragen. Eine Prüfung gleichzeitig, mindestens 60 Sekunden Ruhezeit je Quelle.</p>'
+    if invalid_count:
+        body+=f'<p>{invalid_count} ungültige historische Quellenprüfungen. Keine neuen Verbindungstests, bis der Altbestand geprüft wurde. Vollsicherung weiterhin möglich.</p>'
     body+='<div class="table-wrap"><table><thead><tr><th>Quelle</th><th>Rolle / Zugriff</th><th>Letzter Versuch</th><th>Letzter Verbindungserfolg</th><th>Test</th></tr></thead><tbody>'
     for sid,source in SOURCES.items():
         row=rows.get(sid)
-        status=STATUSES.get(row['status'],'Unbekannt') if row else 'Nicht getestet'
+        status='Historischer Datensatz ungültig' if sid in invalid else STATUSES.get(row['status'],'Unbekannt') if row else 'Nicht getestet'
         stamp=lambda v: datetime.fromtimestamp(v,timezone.utc).strftime('%d.%m.%Y %H:%M:%S UTC') if v is not None else '–'
         label=source_link(source.url,source.name) if source.url else esc(source.name)
         if source.alias:
@@ -852,7 +855,9 @@ def settings_panel(db,token,path):
                 body+=f' · HTTP {row["http_status"]}'
             body+=f'<br>Frühestens erneut: {stamp(row["next_at"])}</small>'
         body+=f'</td><td>{stamp(row["last_success"]) if row else "–"}</td><td>'
-        if source.mode!='none':
+        if invalid_count and source.mode!='none':
+            body+='Altbestand prüfen'
+        elif source.mode!='none':
             body+=f'<form method="post" action="/source-check"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="source_id" value="{sid}"><button>{"HTTP" if source.mode=="http" else "DNS/TLS"} prüfen</button></form>'
         else:
             body+='Nicht freigegeben'
@@ -1279,8 +1284,10 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
                 with closing(open_web_db(path)) as db:
                     if self.path=='/source-check':
                         state=check_source(db,f['source_id'])
+                        if state=='invalid_history':
+                            return self.reply('Historische Quellenprüfungen ungültig. Keine Netzabfrage ausgeführt. <a href="/settings">Einstellungen</a>',409)
                         if state!='finished':
-                            return self.reply('Verbindungstest läuft bereits oder Ruhezeit aktiv. <a href="/settings">Einstellungen</a>',409)
+                            return self.reply('Verbindungstest läuft bereits, wurde abgelöst oder Ruhezeit aktiv. <a href="/settings">Einstellungen</a>',409)
                         return self.redirect('/settings')
                     if self.path=='/source-sample':
                         if len(f['sample'].encode('utf-8'))>50000:

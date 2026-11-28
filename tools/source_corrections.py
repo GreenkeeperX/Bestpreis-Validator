@@ -1,5 +1,5 @@
 """Explicit, audited removal and restoration of individual source evidence."""
-from field_validation import valid_int
+from field_validation import valid_int, checked_text, BASE_TEXT_LIMITS
 from revision_guard import NEXT_REVISION
 import time
 from import_journal import transaction
@@ -31,7 +31,8 @@ def check_revision(db,wid,revision):
 
 def remove(db,wid,revision,url,source):
     """Remove exactly one origin; retain historical evidence in the audit."""
-    if checked_url(url)!=url or not source.strip() or len(source)>100:
+    checked_text(source,BASE_TEXT_LIMITS['source'])
+    if checked_url(url)!=url:
         raise ValueError('invalid source')
     with transaction(db):
         check_revision(db,wid,revision)

@@ -288,3 +288,14 @@ Keine Änderung der DB oder des JSON-Paketformats. Digestvergleich setzt die unt
 | import_journal, backup_db, test_import_journal | 0dab75c | Journalzustände, Zielbindung, Hashliste, Duplikate, Snapshot-Pfad | R34/R25 | eingereicht, CI offen |
 
 Keine Schema-/Paketversionsänderung, keine Reparatur vorhandener Daten, keine lokale Vollausführung. Historische Daten und reale Abnahme offen.
+
+27.9c.5 CI 46166757968 bestätigt (287 Python + 5 Node je Matrixlauf); 27.9c.6 CI 46166861430 bestätigt (290 + 5, 590 Ausführungen), vier Joblogs geprüft.
+
+## 27.9c.7 – R35/R36
+
+| ID | Prio | Befund / Maßnahme |
+|---|---|---|
+| R35 | P1 | Alte ungültige Quellenzeiten konnten Einstellungen blockieren oder Cool-down verfälschen; laufender Worker bei rückwärts springender Uhr blieb mit Fehlermeldung als laufend stehen, abgelöster Worker meldete dennoch finished. Historische Werte vor Anzeige/Reserve prüfen, nur Anzahl und bekannte IDs melden, Netzabfragen blockieren, Vollsicherung erhalten; Rückwärtsuhr als internal_error mit konservativer Startzeit-Untergrenze/Retry-After, abgelösten Worker melden. Finish prüft vorhandenen Lease unter Writer-Lock. |
+| R36 | P1 | Reverse-Ankerprüfung für source_evidence fehlte; Restore eines überholten Remove-Audits konnte Snapshot-Inspect bestehen. Beide Invarianten ergänzt, bewusst keine Alternationspflicht für wiederholte Entfernung nach explizitem Reimport. |
+
+Prüftiefe: source_registry, source_corrections, backup_db, web_preview und betroffene Tests (Basis 2a05d68), gezielte Pfade, nicht vollständiger Dateireview. Historische Diagnosewerte werden nicht verändert. Netzblockade bis zur ausdrücklichen Altbestandsprüfung; tatsächlicher Korrekturpfad, Uhrsprünge auf Zielhardware, echte historische Daten und weitere Auditpfade offen. Keine Schemaänderung. CI ausstehend.
