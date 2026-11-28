@@ -7,8 +7,8 @@ PRIORITIES={1:'Niedrig',2:'Mittel',3:'Hoch'}
 ACTIONS={'keep':'Behalten / geprüft','defer':'Zurückstellen','discard':'Verwerfen','done':'Erledigt','archive':'Archivieren','restore':'Reaktivieren'}
 SORTS={'title':'w.title COLLATE NOCASE','intent':"CASE w.intent WHEN 'must' THEN 1 WHEN 'want' THEN 2 WHEN 'maybe' THEN 3 ELSE 4 END",
        'research':"CASE w.research WHEN 'idea' THEN 1 WHEN 'research' THEN 2 WHEN 'shortlist' THEN 3 ELSE 4 END",
-       'state':"COALESCE(l.state,'active')",'priority':'l.priority','target':'w.target_cents',
-       'reviewed':'l.reviewed_at','id':'w.id'}
+       'state':"CASE WHEN w.archived=1 THEN 5 ELSE CASE COALESCE(l.state,'active') WHEN 'active' THEN 1 WHEN 'deferred' THEN 2 WHEN 'done' THEN 3 ELSE 4 END END",'priority':'l.priority','target':'w.target_cents',
+       'reviewed':'l.reviewed_at','id':'w.id','price':'current_price'}
 
 
 def init_lifecycle(db):
@@ -108,6 +108,11 @@ def list_wishes(db, *, archived=False, review=False, search='', intent='', sort=
     expr=SORTS[sort]
     if sort=='title':
         expr='casefold(w.title)'
-    return db.execute(f"""SELECT w.*,COALESCE(l.state,'active') AS lifecycle,l.priority,l.reviewed_at
+    return db.execute(f"""SELECT w.*,COALESCE(l.state,'active') AS lifecycle,l.priority,l.reviewed_at,
+        (SELECT MIN(b.price_cents+b.shipping_cents) FROM alternatives a
+         JOIN manual_offers o ON o.variant_id=a.variant_id
+         JOIN price_observations b ON b.id=(SELECT id FROM price_observations WHERE offer_id=o.id ORDER BY observed_at DESC,id DESC LIMIT 1)
+         WHERE a.wish_id=w.id AND o.condition='new' AND b.availability='in_stock' AND b.conditional=0
+         AND b.price_cents IS NOT NULL AND b.shipping_cents IS NOT NULL AND b.observed_at BETWEEN ? AND ?) AS current_price
         FROM wishes w LEFT JOIN wish_lifecycle l ON l.wish_id=w.id WHERE {' AND '.join(where)}
-        ORDER BY ({expr} IS NULL),{expr} {direction},w.id DESC LIMIT 51 OFFSET ?""",(*args,offset)).fetchall()
+        ORDER BY ({expr} IS NULL),{expr} {direction},w.id DESC LIMIT 51 OFFSET ?""",(now-86400,now,*args,offset)).fetchall()
