@@ -145,8 +145,9 @@ def download(db_path,name):
 def forget(db_path,name):
     # Explicit removal only; never touch the active database or migration backups.
     with locked(db_path) as root:
-        kind='restore' if isinstance(name,str) and name.startswith('restore-') else 'backup'
-        path=chosen(root,name,kind)
+        # A restored copy may be the active database of another process.
+        # Never delete one via this server, even if no SQLite sidecars exist.
+        path=chosen(root,name,'backup')
         path.unlink()
 
 
@@ -161,7 +162,7 @@ def read_receipt(root):
         fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
         with os.fdopen(fd,'rb') as stream:
             data=json.loads(stream.read(4097))
-        if not isinstance(data,dict) or set(data)!={'at','status','backup'} or type(data['at']) is not int or not 0<=data['at']<=253402300799 or data['status'] not in ('ok','failed') or not isinstance(data['backup'],str) or not NAME.fullmatch(data['backup']) or not data['backup'].startswith('backup-'):
+        if not isinstance(data,dict) or set(data)!={'at','status','backup','fingerprint'} or type(data['at']) is not int or not 0<=data['at']<=253402300799 or data['status'] not in ('ok','failed') or not isinstance(data['backup'],str) or not NAME.fullmatch(data['backup']) or not data['backup'].startswith('backup-') or not isinstance(data['fingerprint'],list) or len(data['fingerprint'])!=3 or any(type(v) is not int or v<0 for v in data['fingerprint']):
             raise ValueError('invalid receipt')
         return data
     except (OSError,ValueError,TypeError):
@@ -203,18 +204,24 @@ def logical_digest(path):
     return h.digest()
 
 
+def fingerprint(path):
+    info=file_info(path)
+    return [info.st_ino,info.st_size,info.st_mtime_ns]
+
+
 def test_restore(db_path,name):
     with locked(db_path) as root:
         source=chosen(root,name)
         ok=False
+        original=fingerprint(source)
         try:
             with tempfile.TemporaryDirectory(prefix='.restore-test-',dir=root) as tmp:
                 dest=Path(tmp)/'test.sqlite'
                 copy_checked(source,dest)
-                ok=logical_digest(source)==logical_digest(dest)
+                ok=logical_digest(source)==logical_digest(dest) and fingerprint(source)==original
         except (OSError,ValueError,sqlite3.Error):
             ok=False
-        write_receipt(root,{'at':int(time.time()),'status':'ok' if ok else 'failed','backup':name})
+        write_receipt(root,{'at':int(time.time()),'status':'ok' if ok else 'failed','backup':name,'fingerprint':original})
         return ok
 
 
@@ -223,6 +230,10 @@ def status(db_path,now=None):
     receipt=read_receipt(root)
     now=int(time.time()) if now is None else now
     rows=entries(root)
-    current=bool(receipt and receipt['status']=='ok' and 0<=now-receipt['at']<MONTH
-                 and any(r[0]==receipt['backup'] and r[3] for r in rows))
+    current=False
+    if receipt and receipt['status']=='ok' and 0<=now-receipt['at']<MONTH:
+        try:
+            current=fingerprint(chosen(root,receipt['backup']))==receipt['fingerprint']
+        except (OSError,ValueError):
+            pass
     return rows,receipt,current

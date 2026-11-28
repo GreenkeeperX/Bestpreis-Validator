@@ -237,7 +237,7 @@ def backup_panel(path,token):
     def action(route,label,name=None,confirm=False):
         extra='' if name is None else f'<input type="hidden" name="name" value="{esc(name)}">'
         if confirm:
-            extra+='<label><input type="checkbox" name="confirm" value="1" required> Nur diese Sicherungs-/Kopiedatei endgültig entfernen</label>'
+            extra+='<label><input type="checkbox" name="confirm" value="1" required> Nur diese Sicherungsdatei endgültig entfernen</label>'
         return f'<form method="post" action="{route}">{hidden}{extra}<button>{label}</button></form>'
     try:
         rows,receipt,current=backups.status(path)
@@ -263,7 +263,11 @@ def backup_panel(path,token):
             restored=backups.private_dir(path)/name
             cmd='python3 tools/web_preview.py --db '+shlex.quote(str(restored))+' --port 8789'
             body+=f'<details><summary>Wiederhergestellte Kopie öffnen (manuell)</summary><p>Nur bei Bedarf aus dem Projektordner starten:</p><code>{esc(cmd)}</code></details>'
-        body+='<details><summary>Datei entfernen</summary>'+action('/backup-forget','Datei entfernen',name,True)+'</details></article>'
+        if name.startswith('backup-'):
+            body+='<details><summary>Sicherung entfernen</summary>'+action('/backup-forget','Sicherung entfernen',name,True)+'</details>'
+        else:
+            body+='<p><small>Kopie nur manuell bei gestoppter Kopie entfernen; möglicherweise anderweitig geöffnet.</small></p>'
+        body+='</article>'
     return body+'</details>'
 
 

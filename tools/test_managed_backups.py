@@ -65,6 +65,8 @@ class Tests(unittest.TestCase):
         with closing(open_web_db(self.path)) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],2)
         self.assertIn('--port 8789',self.request('GET','/settings')[2])
+        self.assertEqual(self.post('/backup-forget',name=restored.name,confirm='1')[0],400)
+        self.assertTrue(restored.exists())
 
     def test_restore_test_persistence_and_due(self):
         self.add()
@@ -77,6 +79,14 @@ class Tests(unittest.TestCase):
         self.assertFalse(backups.status(self.path,now=receipt['at']+backups.MONTH)[2])
         self.assertIn('Test aktuell',self.request('GET','/settings')[2])
         self.assertEqual(self.post('/backup-forget',name=name,confirm='1')[0],303)
+        self.assertFalse(backups.status(self.path)[2])
+
+    def test_changed_backup_invalidates_receipt(self):
+        root,name=self.make()
+        self.assertEqual(self.post('/backup-test',name=name)[0],200)
+        path=root/name
+        info=path.stat()
+        os.utime(path,ns=(info.st_atime_ns,info.st_mtime_ns+1000000000))
         self.assertFalse(backups.status(self.path)[2])
 
     def test_failed_restore_test_recorded(self):
