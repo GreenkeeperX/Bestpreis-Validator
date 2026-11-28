@@ -199,6 +199,9 @@ Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschrän
 - [ ] C2/C3 reale Browser-/Mobil-/Tastatur-/Ressourcenabnahme und produktive Freigabe bleiben offen. Native Klappvorgänge sind temporär, Standard-Link lädt neu und verliert Markierungen; spätere Komfortverbesserung prüfen.
 
 - [x] C3a.1: Kaufplanung pro Vorhaben (Tag/Zeitraum, optionale Stückzahl, unabhängige Dringlichkeit, geschätzter Stückpreis), revisionsgeschützte Änderung, separate paginierte Planungsliste mit Zeitfilter und optional zurückgestellten Vorhaben. Schema 8, persönliche Pakete v5 (v1–v4 lesbar); fünf Tests, CI 46101135387 erfolgreich (209 Python + 5 Node je Matrixlauf).
-- [x] C3b.1: Kostenübersichten Monat/Kategorie/Kaufprojekt, bekannte Teilsumme und unbekannte Kosten getrennt, mehrmonatige Zeiträume genau einmal in separater Gruppe, Filter nach Zeitraum/Kaufabsicht/Zurückstellung, exakte Ganzzahlsummen über alle Seiten. Drei neue Tests, CI ausstehend.
+- [x] C3b.1: Kostenübersichten Monat/Kategorie/Kaufprojekt, bekannte Teilsumme und unbekannte Kosten getrennt, mehrmonatige Zeiträume genau einmal in separater Gruppe, Filter nach Zeitraum/Kaufabsicht/Zurückstellung, exakte Ganzzahlsummen über alle Seiten. Drei neue Tests, CI 46101470900 erfolgreich (212 Python + 5 Node je Matrixlauf).
 - [ ] C3b.2: explizite persönliche Monats-/Kategorie-/Projektbudgets, Vergleich mit bekannten Planwerten und offenen Kosten.
 - [ ] C3b.3: tatsächliche Käufe/Kaufhistorie und Plan-/Ist-Abgleich; keine automatische Buchung.
+
+- [x] C3b.2a: persönliche Budgetgrenzen je Kalendermonat/Kategorie/Kaufprojekt, Revision, Vergleich mit bekannten Plänen und separat offenen/mehrmonatigen Kosten, Schema 9 und Paket v6 (v1–v5 lesbar); vier Tests, CI ausstehend.
+- [ ] C3b.2b: Budgetbedienung mit expliziter Bestätigung, HTTP-Tests. C3b.3 Kaufhistorie bleibt offen.

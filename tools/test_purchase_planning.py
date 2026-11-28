@@ -73,10 +73,13 @@ class Tests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT count(*) FROM purchase_plans').fetchone()[0],60)
         data.update(version=4,web_schema=7)
         del data['tables']['purchase_plans']
+        del data['tables']['personal_budgets']
+        data['sequences'].pop('personal_budgets',None)
         self.assertEqual(packages.decode(packages.encode(data),'personal')['tables']['purchase_plans'],[])
 
     def test_migration_and_rollback(self):
         with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE personal_budgets')
             db.execute('DROP TABLE purchase_plans')
             db.execute('UPDATE web_schema SET version=7')
         with patch('web_schema.init_planning',side_effect=RuntimeError('test')):
@@ -86,7 +89,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(inspect(db),2)
             self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],7)
         with closing(open_web_db(self.path)) as db:
-            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],8)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],9)
         for backup in self.path.parent.glob('*.pre-migration-*.sqlite'):
             with closing(sqlite3.connect(backup)) as db:
                 self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],7)

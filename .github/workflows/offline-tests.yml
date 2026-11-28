@@ -50,3 +50,5 @@ jobs:
       - run: python tools/test_saved_views.py
 
       - run: python tools/test_purchase_planning.py
+
+      - run: python tools/test_personal_budgets.py

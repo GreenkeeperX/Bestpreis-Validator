@@ -181,3 +181,5 @@ C3a.1: fünf Tests für optionale Werte/Null/Revision, Zeiträume/Lebenszyklus, 
 C2c-Abschluss: [CI 46100902875](https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46100902875) für 1e3e113eee0a6da886ed325a560d4a6359c2fac4 vollständig erfolgreich, beide Joblogs geprüft (204 Python + 5 Node je Matrixlauf, 418 Ausführungen). C3a.1 Nachschärfung: einseitiger Endfilter, ungültige Zeitgrenzen und sichtbare Sortierrichtung; vorhandene Testmethode erweitert. Neue CI ausstehend.
 
 C3a.1 CI [46101135387](https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46101135387) am Commit 396518a erfolgreich, beide Joblogs geprüft, 209 Python + 5 Node je Matrixlauf. C3b.1 drei neue Testmethoden für Monat/Zeitraum/Dimensionen/Null/Unbekannt/Lebenszyklus, exakte große Summen und volle gefilterte Menge unabhängig von Seitenoffset, HTTP/Filtervalidierung. CI ausstehend.
+
+C3b.1 CI 46101470900 erfolgreich, beide Joblogs geprüft (212 Python + 5 Node je Matrixlauf). C3b.2a: vier neue Methoden für Budget-CRUD, Revision/Null/Duplikate, Monatsunsicherheit, Dimensionen, Paketkompatibilität und Migration/Rollback. CI ausstehend.
