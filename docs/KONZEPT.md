@@ -2,6 +2,12 @@
 
 Stand: 28.11.2026. Arbeitstitel KaufKompass abgelöst; Ziel unverändert: ein lokaler, persönlicher Kauf- und Produktmanager, nicht nur ein Preisalarm.
 
+## Primärziel: Übersicht und Entscheidungen über Kaufvorhaben
+
+Der Bestpreis-Validator ist in erster Linie ein persönlicher Vorhaben- und Wunschlistenmanager, in zweiter Linie Preisüberwachung und Recherchehilfe. Verstreute Geizhals-/Idealo-/Amazon-Listen, Preiswecker, Händlerlinks und unkonkrete Ideen sollen in einer übersichtlichen Zentrale zusammenlaufen. Der Nutzer soll alte Pläne bewusst überprüfen, behalten, zurückstellen, als erledigt markieren, verwerfen, archivieren und bei Bedarf wiederherstellen können. Kaufabsicht, Recherchestatus und Lebenszyklus bleiben getrennt. Keine automatische Löschung oder Wiederaktivierung durch erneuten Import. Archiv und verworfene Vorhaben zählen nicht in aktive Planung oder Preisalarme; gemeinsame aktive Zuordnungen bleiben erhalten. Herkunft, Links, Entscheidungen und Historie bleiben nachvollziehbar.
+
+Eine kompakte Tabelle mit Suche, Gruppen, Prioritäten, Status, letzter persönlicher Sichtung, Ziel-/aktuellem Preis, Datenalter und direkten Links hat Vorrang vor Produktdetailseiten. Ein Eingang für ungesichtete Importe, einfache Einzel-/Massenaktionen, Budget ohne Doppelzählung von Alternativen und optionale Wiedervorlagen erleichtern das Aussortieren. Produktdaten sind nur soweit erforderlich, wie sie Identifikation, Wiedererkennung und Preisvergleich verbessern; weitere technische Details können über verlinkte Vergleichsseiten geprüft werden. Ausführliche Recherche, technische Vergleiche und Netzdiagramme sind optionale Erweiterungen, keine Freigabevoraussetzung. Produktbilder, Tooltips, Farbcodierung und sichere Betriebsfunktionen bleiben vorgesehen.
+
 ## Anforderungen und aktueller Stand
 
 | Bereich | Ziel | Aktueller Stand |
@@ -31,7 +37,7 @@ Standard-Hover-Karten zeigen nur tatsächlich vorhandene Daten (Bild, Preise, Ve
 
 ## Parallelisierte Entwicklung und Freigabe
 
-1. Nutzbare Grundanwendung: Wunschliste und manueller Preismanager mit Jetzt-Ansicht sind als lokale Vorschau vorhanden. Weiter mit Preisregeln, Angebotskorrekturen, Variantenpflege, Importen, Recherche und Planung.
+1. Nutzbare Grundanwendung: Wunschliste und manueller Preismanager mit Jetzt-Ansicht sind als lokale Vorschau vorhanden. Weiter vorrangig mit Vorhabenübersicht, Eingangsbereich, Quellenlinks, Priorität, Lebenszyklus, Aussortieren/Massenaktionen, Importen und Planung; Preisregeln/Angebotskorrekturen ergänzen. Detaillierte Recherche und technische Vergleiche optional später.
 2. Betriebssicherheit (P0): Sicherung und Restore-Grundlage vorhanden. Einheitliche Schema-Migrationen, Backup vor Upgrade, monatlicher Restore-Test, Sicherheitsprüfung, Installationsweg, LAN-Authentifizierung und Ressourcenmessungen bleiben offen. Bis zur Abnahme nur Testdaten verwenden.
 3. Automatische Datenbeschaffung (P0): zulässige Quellenproben, praktische Vorlagenvergleiche, unabhängiger Matching-/Extraktions-Holdout, Adapter, Abrufversuche und persistente Warteschlange. Kein automatischer Bestpreis ohne Beleg. Diese Arbeiten nicht durch weitere reine UI-Ausbaustufen verdrängen.
 
