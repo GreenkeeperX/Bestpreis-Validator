@@ -30,3 +30,20 @@ Benchmark: 15 synthetische HTML-Fälle, 9 erwartete EUR-Rohpreiskandidaten, 7 er
 Integration: Review bindet sich an Snapshot-Hash (URL, Zeitpunkt, HTML) und Kandidatenindex. Ohne explizite manuelle Bestätigung kein Gesamtpreis; GTIN, Varianten-ID, Verkäufer, Stückzahl 1, Versand, bedingter Preis, Zustand, Verfügbarkeit und Alter werden geprüft. Varianten-ID, Verkäufer, Versand und Rabattfreiheit sind manuelle Angaben, nicht aus HTML unabhängig verifiziert. Auch die URL wird nur syntaktisch geprüft, nicht abgerufen. Mehrdeutige Kandidaten werden nicht automatisch ausgewählt. Nur Neuware/EUR/Einzelstück; keine produktive Validierung, kein automatisches Merge. Revisionsbindung schützt nicht gegen absichtlich falsche manuelle Angaben. Konflikte zwischen mehreren GTIN-Feldern, eingebettete Rabattbedingungen, Mehrfach-Seller und Adapterversionen noch separat absichern.
 
 Praktischer Vergleich externer Kandidaten weiterhin offen: direkte GitHub-Auflösung scheitert im lokalen Container, Docker/Podman fehlen. GitHub-Anbindung erlaubt Dateiprüfungen. extruct, price-parser und Dedupe nicht installiert; RapidFuzz, BeautifulSoup, lxml, FastAPI, HTTPX und Playwright importierbar (kein Funktionstest). Keine externen Pakete installiert oder Projekte ausgeführt.
+
+## Dritter Offline-Testlauf (28.11.2026)
+
+Erster GitHub-Actions-Lauf für vorherigen Stand: erfolgreich, https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46086956152 (Commit 2090c0267c05bcb70bf32b9ebea21fedaaec6c41). Neuer Workflow enthält zwei zusätzliche Module; neuer CI-Erfolg noch nicht bestätigt.
+
+Lokaler Python 3.13.5-Test: 11 Preisextraktion + 5 Angebotsprüfung + 8 Offline-Pipeline + 9 Extraktor v2 + 6 SQLite = 39 bestandene Tests. Nach letztem Microdata-Fix wurden die neun v2-Tests erneut ausgeführt; alle übrigen Dateien blieben unverändert. Veröffentlichte Blobs entsprechen den lokalen: extraction_v2.py 39af7b45567bd086018e7d5bb4f53b1ff2f57607; wish_store.py e85e4ca92cb0d7b41b9f03625e9bfd78a88a7419.
+
+Reproduktion:
+```sh
+python3 tools/extraction_v2.py
+python3 tools/wish_store.py test
+PYTHONPATH=tools python3 -c "from extraction_v2 import extract_v2, benchmark; print(benchmark(extract_v2))"
+```
+
+Gleicher bekannter 15-Fälle-Korpus: v1 7/9 erwartete EUR-Rohpreise, v2 9/9, keine falschen Kandidaten und keine Ausnahmen. Kein Holdout, keine reale Händlergenauigkeit. v2 erkennt lokale eindeutige JSON-LD-Referenzen und einen engen Microdata-Teilbereich (explizite Scopes, meta/link); komplexe HTML-Strukturen, widersprüchliche Formate und doppelte JSON-Schlüssel bleiben offen. v2 bleibt experimentell und ist NICHT in evaluate() der alten Review-Pipeline eingebunden. GTIN-Konflikt und potenzielle Preisbedingungen werden markiert, Verkäufer nur als Hinweis; keine bestätigten Preise.
+
+SQLite-Prototyp: CLI add/list mit temporärer Datei zusätzlich erfolgreich ausprobiert. Tests zu Persistenz, Kaufidee ohne Produkt, n:m-Alternativen, idempotentem Link, GTIN-Konflikt mit Transaktionsrollback, ungültigen Eingaben/Fremdschlüsseln, unbekannter Schemaversion. Kein produktiver Speicher: keine Migration von Version 1, keine Händlerangebote, keine vollständige Produktpflege (add_variant erzeugt je Aufruf ein Produkt), keine API/GUI, keine belastbaren Mehrprozess-/Backup-Tests.
