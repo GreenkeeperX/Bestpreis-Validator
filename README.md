@@ -40,6 +40,20 @@ Die CLI speichert Kaufwünsche in `data/wishes.sqlite` (optional `--db PFAD` vor
 
 `python3 tools/review_v2.py` prüft die integrierte konservative Angebotsprüfung. Keine Live-Daten oder automatische Freigabe. Details im [Testbericht](docs/TESTBERICHT.md).
 
+## Lokale Browser-Vorschau (experimentell)
+
+Python 3.12/3.13, keine zusätzlichen Pakete. Im Repository-Verzeichnis:
+
+```sh
+python3 tools/web_preview.py
+```
+
+Öffne http://127.0.0.1:8788 im Browser. Beenden mit Strg+C. Andere lokale Ports: `--port 8790`. Die Vorschau bindet ausschließlich an 127.0.0.1; keine LAN-Freigabe, kein Reverse-Proxy-Betrieb, keine Benutzeranmeldung. Nur für vertrauenswürdige lokale Testumgebung. Eigene Datenbank `data/web-preview.sqlite` (optional `--db PFAD`); keine produktiven Originaldaten verwenden. Der Import legt eine zusätzliche Tabelle im experimentellen v2-Schema an; vollständige Migrations-/Backup-Tests sind offen.
+
+Funktionen: Kaufwünsche anlegen, ändern, suchen/filtern, archivieren/wiederherstellen; Notizen, Kaufabsicht, Recherche, Zielpreis. Unter **Einlesen** URLs zeilenweise oder CSV-Inhalt (Kopfzeile `title,url` oder `url`, Komma als Trennzeichen) einfügen, Quelle benennen, Vorschau prüfen und bestätigen. Maximal 100 Links je Import. Keine Webseiten werden abgerufen. Identische URLs werden beim erneuten Import übersprungen (keine Änderung vorhandener Wünsche); unterschiedliche Varianten-URLs bleiben getrennt. Noch keine Produktidentifikation oder Zusammenführung mehrerer Herkunftslisten.
+
+Tests: `python3 tools/test_web_preview.py`. Keine echten Wunschlisten oder Zugangsdaten in Git speichern.
+
 ## Datenschutz
 
 Dieses Repository ist öffentlich. Private Wunschlisten, Kontodaten, Cookies, Zugangsdaten, echte Kaufdaten und private Screenshots gehören ausschließlich in lokale Datenverzeichnisse und niemals in Git.
