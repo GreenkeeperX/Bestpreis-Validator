@@ -91,3 +91,13 @@ python3 tools/test_manual_prices.py
 ```
 
 Keine automatische Preisabfrage oder Live-Validierung, keine Aussage über tatsächliche Kaufbarkeit. Nur manuelle EUR-Neuware für Bestpreis; alle übrigen Zustände/Preisbedingungen separat als Beobachtungen erhalten. Keine nachträgliche Korrektur der Historie, keine automatische Produktzuordnung, keine vollumfängliche Migration/Backup-Prüfung, keine visuelle Browserprüfung oder Performance-Messung. Neue Preistabellen mit separater Komponenten-Schemaversion im experimentellen v2-Speicher; weitere Vereinheitlichung erforderlich. Keine produktiven Daten verwenden.
+
+## Siebte Etappe: Backup/Restore und Jetzt-Ansicht
+
+GitHub Actions für Commit 533a347f049c1b2de6ca1667c8aa6fb68f396ab6 erfolgreich: https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46088330694 . 67 bisherige Tests plus 9 neue Tests in test_backup_now.py = 76 Tests je Python-Version. Der neue Schritt läuft unter Python 3.12 und 3.13.
+
+Prüfungen: Snapshot und Restore mit Kaufwunsch, Herkunft und Preisbeobachtungen; restriktive Dateirechte; vorhandenes Ziel bzw. SQLite-Nebendatei nicht überschreiben; Fremddatenbanken und defekte Dateien ablehnen; WAL-Inhalte sichern; niedrigster vergleichbarer Zielpreis je Variante, Kaufabsichtsfilter, Pagination, Altersgrenze und Zukunftsdaten; letzte Beobachtung maßgeblich, Archiv und fehlender Zielpreis ausschließen; HTTP-Ansicht und Filter. Tests verwenden temporäre Datenbanken und synthetische Daten; Ausführung über CI, nicht im Modellcontainer.
+
+`python3 tools/test_backup_now.py`
+
+Grenzen: manuelles Backup/Restore in neue Datei auf Linux; kein automatischer Restore-Test, keine vollständige Schemamigrationsprüfung, keine produktive Freigabe, keine Verschlüsselung oder externe Backup-Kopie. Jetzt-Ansicht zeigt Zielpreistreffer, keine Empfehlung oder Live-Kaufbarkeit. Keine visuelle Browserprüfung, kein reales Quellen- oder Performance-Benchmark. Vollständige Vorlagen- und Live-Prüfung bleibt offen.
