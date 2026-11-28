@@ -133,6 +133,7 @@ class Tests(unittest.TestCase):
         path = self.path.with_name("other.sqlite")
         with closing(sqlite3.connect(path)) as db:
             db.execute("CREATE TABLE unrelated (x TEXT)")
+        path.chmod(0o600)
         with self.assertRaisesRegex(ValueError, "unrelated database"):
             connect(path)
 
