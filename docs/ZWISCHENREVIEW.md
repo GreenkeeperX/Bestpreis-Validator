@@ -235,3 +235,17 @@ Keine Schemaänderung. Keine vollständige lokale Testausführung. Schema-/Index
 | R29 | P1 | Gleichbleibende Versionsmarker und Tabellenmenge erlaubten fehlende bzw. manipulierte Indizes/Spalten/FKs/CHECKs sowie zusätzliche persistierte Views/Trigger. Für Web-Schema 15 wird eine ausschließlich aus dem gemeinsamen Migrations-DDL in RAM gebaute Referenz der main.sqlite_master-Objekte mit tatsächlichen Objekten verglichen. SQL-Tokenvergleich ignoriert Leerraum und unquoted ASCII-Wort-Großschreibung, aber nicht Stringliterale, Quoting, Operatoren, Prädikate oder Constraints. SQLite-interne Objekte ausgenommen, TEMP-Objekte nicht Teil von main. Bei Abweichung konservativ abweisen, nicht reparieren. |
 
 Prüftiefe: web_schema.py, backup_db.py und test_web_schema.py (Basis 4098a10), gezielte Layout-, Migrations-, Inspect- und Snapshot-Pfade. Kein vollständiger unabhängiger Review. Testfälle mit gültigem Marker und integrity_check=ok, fehlendem/falschem Index, zusätzlicher Spalte/View/Trigger sowie geänderter FK-/CHECK-DDL; kein Snapshot veröffentlicht, Quelldatei unverändert. Historische Layouts vor Web-Schema 15 weiterhin mit bisheriger Layoutprüfung; reale Upgrades und Kosten des aktuellen Vergleichs auf Zielhardware offen. DDL-Vergleich ist kein Sandboxschutz gegen gleichberechtigte lokale Prozesse. Keine Schemaänderung oder Migration für vorhandene reguläre v15-Dateien. CI ausstehend.
+
+27.9c.1 CI 46162649665 bestätigt (277 Python + 5 Node je Matrixlauf); 27.9c.2 CI 46162806472 bestätigt (279 + 5, 568 Ausführungen), beide Jobs jeweils geprüft.
+
+## 27.9c.3 – R30
+
+| ID | Prio | Befund / Maßnahme |
+|---|---|---|
+| R30 | P1 | Historische Layouts konnten vor der Sicherung/DDL nur über Tabellenmenge und Marker geprüft werden. Gemeinsame check_layout/Strukturprüfung auch im Backup-Inspect; Legacy v1 aus SCHEMA, Legacy v2 und Web 1–14 aus dem zulässigen Tabellen-/Index-Subset des vertrauenswürdigen Schemas. Referenz bleibt unabhängig von simulierten Migrationsfehlern. Konservative Ablehnung bei Abweichung, kein automatisches Reparieren. |
+
+| Datei | Basis | Prüftiefe | Befund | Status |
+|---|---|---|---|---|
+| web_schema, backup_db, test_web_schema | 9222b62 | historische Layouts, Preflight, Migration/Snapshot und injizierte Fehler | R30/R29/R06 | eingereicht; CI offen |
+
+Synthetische Fixtures für Web 1–14 entstehen durch Entfernen späterer Komponenten vom aktuellen vertrauenswürdigen Schema. Das prüft die vorgesehenen additiven Layouts, ersetzt nicht reale historische Originaldateien oder unabhängige Abnahme. Keine Versionsänderung; abweichendes DDL (auch benutzerdefinierte persistente Objekte) wird konservativ abgewiesen. Keine vollständige lokale Ausführung.

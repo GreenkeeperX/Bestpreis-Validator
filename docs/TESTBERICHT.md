@@ -258,3 +258,7 @@ Etappe 27.9b.1: Übergabe-Head 09ed3e226d6fdabad2946dd533c404fb21470238, [CI 461
 27.9c.1: drei neue Testmethoden: HTTP-Korrekturen bei ausgeschlossener, wieder aufgenommener und geteilter Variante; fehlende/veraltete Zuordnungsrevision ohne Teiländerung; zwei Verbindungen mit kontrollierter BEGIN-IMMEDIATE-Wartephase für alle drei Korrekturpfade; direkte obere ID-/Revision-Grenzen für Kaufhistorie, Planung, Wiedervorlage. Erwartet 277 Python + 5 Node je Matrixlauf; CI ausstehend. Keine lokale Vollausführung/Praxisabnahme.
 
 27.9c.2 R29: zwei zusätzliche Testmethoden für sieben Strukturabweichungen bei unverändertem Web-Marker und integrity_check=ok, abgewiesenes Öffnen/Inspect/Backup ohne Veröffentlichung/Änderung, Tokenvergleich und erlaubte TEMP-Objekte. Erwartet 279 Python + 5 Node je Matrixlauf; CI noch nicht bestätigt. Isoliertes SQLite-Experiment: sqlite_master entfernt IF NOT EXISTS und erhält ALTER-TABLE-Spalten in CREATE-DDL. Keine vollständige lokale Ausführung oder reale Upgrade-Abnahme.
+
+27.9c.1 CI 46162649665 bestätigt: 277 Python + 5 Node je Matrixlauf, 564 Ausführungen. 27.9c.2 CI 46162806472 bestätigt: 279 + 5, 568 Ausführungen. Jeweils beide Joblogs geprüft.
+
+27.9c.3 R30: drei neue Testmethoden, darunter synthetische Migration und Snapshot aller Web-Marker 1–14, Ablehnung geänderter Altstrukturen vor Sicherung und DDL, und isolierte Migrationsfehlerinjektion bei leerem Referenzcache. Erwartet 282 Python + 5 Node je Matrixlauf; CI ausstehend. Keine lokalen Volltests oder reale historische Bestände geprüft.

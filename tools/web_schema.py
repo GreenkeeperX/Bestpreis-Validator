@@ -47,14 +47,21 @@ V14_COMPLETE=V13_COMPLETE | PURCHASE_REPLACEMENT_TABLES
 COMPLETE=V14_COMPLETE | VARIANT_AUDIT_TABLES
 WEB_VERSION=15
 
+# Keep the trusted reference independent of the migration's injectable call sites.
+_REFERENCE_INITIALIZERS={fn.__name__:fn for fn in (
+    init_prices,init_lifecycle,init_sources,init_checks,init_journal,init_corrections,
+    init_organization,init_reminders,init_views,init_planning,init_budgets,init_history,
+    init_purchase_changes,init_observation_changes,init_offer_changes,
+    init_purchase_replacements,init_variant_changes)}
+
 
 def table_names(db):
-    return {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+    return {r[0] for r in db.execute("SELECT name FROM main.sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*'")}
 
 
 def check_layout(db, version, tables):
     if version==0:
-        if tables or db.execute("SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' LIMIT 1").fetchone():
+        if tables or db.execute("SELECT 1 FROM main.sqlite_master WHERE name NOT GLOB 'sqlite_*' LIMIT 1").fetchone():
             raise ValueError('refusing to initialize unrelated database')
         return
     if version not in (1,2) or not REQUIRED<=tables or tables-COMPLETE:
@@ -73,16 +80,16 @@ def check_layout(db, version, tables):
         marker=[tuple(r) for r in db.execute('SELECT id,version FROM web_schema')]
         if version!=2 or not ((marker==[(1,1)] and tables==BASE_COMPLETE) or (marker==[(1,2)] and tables==V2_COMPLETE) or (marker==[(1,3)] and tables==V3_COMPLETE) or (marker==[(1,4)] and tables==V4_COMPLETE) or (marker==[(1,5)] and tables==V5_COMPLETE) or (marker==[(1,6)] and tables==V6_COMPLETE) or (marker==[(1,7)] and tables==V7_COMPLETE) or (marker==[(1,8)] and tables==V8_COMPLETE) or (marker==[(1,9)] and tables==V9_COMPLETE) or (marker==[(1,10)] and tables==V10_COMPLETE) or (marker==[(1,11)] and tables==V11_COMPLETE) or (marker==[(1,12)] and tables==V12_COMPLETE) or (marker==[(1,13)] and tables==V13_COMPLETE) or (marker==[(1,14)] and tables==V14_COMPLETE) or (marker==[(1,WEB_VERSION)] and tables==COMPLETE)):
             raise ValueError('incomplete or unsupported web schema')
-        if marker==[(1,WEB_VERSION)]:
-            check_current_schema(db)
     elif tables & (CHECK_TABLES | JOURNAL_TABLES | CORRECTION_TABLES | ORGANIZATION_TABLES | REMINDER_TABLES | VIEW_TABLES | PLANNING_TABLES | BUDGET_TABLES | HISTORY_TABLES | PURCHASE_AUDIT_TABLES | PRICE_AUDIT_TABLES | OFFER_AUDIT_TABLES | PURCHASE_REPLACEMENT_TABLES | VARIANT_AUDIT_TABLES):
         raise ValueError('orphan web component')
+    check_schema_structure(db,version,tables)
 
 
-def apply_schema(db,version,marker):
+def apply_schema(db,version,marker,*,reference=False):
     """Shared trusted DDL for migrations and the empty in-memory reference."""
     if not db.in_transaction:
         raise ValueError('migration transaction required')
+    initializers=_REFERENCE_INITIALIZERS if reference else globals()
     if version==0:
         # executescript would commit implicitly; execute known statements
         # individually instead so DDL and marker roll back together.
@@ -103,39 +110,39 @@ def apply_schema(db,version,marker):
         db.execute("""CREATE TABLE IF NOT EXISTS imported_links (
             url TEXT PRIMARY KEY, wish_id INTEGER NOT NULL REFERENCES wishes(id),
             source TEXT NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
-        init_prices(db,managed=True)
-        init_lifecycle(db,managed=True)
-        init_sources(db,managed=True)
+        initializers['init_prices'](db,managed=True)
+        initializers['init_lifecycle'](db,managed=True)
+        initializers['init_sources'](db,managed=True)
         db.execute('CREATE TABLE web_schema(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL)')
         db.execute('INSERT INTO web_schema VALUES(1,1)')
     if marker<2:
-        init_checks(db)
+        initializers['init_checks'](db)
     if marker<3:
-        init_journal(db)
+        initializers['init_journal'](db)
     if marker<4:
-        init_corrections(db)
+        initializers['init_corrections'](db)
     if marker<5:
-        init_organization(db)
+        initializers['init_organization'](db)
     if marker<6:
-        init_reminders(db)
+        initializers['init_reminders'](db)
     if marker<7:
-        init_views(db)
+        initializers['init_views'](db)
     if marker<8:
-        init_planning(db)
+        initializers['init_planning'](db)
     if marker<9:
-        init_budgets(db)
+        initializers['init_budgets'](db)
     if marker<10:
-        init_history(db)
+        initializers['init_history'](db)
     if marker<11:
-        init_purchase_changes(db)
+        initializers['init_purchase_changes'](db)
     if marker<12:
-        init_observation_changes(db)
+        initializers['init_observation_changes'](db)
     if marker<13:
-        init_offer_changes(db)
+        initializers['init_offer_changes'](db)
     if marker<14:
-        init_purchase_replacements(db)
+        initializers['init_purchase_replacements'](db)
     if marker<15:
-        init_variant_changes(db)
+        initializers['init_variant_changes'](db)
     db.execute('UPDATE web_schema SET version=? WHERE id=1',(WEB_VERSION,))
 
 
@@ -166,17 +173,32 @@ def canonical_schema():
     with closing(sqlite3.connect(':memory:')) as db:
         db.execute('PRAGMA foreign_keys=ON')
         db.execute('BEGIN IMMEDIATE')
-        apply_schema(db,0,0)
+        apply_schema(db,0,0,reference=True)
         return schema_objects(db)
 
 
+@lru_cache(maxsize=1)
+def canonical_base_v1():
+    with closing(sqlite3.connect(':memory:')) as db:
+        db.executescript(SCHEMA)
+        return schema_objects(db)
+
+
+def check_schema_structure(db,version,tables):
+    # Historical web revisions only add whole tables/indices. The allowed
+    # table sets are checked separately before projecting the trusted reference.
+    if version==1:
+        expected=canonical_base_v1()
+    else:
+        expected={key:tokens for key,tokens in canonical_schema().items() if key[2] in tables}
+    if schema_objects(db)!=expected:
+        # No names/SQL from the inspected database in errors.
+        raise ValueError('current web schema structure mismatch' if tables==COMPLETE
+                         else 'historical database schema structure mismatch')
+
+
 def check_current_schema(db):
-    expected=canonical_schema()
-    actual=schema_objects(db)
-    if actual!=expected:
-        # Object names may be attacker- or operator-controlled; no names/SQL
-        # from the inspected database in errors.
-        raise ValueError('current web schema structure mismatch')
+    check_schema_structure(db,2,COMPLETE)
 
 
 def open_web_db(path):

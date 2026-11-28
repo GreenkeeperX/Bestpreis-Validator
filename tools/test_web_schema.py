@@ -230,6 +230,72 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             snapshot(self.path,self.path.with_name('broken.sqlite'))
 
+    def test_all_historical_web_layouts_snapshot_and_upgrade(self):
+        import web_schema as schema
+        for version in range(1,schema.WEB_VERSION):
+            with self.subTest(version=version):
+                path=self.path.with_name(f'old-{version}.sqlite')
+                allowed=schema.BASE_COMPLETE if version==1 else getattr(schema,f'V{version}_COMPLETE')
+                with closing(open_web_db(path)) as db:
+                    add_wish(db,'Historical')
+                # Build a historical fixture by removing only the components
+                # introduced later. FK enforcement off on this fixture connection.
+                with closing(sqlite3.connect(path)) as db,db:
+                    for table in sorted(schema.COMPLETE-allowed):
+                        db.execute('DROP TABLE '+table)
+                    db.execute('UPDATE web_schema SET version=?',(version,))
+                with closing(sqlite3.connect(path)) as db:
+                    self.assertEqual(inspect(db),2)
+                copy=path.with_name(f'old-copy-{version}.sqlite')
+                snapshot(path,copy)
+                with closing(open_web_db(path)) as db:
+                    self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],schema.WEB_VERSION)
+                    self.assertEqual(db.execute('SELECT title FROM wishes').fetchone()[0],'Historical')
+                    self.assertEqual(inspect(db),2)
+                with closing(sqlite3.connect(copy)) as db:
+                    self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],version)
+                    self.assertEqual(db.execute('SELECT title FROM wishes').fetchone()[0],'Historical')
+
+    def test_historical_structure_rejected_before_migration_snapshot(self):
+        self.legacy_v1()
+        with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('ALTER TABLE products ADD COLUMN unexpected TEXT')
+        before=self.path.read_bytes()
+        with self.assertRaisesRegex(ValueError,'historical database schema structure mismatch'):
+            open_web_db(self.path)
+        with self.assertRaisesRegex(ValueError,'historical database schema structure mismatch'):
+            snapshot(self.path,self.path.with_name('bad.sqlite'))
+        self.assertEqual(self.backups(),[])
+        self.assertEqual(self.path.read_bytes(),before)
+        self.assertFalse(self.path.with_name('bad.sqlite').exists())
+
+        path=self.path.with_name('old-web.sqlite')
+        with closing(open_web_db(path)) as db:
+            add_wish(db,'Historical')
+        with closing(sqlite3.connect(path)) as db,db:
+            db.execute('DROP TABLE variant_changes')
+            db.execute('UPDATE web_schema SET version=14')
+            db.execute('DROP INDEX alternatives_variant')
+        before=path.read_bytes()
+        with self.assertRaisesRegex(ValueError,'historical database schema structure mismatch'):
+            open_web_db(path)
+        self.assertEqual(list(path.parent.glob(path.name+'.pre-migration-*.sqlite')),[])
+        self.assertEqual(path.read_bytes(),before)
+
+    def test_reference_not_affected_by_migration_failure_injection(self):
+        import web_schema as schema
+        self.legacy_v1()
+        schema.canonical_schema.cache_clear()
+        schema.canonical_base_v1.cache_clear()
+        with patch('web_schema.init_sources',side_effect=RuntimeError('test failure')):
+            with self.assertRaises(RuntimeError):
+                open_web_db(self.path)
+        self.assertEqual(len(self.backups()),1)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(inspect(db),1)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(inspect(db),2)
+
     def test_current_schema_structure_detects_tampering(self):
         from managed_backups import create_backup
         for n,statements in enumerate((

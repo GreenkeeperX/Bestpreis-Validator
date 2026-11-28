@@ -32,9 +32,12 @@ PRICE_TABLES = {'price_component','merchants','manual_offers','price_observation
 
 def inspect(db):
     version = db.execute('PRAGMA user_version').fetchone()[0]
-    tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
-    if version not in (1,2) or not REQUIRED <= tables:
+    # Lazy import: migration code imports this module's inspect function.
+    from web_schema import check_layout, table_names
+    tables=table_names(db)
+    if version not in (1,2):
         raise ValueError('unsupported database')
+    check_layout(db,version,tables)
     if tables & PRICE_TABLES:
         if not PRICE_TABLES <= tables:
             raise ValueError('incomplete price schema')
@@ -66,10 +69,6 @@ def inspect(db):
         layouts[15]=layouts[14] | VARIANT_AUDIT_TABLES
         if version!=2 or len(marker)!=1 or marker[0][0]!=1 or marker[0][1] not in layouts or tables!=layouts[marker[0][1]]:
             raise ValueError('incomplete or unsupported web schema')
-        if marker[0][1]==15:
-            # Local import avoids the migration module's dependency on inspect.
-            from web_schema import check_current_schema
-            check_current_schema(db)
         if marker[0][1]>=3:
             if db.execute("""SELECT 1 FROM import_batches b WHERE
                 b.row_count!=(SELECT count(*) FROM import_entries e WHERE e.batch_id=b.id)
