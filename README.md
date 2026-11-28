@@ -141,7 +141,7 @@ Unter **Einlesen → Browserexport (Bookmarklet)** die Adresse kopieren und in F
 
 In der Vorschau einzelne Links markieren und **Nur markierte Links übernehmen** wählen, alternativ **Alle Links dieser Seite bestätigen**. Nicht ausgewählte Links zählen als bewusst übersprungen; keine Auswahl führt zu keiner Änderung. Die gesamte Seite oder der Rest kann weiterhin übersprungen/abgebrochen werden. Jede Bestätigung ist einmalig; Konflikte verlangen neue Vorschau. Vorschau weiterhin flüchtig, kein Importjournal oder Undo.
 
-Tests: `python3 tools/test_import_selection.py`, `node --test tools/test_browser_export.js` (Node nur für Entwicklungstests).
+Tests: `python3 tools/test_import_selection.py`, `node --test tools/test_browser_export.js` (Node nur für Entwicklungstests). CI 46093150378: 134 Python- und 5 Node-Tests je Matrixlauf erfolgreich.
 
 ## Datenschutz
 
