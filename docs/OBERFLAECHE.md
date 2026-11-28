@@ -81,3 +81,5 @@ C3b.1: Kostenübersicht aus Kaufplanung verlinkt, kompakte Gesamtsumme als bekan
 C3b.2: Budgetseite über Kaufplanung und Kostenübersichten, Art auswählen, zurückgestellte Pläne optional, einklappbare Formulare zum Anlegen/Ändern/Entfernen. Bekannte Plankosten und rechnerischer Rest, offene Kosten und mögliche Belastung als Text, keine grüne Freigabe bei Unsicherheit. Reale Abnahme offen.
 
 C3b.3: einklappbare Kaufhistorie im Vorhabendetail, tatsächlicher Kauf separat von Planung/Entscheidung. Globale Historie über Kaufplanung, sortierbare paginierte Liste, bezahlte Beträge/Cashback/Nettokosten, ursprüngliche Schätzung für gleiche Menge, Abweichung und Vergleichbarkeitsanzahl. Korrekturformulare einklappbar; Storno mit expliziter Bestätigung, sichtbar auf Wunsch. Reale Abnahme offen.
+
+C3b.3c: Kaufplanung mit Sollmenge, bereits gekauft, Restmenge und sortierbaren Restkosten; Detail zeigt ursprüngliche Schätzung und Rest. Budgets: Ist-Nettokosten, bekannte Restplanung, erwartete bekannte Gesamtausgaben, rechnerischer Rest und offene Kosten; aktuelle Kategorien-/Projektzuordnung und Kaufmonat/Cashback-Zuordnung erklärt. Keine Budgetfreigabe bei offenen Kosten.

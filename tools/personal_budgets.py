@@ -1,8 +1,8 @@
-"""Explicit EUR planning limits. Independent dimensions; no spending transactions."""
+"""Explicit EUR limits: recorded spending plus outstanding plans, never bank transactions."""
 from datetime import date
 from import_journal import transaction
 from saved_views import label_id
-from purchase_planning import MAX_UNIT_CENTS, _scope
+from purchase_planning import MAX_UNIT_CENTS, _scope, REMAINING_SQL, REST_COST_SQL
 
 TABLES={'personal_budgets'}
 KINDS=('month','category','project')
@@ -73,6 +73,18 @@ def comparison(db,kind,*,include_deferred=False,offset=0):
     """
     if kind not in KINDS or type(offset) is not int or offset<0:
         raise ValueError('invalid budget query')
+    # All component reads must share one SQLite snapshot; do not take a writer lock.
+    own=not db.in_transaction
+    if own:
+        db.execute('BEGIN')
+    try:
+        return _comparison(db,kind,include_deferred,offset)
+    finally:
+        if own:
+            db.rollback()
+
+
+def _comparison(db,kind,include_deferred,offset):
     rows=db.execute("""SELECT b.*,COALESCE(o.name,b.scope_key) AS label
         FROM personal_budgets b LEFT JOIN organization_labels o
         ON b.kind=o.kind AND b.scope_key=CAST(o.id AS TEXT)
@@ -80,15 +92,17 @@ def comparison(db,kind,*,include_deferred=False,offset=0):
     result=[]
     for row in rows[:PAGE]:
         result.append(dict(row)|{'count':0,'known':0,'unknown':0,'known_cents':0,
-                                 'flexible_count':0,'flexible_unknown':0,'flexible_cents':0})
+                                 'flexible_count':0,'flexible_unknown':0,'flexible_cents':0,
+                                 'actual_count':0,'paid_cents':0,'cashback_cents':0,'actual_net_cents':0})
     by_key={row['scope_key']:row for row in result}
     undated={'count':0,'unknown':0,'known_cents':0}
     where,args=_scope(include_deferred,None,None)
     join='' if kind=='month' else f" LEFT JOIN wish_labels x ON x.wish_id=w.id AND x.kind='{kind}'"
     key='NULL' if kind=='month' else 'x.label_id'
     for start,end,lid,cost in db.execute(f"""SELECT p.planned_start,p.planned_end,{key},
-        p.quantity*p.unit_estimate_cents FROM purchase_plans p JOIN wishes w ON w.id=p.wish_id
-        LEFT JOIN wish_lifecycle l ON l.wish_id=w.id{join} WHERE {where}""",args):
+        {REST_COST_SQL} FROM purchase_plans p JOIN wishes w ON w.id=p.wish_id
+        LEFT JOIN wish_lifecycle l ON l.wish_id=w.id{join} WHERE {where}
+        AND (p.quantity IS NULL OR {REMAINING_SQL}>0)""",args):
         if kind=='month':
             if start is None:
                 undated['count']+=1
@@ -111,8 +125,19 @@ def comparison(db,kind,*,include_deferred=False,offset=0):
             row['known']+=cost is not None
             row['unknown']+=cost is None
             row['known_cents']+=cost or 0
+    # Actuals include every recorded non-void purchase, independent of lifecycle.
+    actual_key='substr(h.purchased_on,1,7)' if kind=='month' else 'CAST(x.label_id AS TEXT)'
+    for scope_key,paid,cashback in db.execute(f'''SELECT {actual_key},h.paid_cents,h.cashback_cents
+        FROM purchase_history h JOIN wishes w ON w.id=h.wish_id{join} WHERE h.voided=0'''):
+        row=by_key.get(scope_key)
+        if row is not None:
+            row['actual_count']+=1
+            row['paid_cents']+=paid
+            row['cashback_cents']+=cashback
+            row['actual_net_cents']+=paid-cashback
     for row in result:
-        row['remaining_known']=row['budget_cents']-row['known_cents']
+        row['expected_known_cents']=row['actual_net_cents']+row['known_cents']
+        row['remaining_known']=row['budget_cents']-row['expected_known_cents']
         row['status']='exceeded' if row['remaining_known']<0 else 'incomplete' if row['unknown'] or row['flexible_count'] or (kind=='month' and undated['count']) else 'within_known'
         if not row['known'] and row['unknown']:
             row['known_cents']=None

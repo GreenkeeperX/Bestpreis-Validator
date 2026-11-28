@@ -6,6 +6,7 @@ from unittest.mock import patch
 import test_web_preview
 import personal_budgets as budgets
 import purchase_planning as planning
+import purchase_history as history
 import organization as org
 import data_packages as packages
 from web_schema import open_web_db
@@ -108,18 +109,64 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.post('/budget-create',**fields)[0],400)
         status,_,body=self.request('GET','/budgets')
         self.assertEqual(status,200)
-        self.assertIn('Bekannte Pläne überschreiten Budget',body)
+        self.assertIn('Bekannte Gesamtausgaben überschreiten Budget',body)
         self.assertIn('120,00',body)
         self.assertIn('−20,00',body)
         change=dict(id=1,revision=0,kind='month',deferred=0,amount='150')
         self.assertEqual(self.post('/budget-update',**change)[0],303)
         self.assertEqual(self.post('/budget-update',**change)[0],400)
-        self.assertIn('Bekannte Pläne innerhalb der Grenze',self.request('GET','/budgets')[2])
+        self.assertIn('Bekannte Gesamtausgaben innerhalb der Grenze',self.request('GET','/budgets')[2])
         self.assertEqual(self.post('/budget-delete',id=1,revision=1,kind='month')[0],400)
         self.assertEqual(self.post('/budget-delete',id=1,revision=1,kind='month',confirm=1)[0],303)
         self.assertIn('Keine Budgetgrenzen',self.request('GET','/budgets')[2])
         self.assertIn('Budget test',self.request('GET','/planning')[2])
         self.assertEqual(self.request('GET','/budgets?kind=evil')[0],400)
+
+    def test_actuals_and_remaining_across_months(self):
+        self.add('Partial')
+        self.add('Archived actual')
+        self.add('Unknown quantity')
+        with closing(open_web_db(self.path)) as db:
+            c=org.create(db,'category','Home')
+            org.assign(db,1,0,c,None,[])
+            planning.set_plan(db,1,1,'2026-11-01',None,3,None,1000)
+            first=history.record(db,1,2,'2026-10-01',1,800,cashback=100)
+            history.record(db,1,3,'2026-11-01',1,900)
+            org.assign(db,2,0,c,None,[])
+            history.record(db,2,1,'2026-11-02',1,500)
+            decide(db,[(2,2)],'archive')
+            planning.set_plan(db,3,0,'2026-11-01',None,None,None,100)
+            budgets.create(db,'month','2026-10',1000)
+            budgets.create(db,'month','2026-11',3000)
+            budgets.create(db,'category',str(c),4000)
+            octrow,nov=budgets.comparison(db,'month')['budgets']
+            self.assertEqual((octrow['actual_net_cents'],octrow['known_cents'],octrow['remaining_known']),(700,0,300))
+            self.assertEqual((nov['actual_net_cents'],nov['known_cents'],nov['expected_known_cents'],nov['remaining_known'],nov['unknown'],nov['status']),(1400,1000,2400,600,1,'incomplete'))
+            cat=budgets.comparison(db,'category')['budgets'][0]
+            self.assertEqual((cat['actual_net_cents'],cat['known_cents'],cat['expected_known_cents']),(2100,1000,3100))
+            history.correct(db,first,0,voided=1)
+            nov=budgets.comparison(db,'month')['budgets'][1]
+            self.assertEqual(nov['known_cents'],2000)
+            self.assertEqual(nov['status'],'exceeded')
+            history.correct(db,first,1,voided=0)
+            history.record(db,1,4,'2026-11-03',2,1000)
+            nov=budgets.comparison(db,'month')['budgets'][1]
+            self.assertEqual((nov['actual_net_cents'],nov['count'],nov['known_cents']),(2400,1,None))
+            self.assertEqual(next(r for r in planning.planned_rows(db) if r['id']==1)['remaining_quantity'],0)
+
+    def test_integrated_budget_http(self):
+        self.add('Partial HTTP')
+        self.assertEqual(self.post('/purchase-plan',id=1,revision=0,start='2020-01-01',end='',quantity=3,urgency='',unit='10')[0],303)
+        self.assertEqual(self.post('/purchase-record',id=1,revision=1,day='2020-01-01',quantity=1,paid='8',merchant='',discount='',cashback='1')[0],303)
+        self.assertEqual(self.post('/budget-create',kind='month',scope_key='2020-01',amount='40')[0],303)
+        body=self.request('GET','/budgets')[2]
+        self.assertIn('Tatsächliche Nettokosten: 7,00',body)
+        self.assertIn('Bekannte Restplanung: 20,00',body)
+        self.assertIn('Erwartete bekannte Gesamtausgaben: 27,00',body)
+        self.assertIn('Rechnerischer Rest: 13,00',body)
+        self.assertIn('Geschätzte Restkosten',self.request('GET','/planning')[2])
+        self.assertIn('Restmenge: 2',self.request('GET','/wish?id=1')[2])
+        self.assertIn('20,00',self.request('GET','/planning-summary')[2])
 
 if __name__=='__main__':
     unittest.main()

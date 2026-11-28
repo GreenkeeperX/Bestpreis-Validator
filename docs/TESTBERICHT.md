@@ -189,3 +189,5 @@ C3b.2b: zusätzlicher HTTP-Test für Budgetanlage/CSRF, ungültigen und doppelte
 C3b.3a: vier Tests für Teilkäufe, historischen Schätzsnapshot, Cashback/Storno/Wiederaufnahme, Revision, ungültige Werte, unbekannte Schätzungen, Paket v6/v7, Migration 9→10 und Rollback. CI ausstehend.
 
 C3b.3b: zusätzlicher HTTP-Test für Kaufanlage, CSRF, Escaping, Revisionskonflikt, Cashbackkorrektur, ausdrückliches Storno und Wiederaufnahme, Planungserhalt und ungültige Sortierung. Fünf neue Testmethoden insgesamt; CI ausstehend.
+
+C3b.2 CI 46101921331 erfolgreich (217 Python + 5 Node je Matrixlauf); Kaufhistorie CI 46102112230 erfolgreich (222 Python + 5 Node je Matrixlauf), beide Joblogs geprüft. C3b.3c drei neue Testmethoden für Monatswechsel, archivierte Ist-Käufe, Cashback, Storno/Wiederaufnahme, Überkauf, fehlende Mengen/Preise, Restkostensortierung und HTTP. CI ausstehend; reale Browser-/Ressourcenabnahme offen.

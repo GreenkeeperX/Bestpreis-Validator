@@ -147,3 +147,5 @@ C3b.1: additive Kosten-/Mengenübersichten mit getrennten unbekannten Werten und
 C3b.2: persönliche Budgetgrenzen mit unabhängigen Dimensionen, unbekannten Kosten und flexiblen Planungszeiträumen für eShop-Kompass besonders relevant; VR-Navigator für Hardware, Buch-Radar für Beschaffung, Pokédex und Webpage Analyzer bei persönlichen Beschaffungsbudgets optional. Keine Änderungen anderer Projekte.
 
 C3b.3: getrennte Plan-/Ist-Werte, realisierte Rückvergütungen, historische Schätzsnapshots und nachvollziehbare Stornierung für eShop-Kompass besonders relevant; VR-Navigator bei Käufen, Buch-Radar bei getrennten Beschaffungs-/Verkaufsvorgängen; Pokédex und Webpage Analyzer optional bei persönlichen Beschaffungsaufgaben. Keine Änderungen anderer Projekte.
+
+C3b.3c: Restmengen aus Gesamtziel und nicht stornierten Käufen statt doppelter Plan-/Ist-Zählung besonders für eShop-Kompass und Buch-Radar prüfen, VR-Navigator bei Hardwarekäufen; Pokédex und Webpage Analyzer nur bei entsprechenden Mengen-/Beschaffungsvorgängen. Historische Zuordnungen und Cashback-Zeitpunkt bei Bedarf separat modellieren. Keine Änderungen anderer Projekte.

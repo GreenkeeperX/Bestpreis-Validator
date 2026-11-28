@@ -83,17 +83,25 @@ def _scope(include_deferred,period_start,period_end,intent=''):
     return ' AND '.join(conditions),args
 
 
+# A plan quantity means the total desired amount over the lifetime of this
+# wish, not an additional order. Only non-void purchase records reduce it.
+BOUGHT_SQL="COALESCE((SELECT SUM(h.quantity) FROM purchase_history h WHERE h.wish_id=w.id AND h.voided=0),0)"
+REMAINING_SQL=f"MAX(0,p.quantity-{BOUGHT_SQL})"
+REST_COST_SQL=f"({REMAINING_SQL})*p.unit_estimate_cents"
+
+
 def planned_rows(db,*,include_deferred=False,offset=0,sort='date',direction='asc',period_start=None,period_end=None,intent=''):
     if type(offset) is not int or offset<0 or direction not in ('asc','desc'):
         raise ValueError('invalid planning query')
     sorts={'date':'p.planned_start','title':'w.title COLLATE NOCASE','quantity':'p.quantity','urgency':'p.urgency',
-           'estimate':'p.quantity*p.unit_estimate_cents'}
+           'estimate':f'CASE WHEN {REMAINING_SQL}=0 THEN 0 ELSE {REST_COST_SQL} END','remaining':REMAINING_SQL,'bought':BOUGHT_SQL}
     if sort not in sorts:
         raise ValueError('invalid planning sort')
     where,args=_scope(include_deferred,period_start,period_end,intent)
     expr=sorts[sort]
     return db.execute(f"""SELECT w.id,w.title,COALESCE(l.state,'active') AS lifecycle,p.*,
-        p.quantity*p.unit_estimate_cents AS total_cents FROM purchase_plans p
+        p.quantity*p.unit_estimate_cents AS total_cents,{BOUGHT_SQL} AS bought_quantity,
+        {REMAINING_SQL} AS remaining_quantity,CASE WHEN {REMAINING_SQL}=0 THEN 0 ELSE {REST_COST_SQL} END AS remaining_cents FROM purchase_plans p
         JOIN wishes w ON w.id=p.wish_id LEFT JOIN wish_lifecycle l ON l.wish_id=w.id
         WHERE {where} ORDER BY ({expr} IS NULL),{expr} {direction},w.id DESC LIMIT 51 OFFSET ?""",(*args,offset)).fetchall()
 
@@ -118,7 +126,8 @@ def cost_summary(db,*,group='month',include_deferred=False,period_start=None,per
         name="COALESCE(o.name,'Ohne Zuordnung')"
         join=f" LEFT JOIN wish_labels x ON x.wish_id=w.id AND x.kind='{group}' LEFT JOIN organization_labels o ON o.id=x.label_id"
         order="(o.id IS NULL),o.name_key,o.id"
-    rows=db.execute(f"""SELECT {key} AS bucket,{name} AS label,p.quantity*p.unit_estimate_cents AS cost
+    where+=f' AND (p.quantity IS NULL OR {REMAINING_SQL}>0)'
+    rows=db.execute(f"""SELECT {key} AS bucket,{name} AS label,{REST_COST_SQL} AS cost
         FROM purchase_plans p JOIN wishes w ON w.id=p.wish_id
         LEFT JOIN wish_lifecycle l ON l.wish_id=w.id{join} WHERE {where}
         ORDER BY {order},w.id""",args)

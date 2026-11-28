@@ -5,6 +5,7 @@ from contextlib import closing
 from unittest.mock import patch
 import test_web_preview
 import purchase_planning as planning
+import purchase_history as history
 import organization as org
 import data_packages as packages
 from web_schema import open_web_db
@@ -170,6 +171,24 @@ class Tests(unittest.TestCase):
         self.assertNotIn('Cost test',self.request('GET','/planning?intent=want')[2])
         self.assertEqual(self.request('GET','/planning-summary?group=evil')[0],400)
         self.assertEqual(self.request('GET','/planning-summary?start=2027-02-02&end=2027-02-01')[0],400)
+
+    def test_remaining_cost_summary_and_sort(self):
+        self.add('Partial')
+        self.add('Fulfilled')
+        self.add('Unknown')
+        with closing(open_web_db(self.path)) as db:
+            for wid,qty,unit in [(1,3,100),(2,1,None),(3,None,200)]:
+                planning.set_plan(db,wid,0,quantity=qty,unit=unit)
+            history.record(db,1,1,'2020-01-01',1,80)
+            history.record(db,2,1,'2020-01-01',2,100)
+            history.record(db,3,1,'2020-01-01',1,90)
+            rows=planning.planned_rows(db,sort='remaining',direction='asc')
+            self.assertEqual([r['id'] for r in rows],[2,1,3])
+            self.assertEqual((rows[0]['remaining_quantity'],rows[0]['remaining_cents']),(0,0))
+            self.assertEqual((rows[1]['total_cents'],rows[1]['remaining_cents']),(300,200))
+            self.assertIsNone(rows[2]['remaining_quantity'])
+            totals=planning.cost_summary(db)
+            self.assertEqual((totals['count'],totals['known_cents'],totals['unknown']),(2,200,1))
 
 if __name__=='__main__':
     unittest.main()
