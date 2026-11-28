@@ -34,7 +34,10 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 - [ ] Vollständiges Datenmodell: Kaufprojekt, weitere Kennungen, Quellen, Abrufversuche, Preisregeln, Recherche, Kauf; einheitliche Migration und Backup-Tests.
 - [ ] Lokale persistente Datenhaltung, Migrationen, API, responsive deutsche Oberfläche.
 - [ ] Installation Linux/Docker, Sicherheitsmodell, Backups, Tests und Releases.
-- [ ] Navigation Jetzt, Wunschliste, Recherche, Preise, Planung, Archiv, Einlesen, Einstellungen.
+- [x] Navigation Jetzt, Wunschliste, Archiv und Einlesen in der lokalen Webvorschau.
+- [ ] Weitere Reiter Recherche, Preise, Planung, Einstellungen und globale Suche.
+- [x] SQLite-Backup und Wiederherstellung in neue Dateien (SQLite Backup API, Integritäts-/Fremdschlüsselprüfung, WAL-Test, kein Überschreiben).
+- [ ] Einheitliche Migrationen für Import-/Preistabellen, Backup vor Migration und vollständiger Migrations-/Mehrprozess-Test; produktive Freigabe erst danach.
 
 ## 0.3 – Wunschlisten und Import (P0)
 - [x] Kaufabsicht und Recherchestatus unabhängig sowie Kaufideen ohne Produkt im SQLite-Prototyp.
@@ -59,7 +62,8 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 - [ ] Preis bei Aufnahme, letzter Preis, aktuelle und historische Tiefstpreise, Zeitraum/Abdeckung und Preisveränderungen anzeigen.
 - [ ] Regulären und persönlich erreichbaren Gesamtpreis trennen; Versand, Gutschein, Mitgliedschaft, Cashback und Bedingungen separat behandeln.
 - [ ] Preisurteile aus Preisgüte, Kaufabsicht und Recherchefortschritt erklären; keine automatische Kaufabwicklung.
-- [ ] Neue Tiefstpreise, Zielpreis, Verfügbarkeit und Preissturz filtern; optionale und deduplizierte Alarme.
+- [x] Zentraler Jetzt-Reiter: manuelle Zielpreisangebote pro Variante, Kaufabsichtsfilter, Pagination, archivierte Wünsche und nicht vergleichbare/veraltete Beobachtungen ausschließen.
+- [ ] Neue Tiefstpreise, Verfügbarkeit und Preissturz filtern; zusätzliche Preisregeln, optionale und deduplizierte Alarme.
 
 ## 0.6 – Händlersuche (P1)
 - [ ] Weitere Bezugsquellen über Produktkennungen suchen; Treffer validieren.
@@ -75,7 +79,7 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 
 ## 0.9 – Komfort und Betrieb (P1)
 - [ ] Browser-Erweiterung, PWA, optionale Benachrichtigungen.
-- [ ] Monatlicher Wiederherstellungstest, kompakter Betriebsstatus in Einstellungen.
+- [ ] Monatlicher automatisierter Wiederherstellungstest und kompakter Betriebsstatus in Einstellungen; manuelle CLI-Sicherung vorhanden.
 
 ## 1.0 – Stabilisierung (P0)
 - [ ] Reale und synthetische Bestände, Migrationen, Ausfälle, Sicherheit, Langzeittests.
@@ -90,12 +94,13 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 ## Nächste konkrete Etappe
 - [x] Lokale Webvorschau mit paginierter Wunschliste, Bearbeitung/Archiv und sechs HTTP-/Importtests erfolgreich im CI unter Python 3.12/3.13 (46087667697).
 - [x] Importvorschau für CSV/URLs mit Provenienz und Schutz manueller Felder, exakte URL-Identität.
-- [ ] Browser-E2E-/Mobiltests, Backup/Wiederherstellung, Import-Dateiupload, Listenadapter und Variantenpflege.
+- [ ] Browser-E2E-/Mobiltests, Import-Dateiupload, Listenadapter und Variantenpflege.
 - [ ] Web- und Datenbank-Prototyp zu installierbarer, sicherer Anwendung konsolidieren (inkl. Authentifizierung für LAN-Betrieb und versionierter Migration der Importtabelle).
 - [x] Webformulare für neue Produktalternativen, Händlerangebote und manuelle Preisbeobachtungen, Zielpreisabstand in Variantendetails.
 - [ ] Angebot/Alternative bearbeiten, pausieren, bestehende Variante verknüpfen und Korrekturen historischer Fehlbeobachtungen protokollieren.
-- [ ] Reiter Jetzt: Zielpreisangebote zentral anzeigen, Preisregel- und Abrufversuchsmodell ergänzen.
-- [ ] Datenbankmigrationen und Backup/Restore vor realer Nutzung konsolidieren; automatische Preisabfragen bleiben offen.
+- [x] Erste Jetzt-Ansicht und manuelles Backup/Restore-Werkzeug implementiert.
+- [ ] Preisregel- und Abrufversuchsmodell, automatische Preisabfragen und versionierte Import-/Preisschema-Migrationen.
+- [ ] Priorität für nächste Etappe: Migration/Backup-Integration, Angebotskorrekturen und Pausierung; parallel Quellenimport und zulässige Live-Proben vorbereiten.
 - [ ] Unabhängiger Matching-Testbestand, externe Adaptervergleichsmessungen und zulässige Live-Quellenproben parallel fortführen.
 
 Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschränkungen und übertragbare Erkenntnisse.
