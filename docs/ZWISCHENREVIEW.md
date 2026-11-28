@@ -74,15 +74,15 @@ Basis 09769b90ddcbbc6d8a4c9d24438a79ea2f2800ea; CI 46104952558 vollständig erfo
 | `docs/QUELLEN.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
 | `docs/TESTBERICHT.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
 | `docs/ZWISCHENREVIEW.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
-| `tools/backup_db.py` | f0f1eb6 | gezielte Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/backup_db.py` | b68843f | gezielte Angebot-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/browser_export.js` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
 | `tools/browser_export.py` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
-| `tools/data_packages.py` | f0f1eb6 | gezielte Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/data_packages.py` | b68843f | gezielte Angebot-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/extraction_v2.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/import_journal.py` | 338a3fc | statisch gelesen: Vorschauhash, Transaktion, Konfliktjournal | R16 | CI für neue Konflikte offen; Vollreview offen |
 | `tools/list_import.py` | 09769b9 → 96ae4ad | statisch gelesen; keine vollständige unabhängige Abnahme | R21 | R21 CI 46105168515 erfolgreich; Vollreview offen |
 | `tools/managed_backups.py` | 09769b9 | statisch gelesen; keine vollständige unabhängige Abnahme | R06/R17 | kein eigener CI-Schritt nachgewiesen |
-| `tools/manual_prices.py` | f0f1eb6 | gezielte Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/manual_prices.py` | b68843f | gezielte Angebot-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/offer_validation.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/offline_pipeline.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/organization.py` | 73dc58b | gezielte Revisions-/Transaktionspfade | R22 | CI 46106000686 bestätigt; Vollreview offen |
@@ -102,28 +102,28 @@ Basis 09769b90ddcbbc6d8a4c9d24438a79ea2f2800ea; CI 46104952558 vollständig erfo
 | `tools/test_backup_now.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/test_browser_export.js` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/test_data_packages.py` | 09769b9 → 96ae4ad | statisch gelesen; keine vollständige unabhängige Abnahme | R21/R22 | R21 CI 46105168515 erfolgreich; Vollreview offen |
-| `tools/test_import_journal.py` | f0f1eb6 | gezielte Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_import_journal.py` | b68843f | gezielte Angebot-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/test_import_selection.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/test_lifecycle.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/test_list_import.py` | 09769b9 | statisch gelesen; keine vollständige unabhängige Abnahme | R21 | CI-Schritt 46104952558 |
 | `tools/test_managed_backups.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
-| `tools/test_manual_prices.py` | f0f1eb6 | gezielte Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
-| `tools/test_organization.py` | f0f1eb6 | gezielte Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
-| `tools/test_personal_budgets.py` | f0f1eb6 | gezielte Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_manual_prices.py` | b68843f | gezielte Angebot-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_organization.py` | b68843f | gezielte Angebot-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_personal_budgets.py` | b68843f | gezielte Angebot-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/test_portal_import.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
-| `tools/test_purchase_history.py` | f0f1eb6 | gezielte Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
-| `tools/test_purchase_planning.py` | f0f1eb6 | gezielte Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
-| `tools/test_reminder_store.py` | f0f1eb6 | gezielte Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_purchase_history.py` | b68843f | gezielte Angebot-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_purchase_planning.py` | b68843f | gezielte Angebot-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_reminder_store.py` | b68843f | gezielte Angebot-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/test_revision_guard.py` | 73dc58b | neue Grenzfall- und Rollbacktests | R22 | CI 46106000686 bestätigt |
-| `tools/test_saved_views.py` | f0f1eb6 | gezielte Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
-| `tools/test_source_corrections.py` | f0f1eb6 | gezielte Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_saved_views.py` | b68843f | gezielte Angebot-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_source_corrections.py` | b68843f | gezielte Angebot-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/test_source_links.py` | 09769b9 (Basis vorheriger Etappe) | gezielte Pfade in Etappe 27.1 | R09/R16 | CI-Schritt 46104952558; Vollreview offen |
-| `tools/test_source_registry.py` | f0f1eb6 | gezielte Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_source_registry.py` | b68843f | gezielte Angebot-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/test_web_preview.py` | 09769b9 | gezielte statische Pfade | R02/R04/R21 | CI-Schritt 46104952558 |
-| `tools/test_web_schema.py` | f0f1eb6 | gezielte Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
-| `tools/web_preview.py` | f0f1eb6 | gezielte Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
-| `tools/web_schema.py` | f0f1eb6 | gezielte Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
-| `tools/wish_lifecycle.py` | f0f1eb6 | gezielte Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_web_schema.py` | b68843f | gezielte Angebot-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/web_preview.py` | b68843f | gezielte Angebot-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/web_schema.py` | b68843f | gezielte Angebot-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/wish_lifecycle.py` | b68843f | gezielte Angebot-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
 | `tools/wish_store.py` | 73dc58b + Initialisierungskorrektur | gezielte Revisions-/Transaktionspfade | R22/R23 | CI 46106000686 bestätigt; Vollreview offen |
 
 Nächste Reviewblöcke: Datenbankmutationen/Revisionen und Paket-/Backupgrenzen; Offline-Extraktion/Identität; HTTP/UI/Import/Quellen; Testarchitektur/CI; Dokumentation und reale Ressourcen-/Betriebsabnahme. Prioritäten verbindlich in ROADMAP.md. Matrix nach jedem Abschnitt fortschreiben.
@@ -135,3 +135,5 @@ Etappe 27.4: R22/R23 final bestätigt (338a3fc, CI 46106000686, 244 Python + 5 N
 Etappe 27.5: CI 46106250193 bestätigt R16-Portal-Konfliktschutz, 248 Python + 5 Node je Matrixlauf. R19 Teilkorrektur Kaufhistorie: purchase_changes ab Schema 11, persönliche Pakete v8, alte Formate lesbar. Audit von Cashback/Storno/Wiederaufnahme, No-op ohne Beleg, atomare Revisionen, Prüfung der vorhandenen Kette einschließlich Endzustand, paginierte Anzeige. Frühere Revisionen ohne Beleg bleiben ausdrücklich unbelegt; keine manipulationssichere Auditierung und keine automatische Rekonstruktion. Andere Buchungsfelder sowie Preis-/Varianten-/Angebotskorrekturen bleiben offen. Zwei neue Testmethoden und angepasste historische Fixtures, CI 46106767936 offen. Reviewmatrix fortgeschrieben, keine vollständige unabhängige Abnahme. Inventarzahl unverändert (63 Dateien).
 
 Etappe 27.6: R19 Kaufkorrekturhistorie CI 46106832972 bestätigt (250 Python + 5 Node je Matrixlauf). Zweiter Teil R19: append-only observation_changes, Ausschlussstatus aus letzter Revision, keine Löschung/Änderung der Rohbeobachtung, explizite Begründung/Bestätigung, alle vier Preisabfragen konsistent angepasst, gemeinsame Vorhabenrevision atomar, paginierte Historie. Schema 12, persönliche Pakete 9; alte Formate lesbar. Timestamp-Obergrenze bei manueller Beobachtung an Paketgrenze angepasst. SQL-Filter nutzt Primärschlüssel (observation_id, revision_after), Laufzeit bei größeren Datenbeständen ungemessen. Drei neue Testmethoden, CI 46108636867 offen. Angebots-/Variantenkorrektur, direkte weitere Kaufkorrekturen und vollständige unabhängige Abnahme offen. 63 Dateien unverändert. Keine manipulationssichere Auditierung gegen fremde SQL-Programme.
+
+Etappe 27.7: R19 Beobachtungsausschluss CI 46108680877 bestätigt (253 Python + 5 Node je Matrixlauf). Angebotspause, Wiederaufnahme und sachlicher Ersatz über offer_changes; alte Preisbeobachtungen unverändert. Pausiert: nur aktuelle Vergleiche ausgeschlossen; invalid: auch historische Tiefs ausgeschlossen; neue Angebotserfassung ohne alte Beobachtungen. Kein automatisches Zusammenführen oder Reaktivieren. Atomare gemeinsame Vorhabenrevision, revisionsgebundene Webformulare, Auditkette in Backup/Paketprüfung. Schema 13/Paket 10, Altformate 1–9 lesbar. Drei neue Testmethoden; CI 46148953501 offen. Varianten- und weitere Kaufkorrekturen offen. SQL-Zusatzfilter und Detailseiten noch nicht unter Last/real im Browser geprüft; Audit nicht gegen vollständige externe SQL-Löschung manipulationssicher. Inventar unverändert (63 Dateien).

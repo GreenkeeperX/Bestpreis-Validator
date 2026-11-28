@@ -221,3 +221,7 @@ Etappe 27.5 (b9d29f1): zwei weitere Testmethoden für Auditkette, No-op, Storno/
 Etappe 27.5 Abschluss: CI 46106767936 und 46106832972 erfolgreich. Beide Joblogs letzterer geprüft: 250 Python + 5 Node je Matrixlauf, 510 Ausführungen. Kaufkorrektur-Audit und Schema 11/Paket 8 bestätigt.
 
 Etappe 27.6 (f0f1eb6): drei zusätzliche Regressionstestmethoden für Ausschluss/Rücknahme, alle vier Preisberechnungspfade, gemeinsame Variantenrevision, Aktualitätsgrenze, gültige Nichtverfügbarkeit, stale/no-op, Zuordnungsprüfung, atomaren Rollback, Paket-/Sync-Trennung, ungültige Korrekturkette, Migration 11→12 und Paket v8→v9, HTTP/CSRF/Bestätigung/Escaping. Historische Fixtures angepasst. Erwartet 253 Python + 5 Node je Matrixlauf; neue CI 46108636867 offen. Kein lokaler Projektlauf und keine praktische Browser- oder Lastabnahme.
+
+Etappe 27.6 Abschluss: CI 46108636867 und 46108680877 erfolgreich. Beide Joblogs letzterer geprüft: 253 Python + 5 Node je Matrixlauf, 516 Ausführungen. R19 Beobachtungsausschluss bestätigt.
+
+Etappe 27.7 (b68843f): drei neue Testmethoden für Pause/Wiederaufnahme, Ersatz ohne Preisübertragung, alle aktuellen Berechnungspfade, historisches Tief, gemeinsame Vorhabenrevision, stale/duplicate/unlinked, Rollback, Paket-/Sync-Trennung, ungültige Historie, Migration 12→13 und Paket v9→v10, HTTP/CSRF/Bestätigung/Escaping. Alte Fixtures angepasst. Erwartet 256 Python + 5 Node je Matrixlauf; CI 46148953501 offen. Kein lokaler Projektlauf, keine praktische Browser-/Lastabnahme.
