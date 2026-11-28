@@ -1,0 +1,7 @@
+# Allowlist: no personal databases, secrets, Git history or docs.
+**
+!tools/
+!tools/*.py
+!tools/browser_export.js
+tools/test_*.py
+tools/__pycache__/

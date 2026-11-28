@@ -26,6 +26,9 @@ def handle_get(self,path,token):
     try:
         p=urlsplit(self.path)
         q=parse_qs(p.query,max_num_fields=MAX_QUERY_FIELDS,errors='strict')
+        # Liveness only: no database access, migration or external request.
+        if p.path=='/healthz':
+            return self.reply('OK')
         with closing(open_web_db(path)) as db:
             if p.path=='/organization':
                 return self.reply(organization_manager(db,token))

@@ -284,3 +284,7 @@ Aus dem Repository: `python tools/benchmark_web.py --sizes 100 1000 5000 10000 -
 28.2b.3 Vergleichsbenchmark erfolgreich: dichtes Detail 65 SQL-Anweisungen / 73020 HTML-Bytes statt ursprünglich 326 / 384941. Rohdaten docs/performance/after-28.2b.3.json; Seitenabrufe, keine Zielhardware-Abnahme. Offline-CI offen.
 
 28.2b.3 vollständig CI-bestätigt (303 Python + 5 Node je Matrixlauf). 28.2b.4 Rücksprung nach Preisformularen auf der gewählten Varianten-/Angebotsseite; CI offen. Aktueller Gesamtplan in ROADMAP.md, ursprüngliche Vision in docs/KONZEPT.md.
+
+## Zielumgebung hq / Portainer
+
+Docker/Portainer auf SGIN M15 Pro (Celeron J4105) ist verbindliches Bereitstellungsziel. Der erste abgeschottete Compose-Prototyp dient ausschließlich synthetischen Tests (keine Ports, kein Netzwerk, noch keine Browserfreigabe). Siehe [Bereitstellung und Grenzen](docs/DEPLOYMENT.md). 28.2b.4 CI 46174403566 bestätigt, 29.1a Container-Smoke ausstehend.

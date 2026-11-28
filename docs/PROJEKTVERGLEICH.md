@@ -217,3 +217,5 @@ R35/R36: historische Diagnosewerte vor Anzeige und Cool-down-Entscheidung prüfe
 28.2b.2–3: SQL-Pagination mit +1 Sentinel und vollständiger separat berechneter Aggregation, Parität gegen unpaginierte Fachfunktion prüfen, konsistente Lesesnapshots und Zuordnungsprüfung. Geschwisterprojekte unabhängig bewerten.
 
 28.2b.4: begrenzte typisierte UI-Rücksprungparameter statt freier Redirect-URLs, vor Mutationen validieren, tatsächliche Entitätszuordnung serverseitig prüfen; Kompatibilitäts- und Negativtests. Für Geschwisterprojekte eigenständig bewerten.
+
+29.1a: minimale Container-Images, strikte Build-Kontext-Positivliste, nicht privilegierte Prozesse, persistentes Volume, liveness getrennt von Datenintegrität und sicheren Ingress separat abnehmen. Für Geschwisterprojekte unabhängig prüfen; keine automatische Änderung.

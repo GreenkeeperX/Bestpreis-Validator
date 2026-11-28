@@ -46,6 +46,17 @@ class Tests(unittest.TestCase):
     def add(self,title='SSD'):
         return self.post('/add',title=title,intent='must',research='research',target='110,99',notes='Test')
 
+    def test_healthz_is_local_liveness_without_database_access(self):
+        from unittest.mock import patch
+        with patch('web_get.open_web_db',side_effect=AssertionError('health must not open database')):
+            status,headers,body=self.request('GET','/healthz')
+            self.assertEqual(status,200)
+            self.assertIn('OK',body)
+            self.assertEqual(headers['Cache-Control'],'no-store')
+            self.assertEqual(self.request('GET','/healthz',headers={'Host':'evil.example'})[0],403)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM wishes').fetchone()[0],0)
+
     def test_extracted_ui_helpers_keep_public_entry_points(self):
         import web_preview as web
         import web_common as common

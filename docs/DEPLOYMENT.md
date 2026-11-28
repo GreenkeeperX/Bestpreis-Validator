@@ -1,0 +1,26 @@
+# Zielbetrieb auf hq
+
+Stand 28.11.2026. Verbindliche Zielumgebung: SGIN M15 Pro, Intel Celeron J4105 (x86-64), Docker/Portainer auf hq; eigenständiger Dienst neben den übrigen Tools. Kein Pflichtabo, keine zusätzliche Datenbank, lokale SQLite-Dateien und später optional lokaler Bildcache. Host-OS, Docker-/Portainer-Version, freier RAM/Platte, UID-/GID-Strategie und vorhandener Reverse Proxy sind noch nicht praktisch erhoben.
+
+## 29.1a: abgeschotteter Container-Prototyp
+
+Dockerfile und compose.yaml sind **nur für eine isolierte synthetische Testinstallation**, keine LAN-/VPN-Freigabe. Die Anwendung bindet unverändert an 127.0.0.1 im Container. Keine veröffentlichten Ports, network_mode: none (auch keine Anbieterabrufe), kein Host-Netzwerk, kein Docker-Socket. UID/GID 10001, Root-FS read-only, keine Capabilities, no-new-privileges, begrenztes /tmp, vorläufig 384 MiB und 64 Prozesse/Threads. Das sind Testgrenzen, keine Messwerte. Startet nur explizit (restart: no); Neustartautomatik folgt nach Betriebsabnahme. Python 3.12 Slim Debian Bookworm, noch kein digest-gepinntes Release-Image.
+
+Lokaler Test mit Docker Compose v2 aus ausgechecktem Repository:
+
+```sh
+docker compose up --build -d --wait
+docker compose ps
+docker compose exec -T bestpreis python -c "import http.client; c=http.client.HTTPConnection('127.0.0.1',8788); c.request('GET','/healthz'); print(c.getresponse().status)"
+docker compose down
+```
+
+/healthz prüft ausschließlich HTTP-Liveness nach normaler Startup-Schemaprüfung, keine aktuelle Datenbank-, Sicherungs- oder Quellenprüfung. Zugriff nur per exec im Container, noch keine Browser-URL von außen. In Portainer später Grundlage eines Git-Stacks (Build-Kontext muss vorhanden sein); Image-Bereitstellung und konkrete Portainer-Version separat prüfen. Nicht als produktiven Stack verwenden.
+
+Das benannte Volume bpv_data enthält DB, Sidecars, GUI-Sicherungen und Migrationskopien; bleibt bei Recreate und normalem down erhalten. Kein down --volumes auf persönlichen Beständen. Frisches Volume aus /data (0700, UID 10001), DB 0600. Falsche Rechte bestehender Volumes nicht automatisch korrigieren. Keine Originaldaten einspielen. Sicherung im selben Volume ersetzt keine externe Kopie. CI verwendet nur eigenes Wegwerfvolume. Build-Kontext per Positivliste begrenzt.
+
+## Abnahme für hq
+
+Verbindliche Aufgaben in ROADMAP.md (29/30). Authentifizierung, HTTPS/vertrauenswürdiger Proxy, exakte Host-Allowlist, Schutz gegen direkte Proxy-Umgehung, CSRF/Session-Abnahme und getrennte Browser-/Netztests vor Veröffentlichung. Kein einfaches Aufweiten des bestehenden Binds. LAN/VPN statt Internetfreigabe; Proxy/Portainer-Konfiguration und Ports erst anhand vorhandener Infrastruktur entscheiden. Anbieter-Netzwerkzugriff erst begrenzt bewusst aktivieren.
+
+Vorläufige Zielwerte im Parallelbetrieb: Leerlauf-RAM <100 MB, normale Bedienung <150 MB, regulärer Abgleich <300 MB ohne Browser; Leerlauf-CPU nahe null, Startseite <2 s, typische Filter <500 ms. Max. 1–2 reguläre Quellenabrufe, max. ein Headless-Browser bei Bedarf. Nicht zugesichert oder bereits gemessen. Container-RSS/cgroup, CPU, Speicherplatz und Antwortzeiten auf Zielhardware separat messen. Vor Updates versionierte Images, externe validierte Sicherung, Migration/Rollback mit Datenbankkompatibilität; kein automatisches Downgrade migrierter Dateien. Monatlicher Restore-Test und kompakter Einstellungsstatus.

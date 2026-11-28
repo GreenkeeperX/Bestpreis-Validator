@@ -1,0 +1,73 @@
+name: Offline container smoke
+on:
+  push:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - compose.yaml
+      - tools/**
+      - .github/workflows/container-smoke.yml
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - compose.yaml
+      - tools/**
+      - .github/workflows/container-smoke.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      COMPOSE_PROJECT_NAME: bpv-ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker compose config -q
+      - run: docker compose up --build -d --wait --wait-timeout 90
+      - name: Check isolation, ownership and write via local HTTP
+        run: |
+          cid="$(docker compose ps -q bestpreis)"
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$cid")" = none
+          test "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$cid")" = true
+          test "$(docker inspect -f '{{.Config.User}}' "$cid")" = 10001:10001
+          test -z "$(docker port "$cid")"
+          docker compose exec -T bestpreis python - <<'PY'
+          import http.client, os, re, stat
+          from pathlib import Path
+          from urllib.parse import urlencode
+          assert os.geteuid()==10001 and os.getegid()==10001
+          for name,mode in [('/data',0o700),('/data/bestpreis.sqlite',0o600)]:
+              s=Path(name).stat()
+              assert s.st_uid==10001 and stat.S_IMODE(s.st_mode)==mode
+          c=http.client.HTTPConnection('127.0.0.1',8788,timeout=10)
+          c.request('GET','/')
+          r=c.getresponse()
+          assert r.status==200
+          token=re.search(r'name="csrf" value="([^"]+)"',r.read().decode()).group(1)
+          c.close()
+          c=http.client.HTTPConnection('127.0.0.1',8788,timeout=10)
+          c.request('POST','/add',urlencode(dict(csrf=token,title='Synthetic container smoke',intent='want',research='idea')),{'Content-Type':'application/x-www-form-urlencoded'})
+          r=c.getresponse()
+          assert r.status==303
+          r.read()
+          c.close()
+          PY
+      - name: Recreate and check persistent synthetic record
+        run: |
+          docker compose up -d --force-recreate --wait --wait-timeout 90
+          docker compose exec -T bestpreis python - <<'PY'
+          import http.client
+          c=http.client.HTTPConnection('127.0.0.1',8788,timeout=10)
+          c.request('GET','/')
+          r=c.getresponse()
+          assert r.status==200 and b'Synthetic container smoke' in r.read()
+          c.close()
+          PY
+      - name: Remove disposable CI volume
+        if: always()
+        run: docker compose down --volumes
