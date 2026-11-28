@@ -306,7 +306,7 @@ def settings_panel(db,token,path):
         else:
             body+='Nicht freigegeben'
         body+='</td></tr>'
-    body+='</tbody></table></div><p>Verbindungserfolg ist kein Beleg für Listenimport, Preisgenauigkeit oder Nutzungsrechte.</p></details>'
+    body+='</tbody></table></div><p>Verbindungserfolg ist kein Beleg für Listenimport, Preisgenauigkeit oder Nutzungsrechte. Gesicherte oder importierte Ergebnisse sind historische Prüfungen, keine aktuelle Bestätigung für dieses Gerät.</p></details>'
     body+=f'<details><summary>Lokale HTML-Extraktionsprobe</summary><p>Nur freigegebene lokale Produktseiten-Auszüge ohne private Daten einfügen. Keine Netzabfrage, kein Speichern, kein bestätigter Preis.</p><form method="post" action="/source-sample"><input type="hidden" name="csrf" value="{token}"><label>HTML<textarea name="sample" required maxlength="50000"></textarea></label><button>Extraktion prüfen</button></form></details>'
     return body+backup_panel(path,token)+package_panel(token)
 
@@ -540,6 +540,8 @@ def make_server(path,port=0):
                     if not package_lock.acquire(blocking=False):
                         return self.reply('Andere Paketaktion läuft bereits.',409)
                     try:
+                        if staged_package and staged_package['deadline']<time.monotonic():
+                            staged_package.clear()
                         if self.path=='/package-export':
                             with closing(open_web_db(path)) as db:
                                 raw=packages.export(db,f['kind'])
@@ -566,6 +568,8 @@ def make_server(path,port=0):
                             personal=data['kind']=='personal'
                             desc='Persönliche Daten in einer neuen leeren Datenbank; keine Abgleichsdaten.' if personal else 'Aktuellen Bestand kopieren und ausschließlich fehlende historische Quellenprüfungen ergänzen. Vorhandene Prüfungen bleiben erhalten.'
                             body=f'<h2>Paketvorschau</h2><p>{desc}</p><p>{result["rows"]} Datensätze · {result["existing"]} bereits vorhandene Quellen (werden nicht überschrieben).</p><p>Aktive Datenbank bleibt unverändert. Die Vorschau gilt 10 Minuten.</p>'
+                            if result['conflicts']:
+                                body+='<p>Vorhandene Quellen: '+esc(', '.join(SOURCES[s].name for s in result['conflicts']))+'</p>'
                             for table,rows in data['tables'].items():
                                 body+=f'<p>{esc(table)}: {len(rows)}</p>'
                             hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="key" value="{key}">'
@@ -583,7 +587,7 @@ def make_server(path,port=0):
                             if packages.preview(db,data)!=staged_package['result']:
                                 staged_package.clear()
                                 return self.reply('Bestand geändert. Paket erneut prüfen.',409)
-                        name=packages.restore(path,data)
+                        name=packages.restore(path,data,expected=staged_package['result'])
                         staged_package.clear()
                         return self.reply(f'<h2>Paket in separate Datei wiederhergestellt</h2><p>{esc(name)}. Aktive Datenbank unverändert. <a href="/settings">Einstellungen</a></p>')
                     except backups.BusyError:

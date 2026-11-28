@@ -145,6 +145,20 @@ class Tests(unittest.TestCase):
         self.assertEqual(json.loads(body)['kind'],'sync')
         self.assertEqual(self.post('/package-export',kind='other')[0],400)
 
+    def test_sync_conflict_identity_rechecked_on_copy(self):
+        self.seed()
+        data=packages.decode(self.export('sync'),'sync')
+        data['tables']['source_checks'].append(['amazon','tls_ok',100,101,101,161,12,None])
+        with closing(open_web_db(self.path)) as db:
+            expected=packages.preview(db,data)
+        self.assertEqual(expected['conflicts'],['geizhals'])
+        with closing(open_web_db(self.path)) as db,db:
+            db.execute("DELETE FROM source_checks WHERE source_id='geizhals'")
+            db.execute("INSERT INTO source_checks VALUES ('amazon','tls_ok',100,101,101,161,12,NULL)")
+        with self.assertRaises(ValueError):
+            packages.restore(self.path,data,expected=expected)
+        self.assertEqual(list(backups.private_dir(self.path).glob('restore-*.sqlite')),[])
+
     def test_invalid_diagnostic_and_types(self):
         data=json.loads(self.export('sync'))
         data['tables']['source_checks']=[['geizhals','running',100,None,None,160,None,None]]

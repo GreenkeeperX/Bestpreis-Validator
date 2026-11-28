@@ -14,6 +14,8 @@ from backup_db import inspect
 from web_schema import open_web_db, WEB_VERSION, COMPLETE
 from source_registry import SOURCES, STATUSES
 from source_links import checked_url
+from offer_validation import normalize_gtin
+from manual_prices import MAX_CENTS
 from list_import import unique_object
 
 MAX_BYTES=4*1024*1024
@@ -145,6 +147,10 @@ def validate_row(table,columns,row):
                 raise ValueError('invalid text')
             if col=='url' and checked_url(value)!=value:
                 raise ValueError('invalid URL')
+            if col=='gtin' and normalize_gtin(value)!=value:
+                raise ValueError('invalid GTIN')
+            # Reject unpaired surrogate escapes before passing text to SQLite.
+            value.encode('utf-8')
             if col=='imported_at':
                 # SQLite DEFAULT CURRENT_TIMESTAMP is always UTC text.
                 from datetime import datetime
@@ -155,6 +161,8 @@ def validate_row(table,columns,row):
                 raise ValueError('invalid timestamp')
         elif not valid_int(value,1 if col=='id' or col.endswith('_id') or col=='undo_of' else 0):
             raise ValueError('invalid integer')
+    if table=='price_observations' and any(r[c] is not None and r[c]>MAX_CENTS for c in ('price_cents','shipping_cents')):
+        raise ValueError('invalid price')
     if table=='wish_decisions' and (r['action'] not in ('keep','defer','discard','done','archive','restore') or any(r[c] not in ('active','deferred','done','discarded') for c in ('old_state','new_state')) or any(r[c] not in (0,1) for c in ('old_archived','new_archived'))):
         raise ValueError('invalid decision')
     if table=='source_checks':
@@ -223,13 +231,13 @@ def preview(db,data):
         with tempfile.TemporaryDirectory(prefix='bpv-package-') as tmp:
             with closing(open_web_db(Path(tmp)/'preview.sqlite')) as dest:
                 insert_personal(dest,data)
-        return {'rows':sum(len(v) for v in data['tables'].values()),'existing':0}
+        return {'rows':sum(len(v) for v in data['tables'].values()),'existing':0,'conflicts':[]}
     rows=data['tables']['source_checks']
-    existing=sum(db.execute('SELECT 1 FROM source_checks WHERE source_id=?',(r[0],)).fetchone() is not None for r in rows)
-    return {'rows':len(rows),'existing':existing}
+    conflicts=sorted(r[0] for r in rows if db.execute('SELECT 1 FROM source_checks WHERE source_id=?',(r[0],)).fetchone() is not None)
+    return {'rows':len(rows),'existing':len(conflicts),'conflicts':conflicts}
 
 
-def restore(db_path,data):
+def restore(db_path,data,expected=None):
     """Create a separate copy. Never write the active database."""
     with backups.locked(db_path) as root:
         if len(backups.entries(root))>=backups.MAX_FILES:
@@ -243,6 +251,10 @@ def restore(db_path,data):
                 if data['kind']=='personal':
                     insert_personal(db,data)
                 else:
+                    # Recheck against the exact copied snapshot, not merely a
+                    # prior connection to the live database.
+                    if expected is not None and preview(db,data)!=expected:
+                        raise ValueError('source conflicts changed')
                     with db:
                         cols=SYNC['source_checks']
                         # Source data is historical; preserve all existing local rows.
