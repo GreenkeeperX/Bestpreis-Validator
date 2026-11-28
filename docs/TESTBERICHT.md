@@ -79,3 +79,15 @@ python3 tools/web_preview.py
 ```
 
 Keine lokale Ausführung dieses neuen Codes im Modellcontainer; Nachweis über GitHub CI. Keine visuelle Browserprüfung, keine E2E-Tests mit Playwright/Mobilgeräten, keine Belastungs-, Mehrbenutzer- oder Backup-Tests. Server ausschließlich für Loopback und vertrauenswürdige lokale Umgebung; keine Anmeldung, keine LAN-Freigabe. Import: maximal 100 URL-/CSV-Textzeilen pro Bestätigung; exakte URL-Identität statt Produktidentität; bislang nur erste Herkunft je URL. Kein Live-Abruf. Additive Importtabelle ist noch keine eigenständige versionierte Migration. Keine produktiven privaten Daten verwenden.
+
+## Sechste Etappe: manuelle Preisverwaltung
+
+GitHub Actions für Commit 7c656fd06cdbe38ca27701ee95fe0d21819c7f39 erfolgreich unter Python 3.12 und 3.13; beide Jobdetails bestätigen den neuen Schritt test_manual_prices.py. https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46088067425 . Nach Anzeigeanpassung (Commit e0638ede27d0c089fe26ac4bc50d16050a242c34) ebenfalls erfolgreicher Lauf: https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46088085890 .
+
+59 vorherige + 8 neue Tests = 67 Tests je Python-Version. Die acht neuen Tests prüfen getrennte Varianten, Versand-/Gesamtpreis, fehlende Versand- oder Rabattinformation, Verfügbarkeitswechsel und unveränderte Historie, 24-h-Grenze/Zukunftszeit, getrennte Zustände, mehrere Beobachtungen in derselben Sekunde, unzulässige Wunschzuordnungen und GTIN-/Angebotsduplikate, HTTP-Workflow einschließlich Zielpreis, HTML-Escaping und unbekanntem Bestpreis. Testdaten sind synthetisch; Ausführung über CI, keine lokale Ausführung im Modellcontainer.
+
+```sh
+python3 tools/test_manual_prices.py
+```
+
+Keine automatische Preisabfrage oder Live-Validierung, keine Aussage über tatsächliche Kaufbarkeit. Nur manuelle EUR-Neuware für Bestpreis; alle übrigen Zustände/Preisbedingungen separat als Beobachtungen erhalten. Keine nachträgliche Korrektur der Historie, keine automatische Produktzuordnung, keine vollumfängliche Migration/Backup-Prüfung, keine visuelle Browserprüfung oder Performance-Messung. Neue Preistabellen mit separater Komponenten-Schemaversion im experimentellen v2-Speicher; weitere Vereinheitlichung erforderlich. Keine produktiven Daten verwenden.
