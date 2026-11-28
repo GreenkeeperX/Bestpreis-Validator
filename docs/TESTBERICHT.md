@@ -177,3 +177,5 @@ C2c.1 CI 46100548736: 197 Python + 5 Node je Matrixlauf erfolgreich; C2c.2a CI 4
 C2c.2b.2: zwei HTTP-Testmethoden für CSRF, Speichern/Öffnen, explizite Klappzustände, Update/Delete mit Revision/Bestätigung, Gruppierungswechsel und ungültige IDs. CI ausstehend. Insgesamt sechs neue Testmethoden in test_saved_views.py für diese Teilstufe.
 
 C3a.1: fünf Tests für optionale Werte/Null/Revision, Zeiträume/Lebenszyklus, Sortierung vor Pagination/Pakete, Migration 7→8 mit Rollback und HTTP/CSRF/Alternativen. CI ausstehend. C2c-Persistenz-CI 46100838630 erfolgreich (202 Python + 5 Node je Matrixlauf), UI-CI noch offen zum Zeitpunkt der Erstellung.
+
+C2c-Abschluss: [CI 46100902875](https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46100902875) für 1e3e113eee0a6da886ed325a560d4a6359c2fac4 vollständig erfolgreich, beide Joblogs geprüft (204 Python + 5 Node je Matrixlauf, 418 Ausführungen). C3a.1 Nachschärfung: einseitiger Endfilter, ungültige Zeitgrenzen und sichtbare Sortierrichtung; vorhandene Testmethode erweitert. Neue CI ausstehend.

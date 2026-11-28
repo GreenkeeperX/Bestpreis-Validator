@@ -60,7 +60,11 @@ def inspect_plans(db):
 
 
 def planned_rows(db,*,include_deferred=False,offset=0,sort='date',direction='asc',period_start=None,period_end=None):
-    validate(period_start,period_end,None,None,None)
+    for bound in (period_start,period_end):
+        if bound is not None and parse_date(bound) is None:
+            raise ValueError('empty filter date')
+    if period_start is not None and period_end is not None and period_start>period_end:
+        raise ValueError('invalid filter period')
     if type(offset) is not int or offset<0 or direction not in ('asc','desc'):
         raise ValueError('invalid planning query')
     sorts={'date':'p.planned_start','title':'w.title COLLATE NOCASE','quantity':'p.quantity','urgency':'p.urgency',

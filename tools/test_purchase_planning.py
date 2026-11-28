@@ -52,6 +52,9 @@ class Tests(unittest.TestCase):
             self.assertEqual({r['id'] for r in planning.planned_rows(db,include_deferred=True)},{1,2})
             self.assertEqual(len(planning.planned_rows(db,period_start='2027-02-01',period_end='2027-02-01')),1)
             self.assertEqual(planning.planned_rows(db,period_start='2027-02-02'),[])
+            self.assertEqual(len(planning.planned_rows(db,period_end='2027-01-01')),1)
+            with self.assertRaises(ValueError):
+                planning.planned_rows(db,period_start='2027-02-01',period_end='2027-01-01')
 
     def test_pagination_unknown_and_package(self):
         with closing(open_web_db(self.path)) as db:

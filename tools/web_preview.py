@@ -169,7 +169,9 @@ def planning_page(db,q):
     body+='<div class="table-wrap"><table><thead><tr>'
     for key,label in [('title','Vorhaben'),('date','Kaufzeitraum'),('quantity','Stückzahl'),('urgency','Dringlichkeit'),('estimate','Geschätzte Gesamtkosten')]:
         url='/planning?'+urlencode(params|{'sort':key,'dir':'desc' if sort==key and direction=='asc' else 'asc'})
-        body+=f'<th scope="col"><a href="{esc(url)}">{label}</a></th>'
+        aria=(' aria-sort="'+('ascending' if direction=='asc' else 'descending')+'"') if sort==key else ''
+        arrow=(' ↑' if direction=='asc' else ' ↓') if sort==key else ''
+        body+=f'<th scope="col"{aria}><a href="{esc(url)}">{label}{arrow}</a></th>'
     body+='</tr></thead><tbody>'
     for row in rows[:50]:
         period=row['planned_start'] or '–'
