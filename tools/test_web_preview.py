@@ -133,6 +133,12 @@ class Tests(unittest.TestCase):
                 self.assertIn('Importvorschau',body)
                 self.assertIn('name="csrf" value="'+self.csrf+'"',body)
             self.assertIsNotNone(db.execute('SELECT preview_key FROM import_batches').fetchone()[0])
+            # The bulk preview reserves a writer transaction for consistency,
+            # but must not change any persistent row.
+            before=list(db.iterdump())
+            self.assertIn('Massenorganisation',web_organization.bulk_org_form(db,self.csrf,[(1,0)]))
+            self.assertEqual(list(db.iterdump()),before)
+            self.assertFalse(db.in_transaction)
             w=dict(db.execute('SELECT * FROM wishes WHERE id=1').fetchone())
             db.execute('PRAGMA query_only=ON')
             before=list(db.iterdump())
@@ -141,7 +147,6 @@ class Tests(unittest.TestCase):
                 (web_organization.organization_panel(db,w,self.csrf),'Kategorie'),
                 (web_organization.organization_manager(db,self.csrf),'Kaufprojekte'),
                 (web_organization.group_panel(db,{'archived':0}),'Gruppenübersicht'),
-                (web_organization.bulk_org_form(db,self.csrf,[(1,0)]),'Massenorganisation'),
                 (web_import.journal_panel(db,self.csrf),'Importjournal'),
                 (web_import.import_detail(db,bid,0),'Importjournal'),
                 (web_wishes.wish_form(self.csrf,w),'&lt;Test&gt;'),

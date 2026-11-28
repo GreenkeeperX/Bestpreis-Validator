@@ -298,3 +298,5 @@ Siehe docs/ZWISCHENREVIEW.md für Belege und Grenzen. Die ursprünglichen 0.1–
 - [ ] R37 (P2, 28.1a): temporäre Snapshot-/Restore-Test-/Belegnamen im Datenbankordner (ordnerweit) und eigenen Sicherungsordner rein lesend zählen, kompakt ausklappbar anzeigen. Nicht als verwaist klassifizieren, keine Inhalte lesen, keine automatische Bereinigung. Test mit Symlink und Testverzeichnis; CI und echter Prozessabbruch offen.
 
 27.9c.7 / 28.1a: CI 46167377013 und 46167469798 fehlgeschlagen am neuen R36-Test: vorhandener FK verhindert absichtliche Ankerlöschung vor Inspect. Testaufbau korrigiert (normaler FK-Abbruch separat prüfen, dann nur innerhalb zurückgerollter Testtransaktion FK-Prüfung aufschieben). Keine Lockerung der Produktionsprüfung. Gesamtläufe erneut erforderlich.
+
+28.1d–f CI 46168148839 fehlgeschlagen: neue Regression setzte bulk_org_form unter query_only, obwohl org.preview_bulk unverändert BEGIN IMMEDIATE verwendet. Test korrigiert: Vorschau mit unverändertem Dump und beendeter Transaktion separat, andere Renderer weiterhin query_only; keine Produktions-Transaktionsänderung. Vollständige CI erneut erforderlich.

@@ -1,4 +1,4 @@
-"""Organization rendering and selection parsing; domain writes remain elsewhere."""
+"""Organization rendering and selection parsing; bulk preview reserves a domain transaction."""
 from datetime import datetime, timezone
 from urllib.parse import urlencode
 import organization as org
