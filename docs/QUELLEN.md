@@ -61,3 +61,5 @@ Beide Adressen am 28.11.2026 per Web-Sichtung erreichbar, gleiche sichtbare Inha
 | [CHECK24](https://preisvergleich.check24.de/) | P2 ergänzender Preisvergleich für Sachprodukte | [Elektronik & Haushalt](https://www.check24.de/unternehmen/ueber-uns/) tatsächlich vorhanden, Händlerdaten und [Partnerportal](https://www.check24.de/partner/produktanbieter-vertrieb/) dokumentiert; keine allgemeine Verbraucher-API nachgewiesen. Erst inkrementellen Nutzen gegenüber Geizhals/Idealo/Google messen. |
 
 Keine dieser Quellen wurde technisch integriert oder durch einen eigenen Live-Adapter getestet. Abgleich nur für aktive Vorhaben; Angebote als Kandidaten bis zur Prüfung von Identität, Versand, Zustand, Aktualität und Bedingungen.
+
+Erster praktischer lokaler Importweg: TXT, CSV, JSON und Netscape-Lesezeichenexport werden offline geparst und über bestehende Vorschau zugeordnet (100 Zeilen, 100.000 Bytes). Nur generisches Format, kein Nachweis für einen konkreten privaten Portalexport. Google Shopping und mydealz: generierte Suchlinks per Titel, keine serverseitigen Abrufe, API oder bestätigte Ergebnisse. Verbindungstests und echte Adapter weiterhin offen.

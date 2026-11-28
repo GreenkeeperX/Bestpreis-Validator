@@ -107,6 +107,16 @@ Additive, versionierte Quellenkomponente; die ursprüngliche Importtabelle bleib
 
 Tests: `python3 tools/test_source_links.py`.
 
+### Lokale Listen-Dateien und externe Suchlinks (experimentell)
+
+Unter **Einlesen** oder im Vorhaben unter **Links diesem Vorhaben zuordnen** den Bereich **Lokale Datei einlesen** öffnen. Unterstützt: UTF-8 TXT (eine URL pro Zeile), CSV (Kopf url oder title,url, auch Semikolon), JSON-Liste mit Objekten mit url und optional title, Netscape-HTML-Lesezeichenexport aus Firefox/Chromium. Datei bleibt lokal, Dateiname wird nicht gespeichert, kein Abruf der Links. Nur 100 Listeneinträge und 100.000 Bytes pro Import, größere Exporte vorher aufteilen. Bei Lesezeichen werden nicht gültige HTTP(S)-Links sichtbar gezählt und übersprungen; die übrigen Formate brechen bei ungültigen Links ab. Exakte Duplikate werden sichtbar gezählt; Vorschau/Bestätigung und Revisionsprüfung bleiben erhalten. Ordnerhierarchie, XLSX und direkte Portalimporte noch nicht unterstützt.
+
+Beispiel JSON: `[{"title":"Kamera","url":"https://shop.example/camera"}]`.
+
+In Vorhabendetails unter **Weitere Angebote suchen (extern)** Google Shopping oder mydealz öffnen. Erst durch den Klick wird der Titel als Suchbegriff an die externe Website übermittelt; keine Hintergrundabfrage, keine Preisübernahme oder API. 
+
+Tests: `python3 tools/test_list_import.py`.
+
 ## Datenschutz
 
 Dieses Repository ist öffentlich. Private Wunschlisten, Kontodaten, Cookies, Zugangsdaten, echte Kaufdaten und private Screenshots gehören ausschließlich in lokale Datenverzeichnisse und niemals in Git.

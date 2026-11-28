@@ -4,6 +4,8 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 
 ## Produktfokus und nächste Freigabe (P0)
 
+Aktualisierte Freigabereihenfolge (parallele Stränge, keine zweite Aufgabenliste): 1. zentrale Vorhaben und echte Listenimporte; 2. Daten-/Betriebssicherheit; 3. externe Quellen und Preisabgleich; 4. Organisation/Planung; 5. Händler-/Deal-/Sparoptimierung (P1, Preis- und Bedingungsmodell früh P0); 6. Komfort/Details (P1/P2); 7. Sicherheits-, Ressourcen- und UI-Abnahme vor produktiver Nutzung (P0). Google Shopping dient Händlerentdeckung, mydealz der gezielten Deal-Suche; Cashback Optimizer (eigene Domain und Alias), TopCashback/Shoop und offizielle Gutscheinquellen priorisiert, PAYBACK/Corporate Benefits optional, CHECK24 nachrangig. Keine Pflichtabos, keine unbestätigten Effektivpreise als Bestpreis, keine Gutschein-Spam-Quellen. Detailaufgaben in den Abschnitten unten.
+
 Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universeller Produktkatalog. Erfolg bedeutet, dass der Nutzer verstreute Listen zusammenführt, den Bestand schnell sichtet, priorisiert, überholte Pläne verwirft oder archiviert und relevante Anschaffungen samt Preis und Herkunft wiederfindet. Technische Produktdetails sind optional und keine Freigabevoraussetzung.
 
 - [ ] Eingangsbereich für neue/importierte und noch nicht gesichtete Wünsche; unmittelbare Übernahme aus Links ohne Pflicht zur Produkt-/Variantenpflege; Herkunft und direkte klickbare Preisvergleichs-/Händlerlinks erhalten.
@@ -64,7 +66,8 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [ ] Geizhals, Idealo, Amazon, Preiswecker soweit zugänglich; Browserimport für private Listen ohne serverseitige Passwortspeicherung.
 - [x] Offline-URL- und CSV-Textimport mit Vorschau, Bestätigung, Quelllabel, exakter URL-Deduplikation und Schutz bestehender manueller Felder.
 - [x] Mehrere Herkunftslabels je URL und Vorhaben, explizite Verknüpfung vorhandener/neuer Links, Mehrdeutigkeit bei mehreren Zuordnungen; kein automatisches Merge oder Reaktivieren.
-- [ ] Dateiupload, JSON/XLSX/TXT-Dateien, Browser-Lesezeichen, quellenspezifische Identifikatoren, Entfernen von Zuordnungen mit Audit und produktbezogene Deduplikation.
+- [x] Lokaler Dateiupload, TXT/CSV/JSON und Netscape-Lesezeichen (begrenzte Vorschau), Duplikat-/Ablehnungszähler.
+- [ ] Große Listen, XLSX, Lesezeichen-Ordnerprovenienz, quellenspezifische Identifikatoren, Entfernen von Zuordnungen mit Audit und produktbezogene Deduplikation.
 - [ ] Variantenabgleich über GTIN/EAN/MPN/ASIN; unklare Zuordnungen prüfen, reversible Zusammenführung.
 
 ## 0.4 – Preise und Jetzt-Ansicht (P0)
@@ -147,7 +150,7 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 ## Nächste konkrete Etappe
 - [x] Lokale Webvorschau mit paginierter Wunschliste, Bearbeitung/Archiv und sechs HTTP-/Importtests erfolgreich im CI unter Python 3.12/3.13 (46087667697).
 - [x] Importvorschau für CSV/URLs mit Provenienz und Schutz manueller Felder, exakte URL-Identität.
-- [ ] Browser-E2E-/Mobiltests, Import-Dateiupload, Listenadapter und Variantenpflege.
+- [ ] Browser-E2E-/Mobiltests, große Listen, Portaladapter und Variantenpflege.
 - [ ] Web- und Datenbank-Prototyp zu installierbarer, sicherer Anwendung konsolidieren (inkl. Authentifizierung für LAN-Betrieb und versionierter Migration der Importtabelle).
 - [x] Webformulare für neue Produktalternativen, Händlerangebote und manuelle Preisbeobachtungen, Zielpreisabstand in Variantendetails.
 - [ ] Angebot/Alternative bearbeiten, pausieren, bestehende Variante verknüpfen und Korrekturen historischer Fehlbeobachtungen protokollieren.
@@ -155,7 +158,10 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [ ] Preisregel- und Abrufversuchsmodell, automatische Preisabfragen und versionierte Import-/Preisschema-Migrationen.
 - [x] Vorhaben-Lebenszyklus, Priorität, Schnellsichtung, erste Massenaktionen, klickbare Links und sortierbare Tabelle als Prototyp; versionierte additive Lebenszykluskomponente und Backup-Prüfung.
 - [x] Etappe A1 (P0, experimentell): mehrere Links je Vorhaben, mehrere Herkunftslabels je URL, explizite gemeinsame Zuordnung, Konfliktvorschau und atomarer Revisionsschutz; additive Bestandsübernahme und erweiterte Backup-Prüfung. Acht neue Regressionstests in test_source_links.py, CI 46090702824 erfolgreich: 92 Tests je Python 3.12/3.13.
-- [ ] Etappe A2 (P0): Datei-/Browserlistenimport, stabile quellenspezifische IDs und reversible Zuordnungsänderungen; zulässige Live-Proben und Verbindungstest parallel (kein weiterer reiner UI-Ausbau als Ersatz).
+- [x] Etappe A2a (P0, experimentell): lokale UTF-8-Dateien TXT/CSV/JSON/Netscape-Lesezeichen (Firefox/Chromium), CSV Komma/Semikolon, Vorschau mit Anzahl abgewiesener Lesezeichen und Duplikate; bestehende atomare Zuordnung. Max. 100 Einträge und 100.000 Bytes, größere Bestände noch aufteilen. Acht neue Regressionstests; CI-Nachweis im Testbericht.
+- [x] P1-Teilschritt: direkte, nutzerinitiierte Google-Shopping-/mydealz-Suchlinks am Vorhaben; keine API oder automatische Abfrage.
+- [ ] Etappe A2b (P0): große Listen mit seitenweiser Vorschau und Teilimport, XLSX, stabile quellenspezifische IDs, reversible Zuordnungsänderungen; private Listen nur über zulässige lokale Exportwege.
+- [ ] Etappe A3 (P0): Quellenregister und Verbindungstest, zulässige Live-Proben für Geizhals/Idealo/Amazon parallel; erst dann persistente Abrufqueue und automatische Preisbeobachtungen.
 - [ ] Nächste Etappe B (P0): Einheitliche Migrationen/Backup-Integration und GUI-Sicherung/Restore; Migrationsabnahme vor Produktivnutzung.
 - [ ] Nächste Etappe C (P0): Gruppierung, Kategorie/Projekt, gespeicherte Zustände, Massenaktionsvorschau, Planung/Budget; anschließend Angebotskorrekturen und weitere Preisverwaltung. Keine Detailrecherche als Blocker.
 - [ ] Unabhängiger Matching-Testbestand, externe Adaptervergleichsmessungen und zulässige Live-Quellenproben parallel fortführen.

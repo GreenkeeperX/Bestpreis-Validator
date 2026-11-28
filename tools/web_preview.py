@@ -2,7 +2,6 @@
 import argparse
 import csv
 import html
-import io
 import re
 import secrets
 import sqlite3
@@ -16,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit, urlencode
 from store_v2 import connect, update_wish
 from wish_store import add_wish
 from source_links import checked_url, init_sources, plan_import, import_rows
+from list_import import parse_list, read_upload, ImportInputError
 from wish_lifecycle import init_lifecycle, list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
 from manual_prices import init_prices, add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
 
@@ -43,35 +43,8 @@ def open_web_db(path):
 
 
 def parse_import(raw, mode, source):
-    source = source.strip()
-    if not source or len(source)>100 or len(raw)>100000:
-        raise ValueError('Quelle fehlt oder Eingabe zu groß')
-    if mode=='csv':
-        reader = csv.DictReader(io.StringIO(raw.lstrip('\ufeff')), strict=True)
-        if not reader.fieldnames or set(reader.fieldnames) not in ({'url'},{'title','url'}) or len(reader.fieldnames)!=len(set(reader.fieldnames)):
-            raise ValueError('CSV benötigt Kopfzeile url oder title,url')
-        rows = []
-        for r in reader:
-            if None in r or r.get('url') is None:
-                raise ValueError('Ungültige CSV-Zeile')
-            rows.append((r['url'],r.get('title') or ''))
-    elif mode=='urls':
-        rows = [(line,'') for line in raw.splitlines() if line.strip()]
-    else:
-        raise ValueError('Unbekanntes Importformat')
-    if not 1<=len(rows)<=LIMIT:
-        raise ValueError('1 bis 100 Links pro Import')
-    result = []
-    seen = set()
-    for url,title in rows:
-        url = checked_url(url)
-        title = title.strip() or url
-        if len(title)>2048:
-            raise ValueError('Titel zu lang')
-        if url not in seen:
-            result.append((url,title,source))
-            seen.add(url)
-    return result
+    # Keep the existing test/CLI-facing helper compatible.
+    return parse_list(raw,mode,source)[0]
 
 
 def esc(x):
@@ -186,11 +159,13 @@ def import_form(token, wish=None):
     target=''
     if wish is not None:
         target=f'<input type="hidden" name="target_id" value="{wish["id"]}"><input type="hidden" name="target_revision" value="{wish["revision"]}">'
-    return (f'<form class="panel" method="post" action="/preview"><input type="hidden" name="csrf" value="{token}">{target}'
-            '<label>Quelle / Liste<input type="text" name="source" value="Linksammlung" required maxlength="100"></label>'
-            '<label>Format<select name="mode"><option value="urls">Eine URL pro Zeile</option><option value="csv">CSV: title,url</option></select></label>'
-            '<label>Daten<textarea name="raw" required></textarea></label><button>Vorschau</button></form>'
-            '<small>Keine Webseitenabrufe. Höchstens 100 Zeilen pro Import; URLs werden exakt verglichen.</small>')
+    common=f'<input type="hidden" name="csrf" value="{token}">{target}<label>Quelle / Liste<input type="text" name="source" value="Linksammlung" required maxlength="100"></label>'
+    return (f'<details open><summary>Text einfügen</summary><form class="panel" method="post" action="/preview">{common}'
+            '<label>Format<select name="mode"><option value="urls">Eine URL pro Zeile</option><option value="csv">CSV: title,url</option><option value="json">JSON: Liste mit url, title</option><option value="bookmarks">Browser-Lesezeichen (HTML)</option></select></label>'
+            '<label>Daten<textarea name="raw" required></textarea></label><button>Vorschau</button></form></details>'
+            f'<details><summary>Lokale Datei einlesen</summary><form class="panel" method="post" action="/preview-file" enctype="multipart/form-data">{common}'
+            '<input type="hidden" name="mode" value="auto"><label>Datei<input type="file" name="file" accept=".txt,.csv,.json,.html,.htm" required></label><button>Dateivorschau</button></form></details>'
+            '<small>Nur UTF-8; TXT, CSV, JSON und Netscape-Lesezeichenexport. Maximal 100.000 Bytes und 100 Listeneinträge, größere Dateien vorher aufteilen. Keine Webseitenabrufe. Dateiinhalte bleiben lokal; nur bestätigte Links und Herkunft werden gespeichert.</small>')
 
 
 def wish_table(db,rows,token,params):
@@ -298,6 +273,10 @@ def make_server(path,port=0):
                         if len(links)>50:
                             body+=f'<a href="/wish?id={wid}&amp;link_offset={link_offset+50}">Weitere Quellen</a>'
                         body+='</details><details><summary>Links diesem Vorhaben zuordnen</summary>'+import_form(token,w)+'</details>'
+                        # User-triggered external search only; no server fetch or affiliate link.
+                        google='https://www.google.com/search?'+urlencode({'tbm':'shop','q':w['title']})
+                        deals='https://www.mydealz.de/search?'+urlencode({'q':w['title']})
+                        body+='<details><summary>Weitere Angebote suchen (extern)</summary><p>Beim Öffnen wird der Vorhabentitel als Suchbegriff an die jeweilige Website gesendet. Keine automatische Preisabfrage.</p><p>'+source_link(google,'Google Shopping')+' · '+source_link(deals,'mydealz')+'</p></details>'
                         return self.reply(body+decision_panel(db,w,token)+'<details><summary>Produktalternativen und Preise</summary>'+price_panel(db,wid,token,w['target_cents'])+'</details>')
                     if p.path!='/':
                         return self.reply('Nicht gefunden',404)
@@ -337,13 +316,22 @@ def make_server(path,port=0):
             if not self.allowed():
                 return self.reply('Ungültiger Host',403)
             try:
+                if self.headers.get_all('Transfer-Encoding') or len(self.headers.get_all('Content-Length',[]))!=1:
+                    return self.reply('Ungültige Anfrage',400)
                 n=int(self.headers.get('Content-Length','0'))
-                if not 0<n<=MAX_BODY or self.headers.get_content_type()!='application/x-www-form-urlencoded':
+                if not 0<n<=MAX_BODY:
                     return self.reply('Ungültige Anfrage oder Größenlimit',400)
-                fields=parse_qs(self.rfile.read(n).decode('utf-8'),keep_blank_values=True,max_num_fields=60)
-                if any(len(v)!=1 for k,v in fields.items() if not (self.path=='/bulk' and k=='selection')):
-                    raise ValueError('Doppelte Formularfelder')
-                f={k:v[0] for k,v in fields.items()}
+                kind=self.headers.get_content_type()
+                if self.path=='/preview-file' and kind=='multipart/form-data':
+                    f=read_upload(self.headers.get('Content-Type'),self.rfile.read(n))
+                    fields={}
+                elif self.path!='/preview-file' and kind=='application/x-www-form-urlencoded':
+                    fields=parse_qs(self.rfile.read(n).decode('utf-8'),keep_blank_values=True,max_num_fields=60)
+                    if any(len(v)!=1 for k,v in fields.items() if not (self.path=='/bulk' and k=='selection')):
+                        raise ValueError('Doppelte Formularfelder')
+                    f={k:v[0] for k,v in fields.items()}
+                else:
+                    return self.reply('Ungültiges Formularformat',400)
                 if not secrets.compare_digest(f.get('csrf','').encode('utf-8'),token.encode('ascii')):
                     return self.reply('Ungültige Formularfreigabe',403)
                 with closing(open_web_db(path)) as db:
@@ -383,8 +371,8 @@ def make_server(path,port=0):
                             cond={'':None,'0':False,'1':True}[f['conditional']]
                             record(db,wid,int(f['offer_id']),price_input(f.get('price','')),price_input(f.get('shipping','')),f['availability'],cond)
                         return self.redirect(f'/wish?id={wid}')
-                    if self.path=='/preview':
-                        rows=parse_import(f['raw'],f['mode'],f['source'])
+                    if self.path in ('/preview','/preview-file'):
+                        rows,stats=parse_list(f['raw'],f['mode'],f['source'])
                         target=(int(f['target_id']),int(f['target_revision'])) if 'target_id' in f else None
                         planned=plan_import(db,rows,target)
                         key=secrets.token_urlsafe(24)
@@ -394,6 +382,7 @@ def make_server(path,port=0):
                                 previews.pop(next(iter(previews)))
                             previews[key]=(rows,target,planned)
                         body='<h2>Importvorschau</h2>'
+                        body+=f'<p>{stats["total"]} Listeneinträge · {len(rows)} gültige eindeutige Links · {stats["duplicates"]} doppelte · {stats["rejected"]} abgewiesene Lesezeichen (keine gültige HTTP(S)-URL).</p>'
                         if target is not None:
                             chosen=db.execute('SELECT title FROM wishes WHERE id=?',(target[0],)).fetchone()
                             body+=f'<p>Explizite Zuordnung zu #{target[0]}: {esc(chosen[0])}. Andere Zuordnungen bleiben erhalten.</p>'
@@ -428,6 +417,8 @@ def make_server(path,port=0):
                         link=f'<a href="/wish?id={target[0]}">Vorhaben öffnen</a>' if target is not None else '<a href="/">Wunschliste öffnen</a>'
                         return self.reply(f'<h2>Import abgeschlossen</h2><p>{new} neu, {skipped} ohne neues Vorhaben (davon {ambiguous} mehrdeutig übersprungen). Herkunft und explizite Zuordnungen ggf. ergänzt.</p>'+link)
                 return self.reply('Nicht gefunden',404)
+            except ImportInputError as error:
+                return self.reply(esc(error),400)
             except (ValueError,KeyError,UnicodeError,csv.Error,sqlite3.Error):
                 return self.reply('Eingabe ungültig oder Bearbeitungskonflikt. Bitte erneut prüfen.',400)
 

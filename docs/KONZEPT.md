@@ -51,13 +51,13 @@ Standard-Hover-Karten zeigen nur tatsächlich vorhandene Daten (Bild, Preise, Ve
 
 Phase 0.1: Vorlagen- und Quellenprüfung weiterführen. Kein Komplettfork ohne belastbaren Vorteil; Python/SQLite und eShop-Kompass-UX als reversible Arbeitshypothese. Price Tracker (tet0r), andrewschultzw, PriceBuddy, PriceStalker, CommerceLens und weitere siehe PROJEKTVERGLEICH.md. Gewichte: Architektur 15, Preisqualität 15, Modell 12, Quellen 12, Funktionen 10, Ressourcen 10, Wartbarkeit 8, Lizenz 6, Sicherheit 5, Tests 4, UX 3; nicht gemessene Werte bleiben offen. Keine fremden Komponenten ohne geklärte Lizenz. Eigene Projekte bleiben eigenständig, nur geeignete Konzepte gezielt übernehmen.
 
-Phase 0.2–0.3: Parallel zur Quellenprüfung lokale Weboberfläche, Datenmodell und Migrationen, CRUD/Archiv, sichere Backup- und Restore-Tests, URL-/CSV-Import mit Vorschau und Quellzuordnung. Ziel ist eine früh nutzbare manuelle Zentrale, auch wenn einzelne Preisportale noch nicht zugänglich sind. Anschließend Browser-Import und Listenadapter.
+Phase 0.2–0.3: Parallel zur Quellenprüfung lokale Weboberfläche, Datenmodell und Migrationen, CRUD/Archiv, sichere Backup- und Restore-Tests, URL-/CSV-Import mit Vorschau und Quellzuordnung. Ziel ist eine früh nutzbare manuelle Zentrale, auch wenn einzelne Preisportale noch nicht zugänglich sind. Lokale UTF-8-Dateiimporte und Browser-Lesezeichen sind als begrenzter Prototyp umgesetzt; große Listen, quellenspezifische Identitäten und echte Portaladapter folgen parallel zu Migrations-/Backup-Sicherheit.
 
 Phase 0.4–0.5: Händler, Angebote, Abrufversuche, Preisbeobachtungen; Quellenadapter, Zeitplan, persistente Warteschlange, Cool-down, getrennte letzte erfolgreiche Beobachtung und letzter Versuch. Preisurteile und Jetzt-Ansicht mit transparentem Gesamtpreis und Datenalter. Keine Live- oder automatische Kaufbarkeitsbehauptung ohne Belege.
 
 Phase 0.6–0.7: Händlersuche per Kennung und Modell, Kandidaten-/Variantenabgleich, historische Daten, recherchierbare Anforderungen, technische Vergleichstabellen und optional KI. Mehrdeutige Treffer bleiben zur Prüfung offen.
 
-Phase 0.8–0.9: Kaufplanung, Budget, Kaufhistorie, Gutschein-/Deal-Integration, Browser-Erweiterung, PWA, optionale Benachrichtigungen und Betriebskomfort. Phase 1.0: reale Testbestände, Sicherheits-/Performance-/Migrationsprüfung, stabiler Release. 1.x: EU, Gebraucht, Folgekosten, Nachfolger, Garantie.
+Phase 0.8–0.9: Kaufplanung, Budget und Kaufhistorie (P0); Händler-, Deal- und Sparoptimierung (P1, Preis-/Bedingungsmodell früh P0), Browser-Erweiterung, PWA, optionale Benachrichtigungen und Betriebskomfort (P1/P2). Phase 1.0: reale Testbestände, Sicherheits-/Performance-/Migrationsprüfung, stabiler Release. 1.x: EU, Gebraucht, Folgekosten, Nachfolger, Garantie.
 
 ## Abnahmeziele (noch nicht gemessen)
 
