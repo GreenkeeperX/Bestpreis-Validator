@@ -1,11 +1,13 @@
 """Explicit purchases, historical estimate snapshots and reversible corrections."""
 from revision_guard import NEXT_REVISION
 from datetime import date
+import time
 from import_journal import transaction
 from review_reminders import parse_date
 from purchase_planning import MAX_QUANTITY, MAX_UNIT_CENTS
 
 TABLES={'purchase_history'}
+AUDIT_TABLES={'purchase_changes'}
 
 
 def validate(purchased_on,quantity,paid,merchant,discount,cashback,planned_unit,voided):
@@ -44,6 +46,21 @@ def init_history(db):
     db.execute('CREATE INDEX purchase_history_date ON purchase_history(purchased_on,id)')
 
 
+def init_purchase_changes(db):
+    if not db.in_transaction:
+        raise ValueError('migration transaction required')
+    db.execute("""CREATE TABLE purchase_changes(
+        purchase_id INTEGER NOT NULL REFERENCES purchase_history(id),
+        revision_after INTEGER NOT NULL CHECK(typeof(revision_after)='integer' AND revision_after>0),
+        old_cashback INTEGER NOT NULL CHECK(typeof(old_cashback)='integer' AND old_cashback BETWEEN 0 AND 99999999999),
+        new_cashback INTEGER NOT NULL CHECK(typeof(new_cashback)='integer' AND new_cashback BETWEEN 0 AND 99999999999),
+        old_voided INTEGER NOT NULL CHECK(old_voided IN (0,1)),
+        new_voided INTEGER NOT NULL CHECK(new_voided IN (0,1)),
+        changed_at INTEGER NOT NULL CHECK(typeof(changed_at)='integer' AND changed_at BETWEEN 0 AND 253402300799),
+        CHECK(old_cashback!=new_cashback OR old_voided!=new_voided),
+        PRIMARY KEY(purchase_id,revision_after))""")
+
+
 def record(db,wid,revision,purchased_on,quantity,paid,merchant='',discount=None,cashback=0):
     if type(wid) is not int or wid<=0 or type(revision) is not int or revision<0:
         raise ValueError('invalid wish selection')
@@ -75,6 +92,8 @@ def correct(db,pid,revision,cashback=None,voided=None):
                  row['discount_cents'],amount,row['planned_unit_cents'],status)
         if (amount,status)!=(row['cashback_cents'],row['voided']):
             db.execute(f'UPDATE purchase_history SET cashback_cents=?,voided=?,revision={NEXT_REVISION} WHERE id=?',(amount,status,pid))
+            db.execute("""INSERT INTO purchase_changes(purchase_id,revision_after,old_cashback,new_cashback,old_voided,new_voided,changed_at)
+                VALUES (?,?,?,?,?,?,?)""",(pid,revision+1,row['cashback_cents'],amount,row['voided'],status,int(time.time())))
             # Invalidate dependent wish decisions and previews in the same transaction.
             db.execute(f'UPDATE wishes SET revision={NEXT_REVISION} WHERE id=?',(row['wish_id'],))
         return row['wish_id']
@@ -83,6 +102,47 @@ def correct(db,pid,revision,cashback=None,voided=None):
 def inspect_history(db):
     for row in db.execute('SELECT purchased_on,quantity,paid_cents,merchant_text,discount_cents,cashback_cents,planned_unit_cents,voided FROM purchase_history'):
         validate(*row)
+
+
+def inspect_purchase_changes(db):
+    # A migrated purchase may have an unlogged prefix. Never invent its history.
+    # The recorded suffix must be consecutive, internally consistent, and end
+    # at the current purchase revision and values.
+    previous=None
+    for row in db.execute("""SELECT c.purchase_id,c.revision_after,c.old_cashback,c.new_cashback,
+        c.old_voided,c.new_voided,c.changed_at,h.revision,h.cashback_cents,h.voided,h.paid_cents
+        FROM purchase_changes c JOIN purchase_history h ON h.id=c.purchase_id
+        ORDER BY c.purchase_id,c.revision_after"""):
+        pid,rev,old,new,old_void,new_void,at,current_rev,current_cash,current_void,paid=row
+        if any(type(v) is not int for v in row) or not (1<=rev<=current_rev and 0<=old<=paid and 0<=new<=paid and old_void in (0,1) and new_void in (0,1) and 0<=at<=253402300799) or (old,old_void)==(new,new_void):
+            raise ValueError('invalid purchase correction')
+        if previous is not None and previous[0]==pid:
+            if (rev,old,old_void)!=(previous[1]+1,previous[3],previous[5]):
+                raise ValueError('discontinuous purchase correction history')
+        elif previous is not None:
+            _inspect_last_change(previous)
+        previous=row
+    if previous is not None:
+        _inspect_last_change(previous)
+
+
+def _inspect_last_change(row):
+    if (row[1],row[3],row[5])!=(row[7],row[8],row[9]):
+        raise ValueError('purchase correction history differs from current purchase')
+
+
+def changes(db,pid,offset=0):
+    if type(pid) is not int or pid<=0 or type(offset) is not int or offset<0:
+        raise ValueError('invalid correction history query')
+    booking=db.execute("""SELECT h.*,w.title FROM purchase_history h JOIN wishes w ON w.id=h.wish_id
+        WHERE h.id=?""",(pid,)).fetchone()
+    if booking is None:
+        raise ValueError('unknown purchase')
+    events=db.execute("""SELECT * FROM purchase_changes WHERE purchase_id=?
+        ORDER BY revision_after DESC LIMIT 51 OFFSET ?""",(pid,offset)).fetchall()
+    first=db.execute('SELECT MIN(revision_after) FROM purchase_changes WHERE purchase_id=?',(pid,)).fetchone()[0]
+    unlogged=booking['revision'] if first is None else first-1
+    return booking,events,unlogged
 
 
 def rows(db,*,wid=None,include_voided=False,offset=0,sort='date',direction='desc'):

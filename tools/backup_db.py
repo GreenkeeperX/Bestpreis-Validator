@@ -23,7 +23,8 @@ from review_reminders import TABLES as REMINDER_TABLES, inspect_reminders
 from saved_views import TABLES as VIEW_TABLES, inspect_views
 from purchase_planning import TABLES as PLANNING_TABLES, inspect_plans
 from personal_budgets import TABLES as BUDGET_TABLES, inspect_budgets
-from purchase_history import TABLES as HISTORY_TABLES, inspect_history
+from purchase_history import (TABLES as HISTORY_TABLES, AUDIT_TABLES as PURCHASE_AUDIT_TABLES,
+                              inspect_history, inspect_purchase_changes)
 PRICE_TABLES = {'price_component','merchants','manual_offers','price_observations'}
 
 
@@ -56,6 +57,7 @@ def inspect(db):
         layouts[8]=layouts[7] | PLANNING_TABLES
         layouts[9]=layouts[8] | BUDGET_TABLES
         layouts[10]=layouts[9] | HISTORY_TABLES
+        layouts[11]=layouts[10] | PURCHASE_AUDIT_TABLES
         if version!=2 or len(marker)!=1 or marker[0][0]!=1 or marker[0][1] not in layouts or tables!=layouts[marker[0][1]]:
             raise ValueError('incomplete or unsupported web schema')
         if marker[0][1]>=3:
@@ -91,7 +93,9 @@ def inspect(db):
             inspect_budgets(db)
         if marker[0][1]>=10:
             inspect_history(db)
-    elif tables & (CHECK_TABLES | JOURNAL_TABLES | CORRECTION_TABLES | ORGANIZATION_TABLES | REMINDER_TABLES | VIEW_TABLES | PLANNING_TABLES | BUDGET_TABLES | HISTORY_TABLES):
+        if marker[0][1]>=11:
+            inspect_purchase_changes(db)
+    elif tables & (CHECK_TABLES | JOURNAL_TABLES | CORRECTION_TABLES | ORGANIZATION_TABLES | REMINDER_TABLES | VIEW_TABLES | PLANNING_TABLES | BUDGET_TABLES | HISTORY_TABLES | PURCHASE_AUDIT_TABLES):
         raise ValueError('orphan web component')
     inspect_revisions(db,tables,version)
     if [tuple(r) for r in db.execute('PRAGMA integrity_check')] != [('ok',)]:

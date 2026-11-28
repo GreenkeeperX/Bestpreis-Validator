@@ -97,12 +97,14 @@ class Tests(unittest.TestCase):
             packages.insert_personal(db,data)
             self.assertEqual(history.totals(db)['paid'],250)
         data.update(version=6,web_schema=9)
+        del data['tables']['purchase_changes']
         del data['tables']['purchase_history']
         data['sequences'].pop('purchase_history',None)
         self.assertEqual(packages.decode(packages.encode(data),'personal')['tables']['purchase_history'],[])
 
     def test_migration_and_rollback(self):
         with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE purchase_changes')
             db.execute('DROP TABLE purchase_history')
             db.execute('UPDATE web_schema SET version=9')
         with patch('web_schema.init_history',side_effect=RuntimeError('test')):
@@ -112,10 +114,78 @@ class Tests(unittest.TestCase):
             self.assertEqual(inspect(db),2)
             self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],9)
         with closing(open_web_db(self.path)) as db:
-            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],10)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],11)
         for backup in self.path.parent.glob('*.pre-migration-*.sqlite'):
             with closing(sqlite3.connect(backup)) as db:
                 self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],9)
+
+    def test_audit_roundtrip_and_atomic_rollback(self):
+        self.add()
+        with closing(open_web_db(self.path)) as db:
+            pid=history.record(db,1,0,'2020-01-01',2,1000)
+            history.correct(db,pid,0,cashback=100)
+            history.correct(db,pid,1,cashback=100)
+            history.correct(db,pid,1,voided=1)
+            history.correct(db,pid,2,voided=0)
+            booking,events,unlogged=history.changes(db,pid)
+            self.assertEqual(unlogged,0)
+            self.assertEqual([tuple(r)[1:6] for r in reversed(events)],[(1,0,100,0,0),(2,100,100,0,1),(3,100,100,1,0)])
+            self.assertEqual(history.totals(db)['net'],900)
+            db.execute("""CREATE TEMP TRIGGER fail_change BEFORE INSERT ON purchase_changes
+                BEGIN SELECT RAISE(ABORT,'test'); END""")
+            before=list(db.iterdump())
+            with self.assertRaises(sqlite3.IntegrityError):
+                history.correct(db,pid,3,cashback=200)
+            self.assertEqual(list(db.iterdump()),before)
+            db.execute('DROP TRIGGER fail_change')
+            self.assertEqual(inspect(db),2)
+            data=packages.decode(packages.export(db,'personal'),'personal')
+            self.assertNotIn('purchase_changes',packages.decode(packages.export(db,'sync'),'sync')['tables'])
+        with closing(open_web_db(self.path.with_name('audit-copy.sqlite'))) as db:
+            packages.insert_personal(db,data)
+            self.assertEqual(len(history.changes(db,pid)[1]),3)
+            self.assertEqual(history.totals(db)['net'],900)
+            with db:
+                db.execute('UPDATE purchase_changes SET old_cashback=99 WHERE purchase_id=? AND revision_after=2',(pid,))
+            with self.assertRaisesRegex(ValueError,'discontinuous'):
+                inspect(db)
+        status,_,body=self.request('GET','/purchase-changes?id='+str(pid))
+        self.assertEqual(status,200)
+        self.assertIn('Revision 3',body)
+        self.assertIn('Storniert',body)
+        self.assertIn('Änderungshistorie',self.request('GET','/purchase-history')[2])
+
+    def test_v10_migration_and_v7_package_preserve_unlogged_prefix(self):
+        self.add()
+        with closing(open_web_db(self.path)) as db:
+            pid=history.record(db,1,0,'2020-01-01',1,500)
+            history.correct(db,pid,0,cashback=50)
+            data=packages.decode(packages.export(db,'personal'),'personal')
+        data.update(version=7,web_schema=10)
+        del data['tables']['purchase_changes']
+        old=packages.decode(packages.encode(data),'personal')
+        self.assertEqual(old['tables']['purchase_changes'],[])
+        with closing(open_web_db(self.path.with_name('old-package.sqlite'))) as db:
+            packages.insert_personal(db,old)
+            self.assertEqual(history.changes(db,pid)[2],1)
+            history.correct(db,pid,1,cashback=75)
+            self.assertEqual(history.changes(db,pid)[2],1)
+            self.assertEqual(inspect(db),2)
+        with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE purchase_changes')
+            db.execute('UPDATE web_schema SET version=10')
+        with patch('web_schema.init_purchase_changes',side_effect=RuntimeError('simulated')):
+            with self.assertRaises(RuntimeError):
+                open_web_db(self.path)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],10)
+            self.assertEqual(inspect(db),2)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(history.changes(db,pid)[2],1)
+            history.correct(db,pid,1,voided=1)
+            self.assertEqual(history.changes(db,pid)[2],1)
+            self.assertEqual(inspect(db),2)
+        self.assertIn('Altbestand',self.request('GET','/purchase-changes?id='+str(pid))[2])
 
     def test_history_http_record_correct_void(self):
         self.add('Purchase test')

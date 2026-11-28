@@ -160,7 +160,7 @@ def purchase_record_table(rows,token,*,detail=False):
         body+=f'<tr><td>{esc(row["purchased_on"])}</td><td><a href="/wish?id={row["wish_id"]}">{esc(row["title"])}</a>{status}<p>{esc(row["merchant_text"] or "Händler unbekannt")}</p>'
         if row['discount_cents'] is not None:
             body+=f'<small>Enthaltener Rabatt: {money(row["discount_cents"])}</small>'
-        body+=f'</td><td>{row["quantity"]}</td><td>{money(row["paid_cents"])}</td><td>{money(row["cashback_cents"])}</td><td>{money(row["net_cents"])}</td><td>{money(row["estimate_cents"])}</td><td>{signed_money(row["delta_cents"])}</td><td><details><summary>Korrigieren</summary>'
+        body+=f'</td><td>{row["quantity"]}</td><td>{money(row["paid_cents"])}</td><td>{money(row["cashback_cents"])}</td><td>{money(row["net_cents"])}</td><td>{money(row["estimate_cents"])}</td><td>{signed_money(row["delta_cents"])}</td><td><a href="/purchase-changes?id={row["id"]}">Änderungshistorie</a><details><summary>Korrigieren</summary>'
         body+=f'<form method="post" action="/purchase-cashback">{hidden}<label>Tatsächlich erhaltenes Cashback (EUR)<input type="text" name="amount" value="{price_text(row["cashback_cents"])}" required inputmode="decimal"></label><button>Cashback speichern</button></form>'
         verb='Wieder aufnehmen' if row['voided'] else 'Stornieren'
         body+=f'<form method="post" action="/purchase-void">{hidden}<input type="hidden" name="voided" value="{1-row["voided"]}"><label><input type="checkbox" name="confirm" value="1" required> {verb} ausdrücklich bestätigen</label><button>{verb}</button></form></details></td></tr>'
@@ -201,6 +201,27 @@ def purchase_history_page(db,q,token):
     for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
         if (label=='Zurück' and offset>0) or (label=='Weiter' and len(rows)>50):
             body+=f'<a href="/purchase-history?{esc(urlencode(params|{"offset":off}))}">{label}</a> '
+    return body
+
+
+def purchase_changes_page(db,q):
+    pid=int(q.get('id',['0'])[0])
+    offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
+    booking,events,unlogged=purchases.changes(db,pid,offset)
+    body=f'<h2>Änderungshistorie der Kaufbuchung #{pid}</h2><p><a href="/wish?id={booking["wish_id"]}">{esc(booking["title"])}</a> · <a href="/purchase-history">Kaufhistorie</a></p>'
+    body+=f'<p>Kaufdatum: {esc(booking["purchased_on"])} · Aktuell erhaltenes Cashback: {money(booking["cashback_cents"])} · {"Storniert" if booking["voided"] else "Gültig"}</p>'
+    if unlogged:
+        body+=f'<p>{unlogged} frühere Revision(en) ohne einzelne Änderungsbelege (Altbestand). Keine nachträgliche Rekonstruktion.</p>'
+    if not events:
+        body+='<p>Keine protokollierten Korrekturen auf dieser Seite.</p>'
+    for row in events[:50]:
+        before='Storniert' if row['old_voided'] else 'Gültig'
+        after='Storniert' if row['new_voided'] else 'Gültig'
+        stamp=datetime.fromtimestamp(row['changed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
+        body+=f'<article><strong>Revision {row["revision_after"]}</strong> · {esc(stamp)}<p>Cashback: {money(row["old_cashback"])} → {money(row["new_cashback"])} · Status: {before} → {after}</p></article>'
+    for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
+        if (label=='Zurück' and offset>0) or (label=='Weiter' and len(events)>50):
+            body+=f'<a href="/purchase-changes?id={pid}&amp;offset={off}">{label}</a> '
     return body
 
 
@@ -890,6 +911,8 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
                         return self.reply(settings_panel(db,token,path))
                     if p.path=='/purchase-history':
                         return self.reply(purchase_history_page(db,q,token))
+                    if p.path=='/purchase-changes':
+                        return self.reply(purchase_changes_page(db,q))
                     if p.path=='/budgets':
                         return self.reply(budget_page(db,q,token))
                     if p.path=='/planning-summary':
