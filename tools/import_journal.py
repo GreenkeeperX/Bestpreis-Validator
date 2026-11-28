@@ -4,7 +4,7 @@ import json
 import secrets
 import time
 from contextlib import contextmanager
-from source_links import plan_import, import_rows
+from source_links import plan_import, import_rows, import_conflict
 
 PAGE=100
 MAX_OPEN=4
@@ -140,7 +140,7 @@ def apply(db,key,action,picked):
         for i,owners in zip(indices,current):
             if target is not None:
                 outcomes[i]=('existing',target[0])
-            elif len(owners)>1:
+            elif import_conflict(owners):
                 outcomes[i]=('ambiguous',None)
             elif owners:
                 outcomes[i]=('existing',owners[0][0])

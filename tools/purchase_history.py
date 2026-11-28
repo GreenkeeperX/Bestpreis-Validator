@@ -74,6 +74,8 @@ def correct(db,pid,revision,cashback=None,voided=None):
                  row['discount_cents'],amount,row['planned_unit_cents'],status)
         if (amount,status)!=(row['cashback_cents'],row['voided']):
             db.execute('UPDATE purchase_history SET cashback_cents=?,voided=?,revision=revision+1 WHERE id=?',(amount,status,pid))
+            # Invalidate dependent wish decisions and previews in the same transaction.
+            db.execute('UPDATE wishes SET revision=revision+1 WHERE id=?',(row['wish_id'],))
         return row['wish_id']
 
 

@@ -40,6 +40,39 @@ class Tests(unittest.TestCase):
             history.correct(db,pid,2,voided=0)
             self.assertEqual(history.totals(db)['net'],2200)
 
+    def test_corrections_invalidate_wish_and_rollback_atomically(self):
+        self.add()
+        with closing(open_web_db(self.path)) as db:
+            planning.set_plan(db,1,0,quantity=3,unit=1000)
+            pid=history.record(db,1,1,'2020-01-01',1,800)
+            def rev():
+                return db.execute('SELECT revision FROM wishes WHERE id=1').fetchone()[0]
+            self.assertEqual(rev(),2)
+            history.correct(db,pid,0,cashback=0)
+            self.assertEqual(rev(),2)
+            history.correct(db,pid,0,cashback=100)
+            self.assertEqual(rev(),3)
+            with self.assertRaises(ValueError):
+                planning.set_plan(db,1,2,quantity=4,unit=1000)
+            with self.assertRaises(ValueError):
+                history.correct(db,pid,0,voided=1)
+            history.correct(db,pid,1,voided=1)
+            self.assertEqual(rev(),4)
+            self.assertEqual(planning.planned_rows(db)[0]['remaining_quantity'],3)
+            with self.assertRaises(ValueError):
+                decide(db,[(1,3)],'archive')
+            db.execute("""CREATE TEMP TRIGGER fail_wish BEFORE UPDATE ON wishes
+                BEGIN SELECT RAISE(ABORT,'test'); END""")
+            with self.assertRaises(sqlite3.IntegrityError):
+                history.correct(db,pid,2,voided=0)
+            self.assertEqual(rev(),4)
+            self.assertEqual(tuple(db.execute('SELECT revision,voided FROM purchase_history').fetchone()),(2,1))
+            db.execute('DROP TRIGGER fail_wish')
+            history.correct(db,pid,2,voided=0)
+            self.assertEqual(rev(),5)
+            self.assertEqual(planning.planned_rows(db)[0]['remaining_quantity'],2)
+            self.assertIsNone(db.execute('SELECT * FROM wish_lifecycle').fetchone())
+
     def test_invalid_and_unknown(self):
         self.add()
         with closing(open_web_db(self.path)) as db:

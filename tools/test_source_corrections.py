@@ -1,4 +1,5 @@
 """Offline correction, restoration, audit and migration regression tests."""
+import re
 import sqlite3
 import unittest
 from contextlib import closing
@@ -71,6 +72,57 @@ class Tests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 restore(db,1,3,eid)
             restore(db,1,3,new)
+
+    def test_general_reimport_preserves_removed_origin(self):
+        with closing(open_web_db(self.path)) as db:
+            import_rows(db,[(A,'First','List')])
+            decide(db,[(1,0)],'discard')
+            eid=remove(db,1,1,A,'List')
+            for label in ('List','Other'):
+                rows=[(A,'Do not recreate',label)]
+                plan=plan_import(db,rows)
+                self.assertEqual(plan[0][0][4],'removed')
+                self.assertEqual(import_rows(db,rows,expected=plan),(0,1))
+            self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],1)
+            self.assertEqual(db.execute('SELECT count(*) FROM source_evidence').fetchone()[0],0)
+            self.assertEqual(db.execute('SELECT revision FROM wishes').fetchone()[0],2)
+            restore(db,1,2,eid)
+            self.assertEqual(import_rows(db,[(A,'First','Other')]),(0,1))
+            self.assertEqual(db.execute('SELECT state FROM wish_lifecycle').fetchone()[0],'discarded')
+            inspect(db)
+
+    def test_shared_url_and_removed_single_origin(self):
+        with closing(open_web_db(self.path)) as db:
+            import_rows(db,[(A,'First','List'),(B,'Second','Other')])
+            import_rows(db,[(A,'First','Extra')])
+            remove(db,1,1,A,'List')
+            self.assertEqual(import_rows(db,[(A,'First','List')]),(0,1))
+            self.assertEqual(db.execute("SELECT count(*) FROM source_evidence WHERE source='List'").fetchone()[0],0)
+            import_rows(db,[(A,'First','Third')])
+            self.assertEqual(db.execute("SELECT count(*) FROM source_evidence WHERE source='Third'").fetchone()[0],1)
+            import_rows(db,[(A,'First','Shared')],target=(2,0))
+            remove(db,1,3,A,'Extra')
+            remove(db,1,4,A,'Third')
+            self.assertEqual(import_rows(db,[(A,'First','Fresh')]),(0,1))
+            self.assertEqual(db.execute("SELECT count(*) FROM source_evidence WHERE source='Fresh'").fetchone()[0],0)
+            import_rows(db,[(A,'First','Fresh')],target=(1,5))
+            self.assertEqual(db.execute("SELECT wish_id FROM source_evidence WHERE source='Fresh'").fetchone()[0],1)
+            inspect(db)
+
+    def test_http_removed_import_conflict_and_journal(self):
+        with closing(open_web_db(self.path)) as db:
+            import_rows(db,[(A,'First','List')])
+            remove(db,1,0,A,'List')
+        status,_,body=self.post('/preview',raw=A,source='List',mode='urls')
+        self.assertEqual(status,200)
+        self.assertIn('manuell entfernt',body)
+        key=re.search(r'name="key" value="([^"]+)"',body).group(1)
+        status,_,body=self.post('/commit',key=key)
+        self.assertEqual(status,200)
+        self.assertIn('1 mehrdeutig übersprungen',body)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],1)
+            self.assertEqual(db.execute('SELECT count(*) FROM source_evidence').fetchone()[0],0)
 
     def test_rollback_on_audit_failure(self):
         with closing(open_web_db(self.path)) as db:

@@ -149,7 +149,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(nov['known_cents'],2000)
             self.assertEqual(nov['status'],'exceeded')
             history.correct(db,first,1,voided=0)
-            history.record(db,1,4,'2026-11-03',2,1000)
+            history.record(db,1,6,'2026-11-03',2,1000)
             nov=budgets.comparison(db,'month')['budgets'][1]
             self.assertEqual((nov['actual_net_cents'],nov['count'],nov['known_cents']),(2400,1,None))
             self.assertEqual(next(r for r in planning.planned_rows(db) if r['id']==1)['remaining_quantity'],0)

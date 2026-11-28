@@ -19,7 +19,7 @@ from store_v2 import update_wish
 from web_schema import open_web_db
 from source_registry import SOURCES, STATUSES, check_source, sample_summary
 from wish_store import add_wish
-from source_links import checked_url, plan_import, import_rows
+from source_links import checked_url, plan_import, import_rows, import_conflict
 from list_import import parse_list, read_upload, ImportInputError
 from portal_links import product_key, key_label
 from browser_export import bookmarklet
@@ -354,7 +354,7 @@ def correction_form(token,w,action,fields,label):
 
 
 def correction_history(db,w,token,offset):
-    body='<details><summary>Quellenkorrekturen / Protokoll</summary><p>Entfernte Herkunftsbelege bleiben im lokalen Protokoll. Wiederherstellen ergänzt den Beleg, ohne andere Vorhaben zu ändern. Ein erneuter ausdrücklicher Import kann entfernte Links wieder aufnehmen oder ein neues Vorhaben anlegen.</p>'
+    body='<details><summary>Quellenkorrekturen / Protokoll</summary><p>Entfernte Herkunftsbelege bleiben im lokalen Protokoll. Wiederherstellen ergänzt den Beleg, ohne andere Vorhaben zu ändern. Entfernte Links werden beim allgemeinen Wiederimport als Konflikt übersprungen. Über ein konkretes Vorhaben können sie ausdrücklich wieder zugeordnet werden.</p>'
     rows=db.execute("""SELECT c.*, NOT EXISTS(SELECT 1 FROM source_changes newer
           WHERE newer.wish_id=c.wish_id AND newer.url=c.url AND newer.source=c.source AND newer.id>c.id)
           AND NOT EXISTS(SELECT 1 FROM source_evidence e WHERE e.wish_id=c.wish_id AND e.url=c.url AND e.source=c.source) AS reversible
@@ -782,7 +782,9 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
                 status='Zuordnen / Herkunft ergänzen'
                 if any(o[0]!=target[0] for o in owners):
                     status+=' · Konflikt: URL auch anderen Vorhaben zugeordnet; keine Zusammenführung'
-            elif len(owners)>1:
+            elif any(o[4]=='removed' for o in owners):
+                status='Konflikt: manuell entfernt – wird übersprungen; bitte ausdrücklich zuordnen oder wiederherstellen'
+            elif import_conflict(owners):
                 status='Mehrdeutig – wird übersprungen; bitte über ein konkretes Vorhaben zuordnen'
             elif owners:
                 status='Bereits importiert – Herkunft ggf. ergänzen'
@@ -795,7 +797,7 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
                 if keys[identity]>1:
                     body+='<p>Gleiche Portal-Kennung in mehreren unterschiedlichen URLs dieser Liste – manuell prüfen; keine automatische Zusammenführung.</p>'
             for wid,rev,name,archived,state in owners:
-                body+=f'<p><a href="/wish?id={wid}">#{wid} {esc(name)}</a> · {STATES[state]}{" · Archiviert" if archived else ""}</p>'
+                body+=f'<p><a href="/wish?id={wid}">#{wid} {esc(name)}</a> · {"Quellenbeleg entfernt" if state=="removed" else STATES[state]}{" · Archiviert" if archived else ""}</p>'
             body+='</article>'
         body+='<button>Nur markierte Links übernehmen</button> <button formaction="/commit">Alle Links dieser Seite bestätigen</button></form>'
         for action,label in [("/import-skip","Diese Seite überspringen"),("/import-cancel","Rest abbrechen")]:

@@ -65,14 +65,28 @@ def plan_import(db, rows, target=None):
         owners=tuple(tuple(r) for r in db.execute("""SELECT DISTINCT w.id,w.revision,w.title,w.archived,
             COALESCE(l.state,'active') FROM source_evidence e JOIN wishes w ON w.id=e.wish_id
             LEFT JOIN wish_lifecycle l ON l.wish_id=w.id WHERE e.url=? ORDER BY w.id""",(url,)))
-        plan.append(owners)
+        # Include unresolved removals in the preview snapshot, not as active owners.
+        removed=tuple(tuple(r) for r in db.execute("""SELECT DISTINCT w.id,w.revision,w.title,w.archived,'removed'
+            FROM source_changes c JOIN wishes w ON w.id=c.wish_id
+            WHERE c.url=? AND c.action='remove'
+            AND NOT EXISTS(SELECT 1 FROM source_changes n WHERE n.wish_id=c.wish_id AND n.url=c.url
+                AND n.source=c.source AND n.id>c.id)
+            AND NOT EXISTS(SELECT 1 FROM source_evidence e WHERE e.wish_id=c.wish_id AND e.url=c.url AND e.source=c.source)
+            AND (c.source=? OR NOT EXISTS(SELECT 1 FROM source_evidence e WHERE e.wish_id=c.wish_id AND e.url=c.url))
+            ORDER BY w.id""",(url,source)))
+        plan.append(owners+removed)
     return tuple(plan)
+
+
+def import_conflict(owners):
+    return len(owners)>1 or any(o[4]=='removed' for o in owners)
 
 
 def import_rows(db, rows, *, target=None, expected=None, managed=False):
     """Return (new wishes, rows without a new wish). Never change personal fields.
 
-    Unknown URL: new wish unless explicitly assigned. Known unique URL: retain
+    Unknown URL without removal history: new wish unless explicitly assigned.
+    Removed origin: skip unless explicitly assigned. Known unique URL: retain
     its owner, append source evidence. Multiple owners: no implicit assignment.
     Explicit target can share a URL without merging or moving existing wishes.
     """
@@ -100,7 +114,7 @@ def _import_rows(db,rows,target,expected):
         if target is not None:
             wid=target[0]
             existing+=1
-        elif len(owners)>1:
+        elif import_conflict(owners):
             existing+=1
             continue
         elif owners:
