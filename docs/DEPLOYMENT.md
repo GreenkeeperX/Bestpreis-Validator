@@ -26,3 +26,20 @@ Verbindliche Aufgaben in ROADMAP.md (29/30). Authentifizierung, HTTPS/vertrauens
 Vorläufige Zielwerte im Parallelbetrieb: Leerlauf-RAM <100 MB, normale Bedienung <150 MB, regulärer Abgleich <300 MB ohne Browser; Leerlauf-CPU nahe null, Startseite <2 s, typische Filter <500 ms. Max. 1–2 reguläre Quellenabrufe, max. ein Headless-Browser bei Bedarf. Nicht zugesichert oder bereits gemessen. Container-RSS/cgroup, CPU, Speicherplatz und Antwortzeiten auf Zielhardware separat messen. Vor Updates versionierte Images, externe validierte Sicherung, Migration/Rollback mit Datenbankkompatibilität; kein automatisches Downgrade migrierter Dateien. Monatlicher Restore-Test und kompakter Einstellungsstatus.
 
 29.1a Container-CI 46175741132 erfolgreich: Build, Healthcheck, nicht privilegierter Benutzer, Rechte, fehlende Netzwerk-/Portfreigabe, synthetischer POST und Persistenz nach Recreate bestätigt. Kein Nachweis auf hq.
+
+## 29.1b.1: versioniertes Offline-Testimage
+
+29.1b.1: Basisimage-Digest aus erfolgreichem Containerlog 141089132848 festgeschrieben; OCI-Revisionslabel, commitbezogener Tag, image-only Compose ohne Build/Pull, Paritätsprüfung der beiden Compose-Konfigurationen. CI exportiert getestetes linux/amd64-Image als gzip-Tar, SHA256-Prüfsummen, Image-ID/Metadaten, Betriebssystem-/Python-Paketinventar (kein vollständiges standardisiertes SBOM), prüft Wiederimport und Start ohne Build/Pull mit erhaltenem synthetischem Volume. Nur Push/manueller Workflow speichert Artefakt 14 Tage; kein Registry-Push, Release, Produktivstack oder automatische Installation. Digest fixiert Basis, keine Garantie byteidentischer Builds; Sicherheitsupdate-/SBOM- und Image-Distributionsentscheidung offen. CI ausstehend.
+
+Aus dem erfolgreichen **Push**-Workflow das Artefakt bpv-offline-amd64-COMMIT herunterladen und in einem separaten lokalen Ordner entpacken. Erst SHA256SUMS prüfen, dann exakt dieses Testimage laden (keine Originaldaten). Beispiel:
+
+```sh
+sha256sum -c SHA256SUMS
+docker load -i bestpreis-image.tar.gz
+# Exakten Tag aus metadata.json übernehmen, keinen beliebigen/latest-Tag.
+export BPV_IMAGE=bestpreis-validator:sha-VOLLSTAENDIGER_COMMIT
+# compose.image.yaml aus demselben Commit verwenden.
+docker compose -f compose.image.yaml up --no-build --pull never -d --wait
+```
+
+Portainer Standalone-Stack: compose.image.yaml verwenden, BPV_IMAGE als Stack-Umgebungsvariable auf den zuvor geladenen Tag setzen. Nur isoliertes Testvolume und keine Browserfreigabe; Portainer-Verhalten noch nicht tatsächlich geprüft. Image-Archiv und Prüfsummen aus demselben vertrauenswürdigen CI-Lauf beziehen; Prüfsumme ist keine Signatur. Artefakte laufen nach 14 Tagen ab; für späteres Rollback vorher bewusst archivieren, noch keine automatische Verteilung. Keine Installation oder Änderung auf hq durch diesen Workflow. Basisimage regelmäßig auf Sicherheitsupdates prüfen, neuen Digest absichtlich übernehmen und CI wiederholen. Vollständiges SBOM/Signatur und ggf. Registry-Verteilung separat entscheiden.

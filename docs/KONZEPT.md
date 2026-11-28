@@ -154,3 +154,5 @@ Ursprüngliche Phasen 0.1–1.x und Ziele bleiben verbindlich; ROADMAP.md ist ei
 ## Verbindliche Zielumgebung (28.11.2026)
 
 Selfhosting auf hq (SGIN M15 Pro / Intel Celeron J4105, x86-64) über Docker/Portainer ist verbindlich, nicht optional. Eigenständiger Container, lokale SQLite-Daten außerhalb der Container-Schicht, kein Pflichtabo. Abgesicherter Browserzugriff aus LAN/VPN nach Authentifizierungs-/Proxy-Abnahme, keine standardmäßige Internetfreigabe. Ressourcenbudgets im Parallelbetrieb und Messpflicht siehe docs/DEPLOYMENT.md; lokale Vorschau weiterhin Entwicklung. 29.1a isolierter Container-Prototyp eingereicht, noch keine externe Browserfreigabe. 28.2b.4 CI 46174403566 bestätigt. ROADMAP bleibt Aufgabenliste.
+
+28.3c Offline-Performancephase abgeschlossen (96/96 Parität, 624 Testausführungen, Zielhardware offen). 29.1b.1 versioniertes isoliertes Testimage und image-only Stack eingereicht; CI offen. Keine produktive Freigabe.

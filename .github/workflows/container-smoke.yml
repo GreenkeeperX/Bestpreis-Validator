@@ -5,6 +5,7 @@ on:
       - Dockerfile
       - .dockerignore
       - compose.yaml
+      - compose.image.yaml
       - tools/**
       - .github/workflows/container-smoke.yml
   pull_request:
@@ -12,6 +13,7 @@ on:
       - Dockerfile
       - .dockerignore
       - compose.yaml
+      - compose.image.yaml
       - tools/**
       - .github/workflows/container-smoke.yml
   workflow_dispatch:
@@ -23,11 +25,26 @@ jobs:
     timeout-minutes: 10
     env:
       COMPOSE_PROJECT_NAME: bpv-ci
+      BPV_IMAGE: bestpreis-validator:sha-${{ github.sha }}
+      BPV_REVISION: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: docker compose config -q
+      - name: Validate build and image-only stack parity
+        run: |
+          docker compose config --format json > "$RUNNER_TEMP/build-compose.json"
+          docker compose -f compose.image.yaml config --format json > "$RUNNER_TEMP/image-compose.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])
+          build=json.loads((root/'build-compose.json').read_text())
+          image=json.loads((root/'image-compose.json').read_text())
+          build['services']['bestpreis'].pop('build')
+          assert image['services']['bestpreis'].pop('pull_policy')=='never'
+          assert build==image, 'build and image-only stack settings differ'
+          PY
       - run: docker compose up --build -d --wait --wait-timeout 90
       - name: Check isolation, ownership and write via local HTTP
         run: |
@@ -68,6 +85,62 @@ jobs:
           assert r.status==200 and b'Synthetic container smoke' in r.read()
           c.close()
           PY
+      - name: Export versioned image with inventory and checksum
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/bpv-image"
+          cd "$RUNNER_TEMP/bpv-image"
+          docker image inspect "$BPV_IMAGE" > inspect.json
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true "$BPV_IMAGE" dpkg-query -W > os-packages.tsv
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true "$BPV_IMAGE" python -m pip list --format json --disable-pip-version-check > python-packages.json
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          image=json.loads(Path('inspect.json').read_text())[0]
+          assert image['Architecture']=='amd64' and image['Os']=='linux'
+          assert image['Config']['Labels']['org.opencontainers.image.revision']==os.environ['BPV_REVISION']
+          metadata={'image':os.environ['BPV_IMAGE'],'revision':os.environ['BPV_REVISION'],
+                    'image_id':image['Id'],'architecture':image['Architecture'],'os':image['Os'],
+                    'size_bytes':image['Size'],'base_digest':'sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64',
+                    'purpose':'isolated offline development test; not a release'}
+          Path('metadata.json').write_text(json.dumps(metadata,indent=2)+'\n')
+          PY
+          docker save "$BPV_IMAGE" | gzip -n > bestpreis-image.tar.gz
+          sha256sum bestpreis-image.tar.gz metadata.json os-packages.tsv python-packages.json > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Reload archive and start image-only stack without build or pull
+        run: |
+          set -eu
+          expected="$(docker image inspect -f '{{.Id}}' "$BPV_IMAGE")"
+          docker compose down
+          docker image rm "$BPV_IMAGE"
+          (cd "$RUNNER_TEMP/bpv-image" && sha256sum -c SHA256SUMS && docker load -i bestpreis-image.tar.gz)
+          test "$(docker image inspect -f '{{.Id}}' "$BPV_IMAGE")" = "$expected"
+          docker compose -f compose.image.yaml up --no-build --pull never -d --wait --wait-timeout 90
+          cid="$(docker compose -f compose.image.yaml ps -q bestpreis)"
+          test "$(docker inspect -f '{{.Image}}' "$cid")" = "$expected"
+          docker compose -f compose.image.yaml exec -T bestpreis python - <<'PY'
+          import http.client
+          c=http.client.HTTPConnection('127.0.0.1',8788,timeout=10)
+          c.request('GET','/')
+          r=c.getresponse()
+          assert r.status==200 and b'Synthetic container smoke' in r.read()
+          c.close()
+          PY
+      - name: Retain tested offline image (not a release)
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bpv-offline-amd64-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/bpv-image/bestpreis-image.tar.gz
+            ${{ runner.temp }}/bpv-image/metadata.json
+            ${{ runner.temp }}/bpv-image/os-packages.tsv
+            ${{ runner.temp }}/bpv-image/python-packages.json
+            ${{ runner.temp }}/bpv-image/SHA256SUMS
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
       - name: Remove disposable CI volume
         if: always()
         run: docker compose down --volumes
