@@ -55,3 +55,35 @@ Eigenständiger Python/SQLite-Kern, UX/Betrieb nach eShop-Kompass, Extraktionsst
 
 ## Praktische Prüfung (offen)
 Gleiche eingefrorene HTML-Fälle plus zulässige Live-Stichproben für jeden ernsthaften Kandidaten; Version/Commit, Installation, Testkommando, Erfolg/Fehler, RAM, Zeit, Abdeckung, Preisgenauigkeit und Matching-Präzision dokumentieren. Unbekannte Werte nicht als 0 oder bestanden werten. Gewichte: Architektur 15, Preisqualität 15, Modell 12, Quellen 12, Funktionen 10, Ressourcen 10, Wartbarkeit 8, Lizenz 6, Sicherheit 5, Tests 4, UX 3. Ausschluss bei unvereinbarer Lizenz oder unvertretbaren Sicherheitsrisiken. Noch keine praktischen Installationen oder Live-Quellentests; keine abschließende Rangliste.
+
+## Erweiterte Recherche – zweite Sichtung
+
+Metadaten und Verzeichnisstruktur über GitHub API geprüft (28.11.2026); weitere Kandidaten anhand README bzw. Suchergebnissen. Push-Datum ist kein Qualitätsnachweis. P bleibt offen.
+
+| Projekt | Stufe | Lizenz / Stack | Empfehlung |
+|---|---|---|---|
+| [Discount Bandit](https://github.com/Cybrarist/Discount-Bandit) | S (Struktur) | PHP/Laravel; Lizenz in API nicht ausgewiesen, keine Lizenzdatei im Root | Händleradapter und Browsererweiterung konzeptionell prüfen; kein Codeimport bis Rechte geklärt. |
+| [Yaadegar](https://github.com/yaad-index/yaadegar) | S (Struktur) | MIT, Go | Prioritäten/Mengen, API-first, CSV-Import, URL-Entwurf; gute UX-/Importvorlage, kein bevorzugter Fork. |
+| [Price Pulse](https://github.com/Muky-dev/price-pulse) | S (Struktur) | MIT, TS/pnpm Monorepo | Sekundärer Tracker, kein dokumentierter entscheidender Vorteil; Praxistest nach Erstkandidaten. |
+| [App Price Tracker](https://github.com/Rayane1997/app-price-tracker) | S (Struktur) | MIT, Python; Backend/Frontend, Testberichte | Persönliche Wishlist, Zielpreise; zusätzliche Fork-Alternative. Berichte auf Reproduzierbarkeit prüfen. |
+| [PriceGhost](https://github.com/clucraft/PriceGhost) | D | TS, Lizenz nicht per API bestätigt | Verwandt mit PriceStalker; keine doppelte Priorisierung, Herkunft der Forks prüfen. |
+| [Pricecious](https://github.com/ds-sebastian/pricecious) | D | GPL-3.0, Python | Vision-/Prognose-Ansatz optional; kein Kern wegen Browser-/KI-Aufwand. |
+| [Noted](https://github.com/dbwg2009/Noted) | D | siehe oben | Geschenkplanung, Browser-Import, Preiswecker; Ideen, kein Kern. |
+| [rahman-io/price-tracker](https://github.com/rahman-io/price-tracker) | D | Lizenz offen, Python | Offline-Händler-Fixtures und Preis-/Bestandsänderungen als Testvorbild. |
+| [sonoyumi/price-tracker](https://github.com/sonoyumi/price-tracker) | D | Lizenz offen, Python CLI | Schlanke Preis- und Bestandsbeobachtung, kein Kaufmanager. |
+| [Kydenius/pricetracker](https://github.com/Kydenius/pricetracker) | D | Lizenz offen, Python CLI | ECB-Umrechnung, SQLite, kein Kaufmanager. |
+
+Vertiefung: andrewschultzw/price-tracker MIT; Repository enthält server, client, extension, scripts. README beschreibt mehrere Händler, Historienexport, Record-Low-Alarme mit Mindestabdeckung, PWA Share-Target und verschlüsselte Einstellungen. Gute Vorlage für Preisgüte, jedoch Node-Stack und fehlender Nachweis des benötigten getrennten Kaufwunsch-/Variantenmodells. Keine Sperrumgehung übernehmen.
+Catalog Forge: MIT laut API, Python, pyproject.toml, src, tests, configs, data. Hohe Priorität für Matching-Benchmark; vorhandene Testdaten und Lizenz separat prüfen. Keine Genauigkeitsbehauptung aus README ungeprüft übernehmen.
+devoidx: README bestätigt FastAPI/PostgreSQL/React/APScheduler und bis zu fünf Quellen pro Produkt; schwererer Stack als SQLite-Kandidaten.
+Centsible: README bestätigt SQLite, MIT, Diagnose/Extractor Lab und Erhalt letzter vertrauenswürdiger Preise; Node, laut README keine eingebaute Authentifizierung.
+armanckeser/wishlist: README bestätigt AGPL-3.0, Budget und Abkühlzeit, tägliche Checks; Budgetideen übernehmen, Zwang zum Warten nicht als Standard.
+
+### Priorisierung der praktischen Prüfung (keine gemessene Rangliste)
+1. tet0r, eShop-Kompass/eigener Kern, andrewschultzw: Preis-/Betriebsarchitektur; App Price Tracker und PriceBuddy als Vergleich.
+2. Catalog Forge, product-matcher, CommerceLens, PriceGrabber, changedetection.io: Spezialkomponenten, getrennte Benchmarks.
+3. PriceStalker, Discount Bandit, Centsible, Price Pulse, devoidx: zusätzliche Preis-/Adaptervergleiche; nur bei belegtem Zusatznutzen als Fork.
+4. Wishlist/Yaadegar/Wilik/Munus/wishthis/Noted: Import, Budget, UX. Weitere CLI, Forks und KI-Tracker nur gezielt.
+5. SearXNG, extruct, price-parser, RapidFuzz/Dedupe: Bibliotheks-/Dienstentscheidungen separat.
+
+Eine vollständige Installation aller Projekte ist in der aktuellen Umgebung nicht möglich: git ls-remote scheitert an DNS-Auflösung, Docker ist nicht vorhanden. GitHub-API-Quellcode und Dokumentation sind zugänglich. Deshalb keine numerische Gesamtwertung oder endgültige Vorlagenwahl. Die Auswahl ist auf relevante auffindbare Kandidaten begrenzt, kein Anspruch auf sämtliche GitHub-Repositories.
