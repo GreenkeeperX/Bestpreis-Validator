@@ -4,10 +4,10 @@ The base CLI schema remains user_version=2; web_schema marks the complete web
 schema. All web migrations must be owned by this single transaction. Never
 restore over a running database or open an untrusted uploaded SQLite database.
 """
-import os
 import secrets
 import sqlite3
 from pathlib import Path
+from private_files import prepare_database
 
 from backup_db import (snapshot, inspect, REQUIRED, PRICE_TABLES,
                        LIFECYCLE_TABLES, SOURCE_TABLES, WEB_TABLES, CHECK_TABLES, JOURNAL_TABLES, CORRECTION_TABLES, ORGANIZATION_TABLES, REMINDER_TABLES, VIEW_TABLES, PLANNING_TABLES, BUDGET_TABLES, HISTORY_TABLES, PURCHASE_AUDIT_TABLES, PRICE_AUDIT_TABLES, OFFER_AUDIT_TABLES, PURCHASE_REPLACEMENT_TABLES, VARIANT_AUDIT_TABLES)
@@ -75,16 +75,7 @@ def check_layout(db, version, tables):
 
 
 def open_web_db(path):
-    path=Path(path)
-    if path.is_symlink():
-        raise ValueError('database symlink not supported')
-    try:
-        fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
-    except FileExistsError:
-        if not path.is_file():
-            raise ValueError('database is not a regular file')
-    else:
-        os.close(fd)
+    path=prepare_database(path)
     db=sqlite3.connect(path,timeout=10)
     try:
         db.execute('PRAGMA foreign_keys=ON')

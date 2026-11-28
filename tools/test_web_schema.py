@@ -2,6 +2,7 @@
 import concurrent.futures
 import sqlite3
 import stat
+import os
 import tempfile
 import unittest
 from contextlib import closing
@@ -46,6 +47,84 @@ class Tests(unittest.TestCase):
             oid=add_offer(db,1,vid,'Shop','https://shop.example/a','new')
             record(db,1,oid,10000,0,'in_stock',False,100)
             decide(db,[(1,0)],'discard',now=100)
+
+    def test_private_existing_files_and_sidecars(self):
+        with closing(open_web_db(self.path)):
+            pass
+        before=self.path.read_bytes()
+        self.path.chmod(0o644)
+        with self.assertRaisesRegex(ValueError,'0600'):
+            open_web_db(self.path)
+        with self.assertRaisesRegex(ValueError,'0600'):
+            snapshot(self.path,self.path.with_name('unsafe.sqlite'))
+        self.assertEqual(stat.S_IMODE(self.path.stat().st_mode),0o644)
+        self.path.chmod(0o600)
+        link=self.path.with_name('hard.sqlite')
+        os.link(self.path,link)
+        try:
+            with self.assertRaisesRegex(ValueError,'one link'):
+                open_web_db(self.path)
+        finally:
+            link.unlink()
+        link.symlink_to(self.path)
+        try:
+            with self.assertRaises(ValueError):
+                open_web_db(link)
+            with self.assertRaises(ValueError):
+                snapshot(link,self.path.with_name('unsafe.sqlite'))
+        finally:
+            link.unlink()
+        for suffix in ('-wal','-shm','-journal'):
+            side=self.path.with_name(self.path.name+suffix)
+            side.symlink_to(self.path)
+            try:
+                with self.assertRaises(ValueError):
+                    open_web_db(self.path)
+                with self.assertRaises(ValueError):
+                    snapshot(self.path,self.path.with_name('unsafe.sqlite'))
+            finally:
+                side.unlink()
+            side.touch(mode=0o644)
+            side.chmod(0o644)
+            try:
+                with self.assertRaises(ValueError):
+                    open_web_db(self.path)
+            finally:
+                side.unlink()
+        self.assertEqual(self.path.read_bytes(),before)
+        with closing(open_web_db(self.path)):
+            pass
+
+    def test_private_parent_and_legacy_creation(self):
+        unsafe=self.path.parent/'shared'
+        unsafe.mkdir(mode=0o700)
+        unsafe.chmod(0o777)
+        try:
+            for opener in (open_web_db,open_db,connect):
+                with self.assertRaisesRegex(ValueError,'directory'):
+                    opener(unsafe/'db.sqlite')
+            self.assertFalse((unsafe/'db.sqlite').exists())
+            self.legacy_v1()
+            with self.assertRaisesRegex(ValueError,'directory'):
+                snapshot(self.path,unsafe/'copy.sqlite')
+            self.assertFalse((unsafe/'copy.sqlite').exists())
+        finally:
+            unsafe.chmod(0o700)
+        self.assertEqual(stat.S_IMODE(self.path.stat().st_mode),0o600)
+        with closing(connect(self.path)):
+            pass
+        self.assertEqual(stat.S_IMODE(self.path.stat().st_mode),0o600)
+        fresh=self.path.with_name('v2.sqlite')
+        with closing(connect(fresh)):
+            pass
+        self.assertEqual(stat.S_IMODE(fresh.stat().st_mode),0o600)
+        self.path.chmod(0o644)
+        try:
+            for opener in (open_db,connect,open_web_db):
+                with self.assertRaisesRegex(ValueError,'0600'):
+                    opener(self.path)
+        finally:
+            self.path.chmod(0o600)
 
     def test_fresh_and_reopen(self):
         for _ in range(2):

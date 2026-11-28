@@ -10,9 +10,11 @@ from contextlib import closing
 
 from wish_store import open_db, add_wish, add_variant, link, wishes, LegacyConnection, write_transaction
 from offer_validation import normalize_gtin
+from private_files import prepare_database
 
 
 def connect(path):
+    path = prepare_database(path)
     db = sqlite3.connect(path, factory=LegacyConnection)
     db.row_factory = sqlite3.Row
     db.execute('PRAGMA foreign_keys=ON')

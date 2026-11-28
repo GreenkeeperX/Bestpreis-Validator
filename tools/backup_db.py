@@ -10,6 +10,7 @@ import tempfile
 import time
 from contextlib import closing
 from pathlib import Path
+from private_files import check_database, private_parent, SIDECARS
 
 REQUIRED = {'wishes','products','variants','alternatives'}
 LIFECYCLE_TABLES = {'lifecycle_component','wish_lifecycle','wish_decisions'}
@@ -119,10 +120,9 @@ def inspect(db):
 
 
 def snapshot(source, destination, *, max_bytes=None, timeout=None):
-    source, destination = Path(source).resolve(strict=True), Path(destination).absolute()
-    if not source.is_file():
-        raise ValueError('source is not a file')
-    for candidate in (destination, *(Path(str(destination)+suffix) for suffix in ('-wal','-shm','-journal'))):
+    source, destination = check_database(source), Path(destination).absolute()
+    private_parent(destination)
+    for candidate in (destination, *(Path(str(destination)+suffix) for suffix in SIDECARS)):
         if candidate.exists() or candidate.is_symlink():
             raise FileExistsError('destination or SQLite sidecar already exists')
     # The directory must already exist and be trusted by the local operator.

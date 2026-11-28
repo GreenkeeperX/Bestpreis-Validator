@@ -8,6 +8,7 @@ from pathlib import Path
 from contextlib import contextmanager
 
 from offer_validation import normalize_gtin
+from private_files import prepare_database
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS wishes (
@@ -57,6 +58,7 @@ def write_transaction(db):
 
 
 def open_db(path):
+    path = prepare_database(path)
     db = sqlite3.connect(path, factory=LegacyConnection)
     try:
         db.row_factory = sqlite3.Row
