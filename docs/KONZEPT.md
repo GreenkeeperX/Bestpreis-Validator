@@ -1,0 +1,38 @@
+# Bestpreis-Validator – fortgeschriebenes Gesamtkonzept
+
+Stand: 28.11.2026. Arbeitstitel KaufKompass abgelöst; Ziel unverändert: ein lokaler, persönlicher Kauf- und Produktmanager, nicht nur ein Preisalarm.
+
+## Anforderungen und aktueller Stand
+
+| Bereich | Ziel | Aktueller Stand |
+|---|---|---|
+| Kaufwünsche | Muss/möchte/eventuell/beobachten, Kaufidee ohne Modell, Recherche unabhängig, Priorität, Dringlichkeit, Mengen, Zeitpunkte, Notizen, Kategorien, Tags | SQLite-Prototyp, Zielpreis, Archivierung und Revisionsschutz; Bedienoberfläche offen |
+| Import | Geizhals, Idealo, Amazon (Listen und Preiswecker), beliebige Händlerlinks, TXT/CSV/JSON/XLSX, Browser-Lesezeichen, Browserimport privater Listen ohne Passworttransfer; Vorschau und Herkunft, keine Duplikate oder Überschreibung manueller Änderungen | geplant; keine bestätigten Live-Adapter |
+| Produktidentität | Modell, Varianten, GTIN/EAN/ASIN/MPN, n:m-Kandidaten, vorsichtiges Matching, reversible Zusammenführung | GTIN-Prüfung und n:m-SQLite-Prototyp, keine automatische Zuordnung |
+| Preisquellen | Geizhals, Idealo, Amazon, Händler, Keepa optional, mydealz, Google Shopping/SearXNG, billiger.de, Hersteller, eBay; EU/Gebraucht später; offizielle/zulässige Zugriffe bevorzugen | Quellenübersicht und statische Vorlagenprüfung; offline JSON-LD/Microdata, manuelle Review-Pipeline |
+| Preise | Aktuell, letzter, Aufnahme, historische Tiefs 30/90/365 Tage, Median, Angebotsrhythmus, Datenabdeckung; Wunsch-, Sofortkauf-, Maximalpreis | Cent-Logik und konservative Validierungsprototypen; Historie, Regeln und Zeitplan fehlen |
+| Gesamtpreis | Versand, Zustand, Menge, Währung, Gutscheine, Cashback, Mitgliedschaft, Mindestbestellwert, Gebühren, Zubehör; regulärer vs persönlich erreichbarer Preis | EUR-Neuware, Stückzahl eins, bestätigte Versandkosten, Ausschluss erkannter Bedingungen; weiter offen |
+| Recherche | Anforderungen, gewichtete Kriterien, Kandidaten, Tests/Videos/Notizen, offene Fragen, optional KI mit nachvollziehbarer Importvorschau | Alternativenmodell vorhanden; Recherchefunktionen offen |
+| Planung | Kaufprojekte, Budget, Mengen, Kaufzeitpunkt, Abhängigkeiten, Kaufhistorie, Alternativen nach Kauf pausieren | offen |
+| Oberfläche | Jetzt, Wunschliste, Recherche, Preise, Planung, Archiv, Einlesen, Einstellungen; globale Suche, kompakte Tabellen und Karten, Filter, Zu erledigen | offen |
+| Betrieb | Linux, optional Docker/PWA, lokale Daten, keine Pflichtabos, kompakter einklappbarer Status in Einstellungen, keine aufdringlichen Benachrichtigungen, Backups monatlich wiederherstellen | CLI-Prototypen, CI unter Python 3.12/3.13; Betriebskonzept noch umzusetzen |
+
+## Entwicklungspfad
+
+Phase 0.1: Vorlagen- und Quellenprüfung weiterführen. Kein Komplettfork ohne belastbaren Vorteil; Python/SQLite und eShop-Kompass-UX als reversible Arbeitshypothese. Price Tracker (tet0r), andrewschultzw, PriceBuddy, PriceStalker, CommerceLens und weitere siehe PROJEKTVERGLEICH.md. Gewichte: Architektur 15, Preisqualität 15, Modell 12, Quellen 12, Funktionen 10, Ressourcen 10, Wartbarkeit 8, Lizenz 6, Sicherheit 5, Tests 4, UX 3; nicht gemessene Werte bleiben offen. Keine fremden Komponenten ohne geklärte Lizenz. Eigene Projekte bleiben eigenständig, nur geeignete Konzepte gezielt übernehmen.
+
+Phase 0.2–0.3: Parallel zur Quellenprüfung lokale Weboberfläche, Datenmodell und Migrationen, CRUD/Archiv, sichere Backup- und Restore-Tests, URL-/CSV-Import mit Vorschau und Quellzuordnung. Ziel ist eine früh nutzbare manuelle Zentrale, auch wenn einzelne Preisportale noch nicht zugänglich sind. Anschließend Browser-Import und Listenadapter.
+
+Phase 0.4–0.5: Händler, Angebote, Abrufversuche, Preisbeobachtungen; Quellenadapter, Zeitplan, persistente Warteschlange, Cool-down, getrennte letzte erfolgreiche Beobachtung und letzter Versuch. Preisurteile und Jetzt-Ansicht mit transparentem Gesamtpreis und Datenalter. Keine Live- oder automatische Kaufbarkeitsbehauptung ohne Belege.
+
+Phase 0.6–0.7: Händlersuche per Kennung und Modell, Kandidaten-/Variantenabgleich, historische Daten, recherchierbare Anforderungen, technische Vergleichstabellen und optional KI. Mehrdeutige Treffer bleiben zur Prüfung offen.
+
+Phase 0.8–0.9: Kaufplanung, Budget, Kaufhistorie, Gutschein-/Deal-Integration, Browser-Erweiterung, PWA, optionale Benachrichtigungen und Betriebskomfort. Phase 1.0: reale Testbestände, Sicherheits-/Performance-/Migrationsprüfung, stabiler Release. 1.x: EU, Gebraucht, Folgekosten, Nachfolger, Garantie.
+
+## Abnahmeziele (noch nicht gemessen)
+
+99 % Importvollständigkeit bei unterstützten Formaten, 98 % Preisgenauigkeit bei unterstützten erreichbaren Seiten, 99 % Präzision automatisch bestätigter Zuordnungen. Abdeckung und Recall getrennt messen; unabhängiger Holdout und repräsentative Händlerseiten erforderlich. Centgenauigkeit, wiederholbare Importe, keine stillen Datenverluste; Tests mit 100/1.000/5.000/10.000 Produkten. Vorläufige Ressourcen-Ziele: Leerlauf unter 150 MB, regulärer Abgleich unter 300 MB jeweils ohne Browser, Startseite unter 2 s, Filter unter 500 ms bei üblichen Beständen. Hardware, Datenbestand und Messverfahren dokumentieren.
+
+## Grenzen
+
+Aktuell experimentelle Werkzeuge, keine installierbare Webanwendung. Kein eigener Live-Abruf. Die vollständigen praktischen Vorlagen- und Händlerprüfungen bleiben offen. Kein Pflicht-Cloud-Dienst, keine Sperrumgehung, keine automatische Kaufabwicklung. Private Daten ausschließlich lokal; öffentliches Repository. ROADMAP.md bleibt alleinige Aufgabenliste, TESTBERICHT.md dokumentiert tatsächliche Prüfungen.
