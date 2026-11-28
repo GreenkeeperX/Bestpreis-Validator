@@ -1,6 +1,6 @@
 # Roadmap – Bestpreis-Validator
 
-Stand: 28.11.2026. [x] abgeschlossen, [ ] offen. Keine geplante Funktion als implementiert ausgeben.
+Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Prototypen sind keine produktiven Features. Gesamtziel und Reihenfolge: docs/KONZEPT.md. Vorlagen-/Live-Prüfung parallel zu unabhängigem Datenmodell, Import und UI; endgültige Architektur bleibt offen.
 
 ## 0.1 – Machbarkeit und Vorlagenwahl (P0)
 - [x] Repository initialisieren und Projektziel definieren.
@@ -13,7 +13,8 @@ Stand: 28.11.2026. [x] abgeschlossen, [ ] offen. Keine geplante Funktion als imp
 - [x] Gemeinsamer synthetischer Fixture-Korpus (15 Fälle) und Baseline-Benchmark mit getrenntem Precision/Recall; exportierbar.
 - [ ] Unabhängigen Holdout und Identitäts-/Angebotsbenchmark ergänzen; externe Adapter mit denselben Fixtures messen.
 - [x] Experimentellen Extraktor v2 für eingeschränkte Microdata und lokale JSON-LD-Offer-Referenzen entwickeln: 9/9 Rohpreise im bekannten Korpus, 9 zusätzliche Tests.
-- [ ] v2 unabhängig prüfen und in die Review-Pipeline integrieren; komplexes Microdata, doppelte JSON-Schlüssel, formatübergreifende Widersprüche, gemeinsame Referenzen und Bedingungen absichern. Keine automatische Bestätigung.
+- [x] Extraktor v2 in separate Review-Pipeline integrieren (6 Tests): Kandidaten-/Snapshot-/Versionsbindung, Ablehnung erkannter Bedingungen, GTIN- und Verkäuferkonflikte.
+- [ ] v2 unabhängig prüfen; komplexes Microdata, doppelte JSON-Schlüssel, formatübergreifende Widersprüche, gemeinsame Referenzen und weitere Bedingungen absichern. Keine automatische Bestätigung.
 - [x] CI für Python 3.12/3.13 eingerichtet; erster Lauf erfolgreich (46086956152); neue Module zum Workflow hinzugefügt.
 - [x] Spezialkandidaten Catalog Forge, product-matcher, CommerceLens, extruct und price-parser vertieft dokumentieren.
 - [x] Erweiterte Vorlagensuche und erste dokumentierte Struktur-/Lizenz-/Codeprüfung durchführen.
@@ -26,14 +27,16 @@ Stand: 28.11.2026. [x] abgeschlossen, [ ] offen. Keine geplante Funktion als imp
 
 ## 0.2 – Grundgerüst (P0)
 - [x] Experimenteller SQLite-Kern: Kaufwunsch, Kaufabsicht, Recherchestatus, Zielpreis, Produkt, Variante, Alternativen (6 Tests; CLI add/list).
-- [ ] Schema-Migrationen, mehrere Varianten desselben Modells, CRUD, sichere Backups, Angebote/Beobachtungen und Weboberfläche ergänzen; Prototyp noch nicht produktiv.
+- [x] Experimentelle Migration 1→2, Kaufwünsche bearbeiten/archivieren/wiederherstellen, Revisionsschutz, mehrere Varianten pro Modell (8 Tests).
+- [ ] Vollständige CRUD/API, konsistente Detailabfragen bei Parallelzugriff, Migration mit Backup/Rollback- und Mehrprozessprüfung, Angebote/Beobachtungen und Weboberfläche ergänzen; Prototyp noch nicht produktiv.
 - [ ] Datenmodell: Kaufprojekt, Kaufwunsch, Produkt, Variante, Kennung, Quelle, Händler, Angebot, Beobachtung, Preisregel, Recherche, Kauf.
 - [ ] Lokale persistente Datenhaltung, Migrationen, API, responsive deutsche Oberfläche.
 - [ ] Installation Linux/Docker, Sicherheitsmodell, Backups, Tests und Releases.
 - [ ] Navigation Jetzt, Wunschliste, Recherche, Preise, Planung, Archiv, Einlesen, Einstellungen.
 
 ## 0.3 – Wunschlisten und Import (P0)
-- [ ] Kaufabsicht und Recherchestatus getrennt; Kaufideen ohne konkretes Produkt.
+- [x] Kaufabsicht und Recherchestatus unabhängig sowie Kaufideen ohne Produkt im SQLite-Prototyp.
+- [ ] Deutschsprachige Bedienung dieser Funktionen; Kaufmenge, Dringlichkeit, Kaufzeitpunkt, Priorität und Pausierung ergänzen.
 - [ ] Kategorien, Tags, Notizen, Filter, Massenbearbeitung und gespeicherte Ansichten.
 - [ ] Geizhals, Idealo, Amazon, Preiswecker soweit zugänglich; Browserimport für private Listen ohne serverseitige Passwortspeicherung.
 - [ ] URLs, CSV/JSON/XLSX, Browser-Lesezeichen; Vorschau, Herkunft, wiederholbarer Import ohne Duplikate.
@@ -46,15 +49,25 @@ Stand: 28.11.2026. [x] abgeschlossen, [ ] offen. Keine geplante Funktion als imp
 - [ ] Preisverlauf, historische Tiefstpreise (30/90/365 Tage), Median, Datenabdeckung und Angebotsrhythmus.
 - [ ] Wunsch-, Sofortkauf- und Maximalpreis, erklärbares Preisurteil, optionale Preiswecker.
 
-## 0.5 – Recherche und Händlersuche (P1)
+## 0.5 – Preisbewertung und Jetzt-Ansicht (P0)
+- [ ] Preis bei Aufnahme, letzter Preis, aktuelle und historische Tiefstpreise, Zeitraum/Abdeckung und Preisveränderungen anzeigen.
+- [ ] Regulären und persönlich erreichbaren Gesamtpreis trennen; Versand, Gutschein, Mitgliedschaft, Cashback und Bedingungen separat behandeln.
+- [ ] Preisurteile aus Preisgüte, Kaufabsicht und Recherchefortschritt erklären; keine automatische Kaufabwicklung.
+- [ ] Neue Tiefstpreise, Zielpreis, Verfügbarkeit und Preissturz filtern; optionale und deduplizierte Alarme.
+
+## 0.6 – Händlersuche (P1)
 - [ ] Weitere Bezugsquellen über Produktkennungen suchen; Treffer validieren.
 - [ ] Historische Daten importieren, Händlerfilter, Gutscheine und mydealz.
+
+## 0.7 – Recherche und Alternativen (P1)
 - [ ] Anforderungen, Alternativen, gewichtete Vergleichskriterien, Tests, Videos, Notizen.
 - [ ] Rechercheaufträge mit Quellen, strukturiertem Import und Vorschau; KI optional.
 
-## 0.6 – Planung und Komfort (P1)
+## 0.8 – Planung (P1)
 - [ ] Kaufprojekte, Mengen, Budget, Zeitpunkte und Abhängigkeiten.
 - [ ] Kaufhistorie, tatsächliche Endpreise, Alternativen nach Kauf pausieren, Archiv.
+
+## 0.9 – Komfort und Betrieb (P1)
 - [ ] Browser-Erweiterung, PWA, optionale Benachrichtigungen.
 - [ ] Monatlicher Wiederherstellungstest, kompakter Betriebsstatus in Einstellungen.
 
@@ -67,5 +80,11 @@ Stand: 28.11.2026. [x] abgeschlossen, [ ] offen. Keine geplante Funktion als imp
 ## 1.x – Erweiterungen (P2)
 - [ ] EU-Preise, Gebrauchtmarkt, Refurbished, Folgekosten, Nachfolger, Garantien, Rechnungen.
 - [ ] Preisprognosen nur bei nachweislich ausreichender Datenbasis.
+
+## Nächste konkrete Etappe
+- [ ] Kleine lokale Webanwendung mit paginierter Wunschliste und CRUD/Archiv; sichere lokale Bindung und HTTP/UI-Tests.
+- [ ] Importvorschau für CSV/URLs mit Provenienz, stabiler Importkennung und Schutz manueller Felder; wiederholbare Importe testen.
+- [ ] Datenmodell für Händler, Angebot, Abrufversuch, Preisbeobachtung und Zielpreisregeln.
+- [ ] Unabhängiger Matching-Testbestand, externe Adaptervergleichsmessungen und zulässige Live-Quellenproben parallel fortführen.
 
 Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschränkungen und übertragbare Erkenntnisse.
