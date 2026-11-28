@@ -38,16 +38,16 @@ def connect(path):
         raise
 
 
-def update_wish(db, wish_id, revision, *, title, intent, research, notes='', target_cents=None, archived=False):
+def update_wish(db, wish_id, revision, *, title, intent, research, notes='', target_cents=None, archived=None):
     if not isinstance(title, str) or not title.strip() or not isinstance(notes, str):
         raise ValueError('invalid text')
     if target_cents is not None and (type(target_cents) is not int or target_cents < 0):
         raise ValueError('invalid target price')
-    if type(archived) is not bool or type(revision) is not int or revision < 0:
+    if (archived is not None and type(archived) is not bool) or type(revision) is not int or revision < 0:
         raise ValueError('invalid revision or archive flag')
     with db:
-        cur = db.execute('''UPDATE wishes SET title=?,intent=?,research=?,notes=?,target_cents=?,archived=?,revision=revision+1
-                            WHERE id=? AND revision=?''', (title.strip(), intent, research, notes, target_cents, int(archived), wish_id, revision))
+        cur = db.execute('''UPDATE wishes SET title=?,intent=?,research=?,notes=?,target_cents=?,archived=COALESCE(?,archived),revision=revision+1
+                            WHERE id=? AND revision=?''', (title.strip(), intent, research, notes, target_cents, None if archived is None else int(archived), wish_id, revision))
         if cur.rowcount != 1:
             raise ValueError('wish missing or revision conflict')
     return revision + 1

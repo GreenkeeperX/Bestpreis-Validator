@@ -119,3 +119,5 @@ Beide Adressen am 28.11.2026 per Web-Sichtung erreichbar, gleiche sichtbare Inha
 Übertragbarkeit: lokale, explizit ausgelöste Browser-Linkexporte ohne Zugangsdaten und einzelne Importzeilenauswahl besonders für VR-Navigator, eShop-Kompass und Webpage Analyzer; Buch-Radar/Pokédex bei passenden Quellen prüfen. Grenzen (keine automatische Pagination, sichtbare Links, enge URL-Filter) erhalten. Kein gemeinsamer Kern, keine Änderungen an anderen Projekten.
 
 Übertragbarkeit: persistentes Importjournal mit gemeinsamem Transaktionsabschluss von Nutzdaten und Fortschritt, neuer Vorschau bei Wiederaufnahme, expliziten Statuswerten und begrenzten Beständen besonders für Webpage Analyzer, Buch-Radar, eShop-Kompass und VR-Navigator; Pokédex bei großen Abgleichen prüfen. Keine automatische Codeübernahme oder Änderungen anderer Projekte.
+
+Übertragbarkeit: revisionsgeschütztes Entfernen/Wiederherstellen einzelner Herkunftsbelege mit Audit und Erhaltung gemeinsam genutzter Identitäten für eShop-Kompass, VR-Navigator, Buch-Radar, Webpage Analyzer und ggf. Pokédex prüfen. Historischer Importstatus nicht mit aktuellem Zustand verwechseln. Keine Änderungen anderer Projekte.

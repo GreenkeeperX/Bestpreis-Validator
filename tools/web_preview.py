@@ -21,6 +21,7 @@ from portal_links import product_key, key_label
 from browser_export import bookmarklet
 from collections import Counter
 import import_journal as journal
+import source_corrections as corrections
 from wish_lifecycle import list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
 from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
 
@@ -78,7 +79,7 @@ def wish_form(token,w=None):
         f'<label>Recherche<select name="research">{options(RESEARCH,w.get("research","idea"))}</select></label>'
         f'<label>Zielpreis (€)<input type="text" name="target" inputmode="decimal" value="{price_text(w.get("target_cents"))}"></label></div>'
         f'<label>Notizen<textarea name="notes" maxlength="10000">{esc(w.get("notes",""))}</textarea></label>'
-        + (f'<label><input type="checkbox" name="archived" value="1" {"checked" if w["archived"] else ""}> Archiviert</label>' if editing else '')
+        + ('<p><small>Archivierung und Reaktivierung über die Entscheidung unten.</small></p>' if editing else '')
         + '<button>Speichern</button></form>')
 
 
@@ -141,7 +142,33 @@ def decision_panel(db,w,token):
     body+='<details><summary>Entscheidungsprotokoll</summary>'
     for h in db.execute('SELECT * FROM wish_decisions WHERE wish_id=? ORDER BY id DESC LIMIT 30',(w['id'],)):
         stamp=datetime.fromtimestamp(h['decided_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
-        body+=f'<p>{stamp} · {ACTIONS.get(h["action"],"Entscheidung")} · {STATES[h["old_state"]]} → {STATES[h["new_state"]]}</p>'
+        body+=f'<p>{stamp} · {ACTIONS.get(h["action"],"Entscheidung")} · {STATES[h["old_state"]]}{" · Archiviert" if h["old_archived"] else ""} → {STATES[h["new_state"]]}{" · Archiviert" if h["new_archived"] else ""}</p>'
+    return body+'</details>'
+
+
+def correction_form(token,w,action,fields,label):
+    hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="id" value="{w["id"]}"><input type="hidden" name="revision" value="{w["revision"]}">'
+    for name,value in fields.items():
+        hidden+=f'<input type="hidden" name="{name}" value="{esc(value)}">'
+    return f'<form method="post" action="{action}">{hidden}<button>{label}</button></form>'
+
+
+def correction_history(db,w,token,offset):
+    body='<details><summary>Quellenkorrekturen / Protokoll</summary><p>Entfernte Herkunftsbelege bleiben im lokalen Protokoll. Wiederherstellen ergänzt den Beleg, ohne andere Vorhaben zu ändern. Ein erneuter ausdrücklicher Import kann entfernte Links wieder aufnehmen oder ein neues Vorhaben anlegen.</p>'
+    rows=db.execute("""SELECT c.*, NOT EXISTS(SELECT 1 FROM source_changes newer
+          WHERE newer.wish_id=c.wish_id AND newer.url=c.url AND newer.source=c.source AND newer.id>c.id)
+          AND NOT EXISTS(SELECT 1 FROM source_evidence e WHERE e.wish_id=c.wish_id AND e.url=c.url AND e.source=c.source) AS reversible
+          FROM source_changes c WHERE c.wish_id=? ORDER BY c.id DESC LIMIT 51 OFFSET ?""",(w['id'],offset)).fetchall()
+    for r in rows[:50]:
+        stamp=datetime.fromtimestamp(r['changed_at'],timezone.utc).strftime('%d.%m.%Y %H:%M UTC')
+        body+=f'<article>{stamp} · {"Entfernt" if r["action"]=="remove" else "Wiederhergestellt"} · {esc(r["source"])}<p>{esc(r["url"])}</p><small>Ursprünglicher Import: {esc(r["imported_at"])} UTC</small>'
+        if r['action']=='remove' and r['reversible']:
+            body+=correction_form(token,w,'/source-restore',{'event':r['id']},'Herkunftsbeleg wiederherstellen')
+        body+='</article>'
+    if offset:
+        body+=f'<a href="/wish?id={w["id"]}&amp;correction_offset={max(0,offset-50)}">Vorherige Korrekturen</a> '
+    if len(rows)>50:
+        body+=f'<a href="/wish?id={w["id"]}&amp;correction_offset={offset+50}">Weitere Korrekturen</a>'
     return body+'</details>'
 
 
@@ -379,11 +406,13 @@ def make_server(path,port=0):
                             body+=f'<p>Quelle: {esc(l["source"])} · {source_link(l["url"],l["url"])} · {esc(l["imported_at"])} UTC</p>'
                             if key_label(l['url']):
                                 body+=f'<small>{esc(key_label(l["url"]))}</small>'
+                            body+='<details><summary>Zuordnung korrigieren</summary><p>Nur diesen Herkunftsbeleg entfernen, nicht das Kaufvorhaben oder Preise.</p>'+correction_form(token,w,'/source-remove',{'url':l['url'],'source':l['source']},'Herkunftsbeleg entfernen')+'</details>'
                         if link_offset:
                             body+=f'<a href="/wish?id={wid}&amp;link_offset={max(0,link_offset-50)}">Vorherige Quellen</a> '
                         if len(links)>50:
                             body+=f'<a href="/wish?id={wid}&amp;link_offset={link_offset+50}">Weitere Quellen</a>'
                         body+='</details><details><summary>Links diesem Vorhaben zuordnen</summary>'+import_form(token,w)+'</details>'
+                        body+=correction_history(db,w,token,max(0,min(1000000,int(q.get('correction_offset',['0'])[0]))))
                         # User-triggered external search only; no server fetch or affiliate link.
                         google='https://www.google.com/search?'+urlencode({'tbm':'shop','q':w['title']})
                         deals='https://www.mydealz.de/search?'+urlencode({'q':w['title']})
@@ -458,6 +487,13 @@ def make_server(path,port=0):
                             raise ValueError('sample too large')
                         result=sample_summary(f['sample'])
                         return self.reply(f'<h2>Lokale Extraktionsprobe</h2><p>{result["count"]} unbestätigte Kandidaten · {result["eur"]} EUR · {result["shipping"]} mit Versand · {result["identity"]} mit Kennung · {result["issues"]} Hinweise</p><p>Keine Live-Verifikation oder Zuordnung. <a href="/settings">Einstellungen</a></p>')
+                    if self.path in ('/source-remove','/source-restore'):
+                        wid,rev=int(f['id']),int(f['revision'])
+                        if self.path=='/source-remove':
+                            corrections.remove(db,wid,rev,f['url'],f['source'])
+                        else:
+                            corrections.restore(db,wid,rev,int(f['event']))
+                        return self.redirect(f'/wish?id={wid}')
                     if self.path in ('/decision','/bulk','/priority'):
                         if self.path=='/priority':
                             wid=int(f['id'])
@@ -482,8 +518,11 @@ def make_server(path,port=0):
                             with db:
                                 db.execute('INSERT INTO wishes(title,intent,research,notes,target_cents) VALUES (?,?,?,?,?)',(title,f['intent'],f['research'],notes,target))
                         else:
-                            update_wish(db,int(f['id']),int(f['revision']),title=title,intent=f['intent'],research=f['research'],notes=notes,target_cents=target,archived=f.get('archived')=='1')
-                        return self.redirect('/?archived=1' if f.get('archived')=='1' else '/')
+                            if 'archived' in f:
+                                raise ValueError('use explicit lifecycle action')
+                            update_wish(db,int(f['id']),int(f['revision']),title=title,intent=f['intent'],research=f['research'],notes=notes,target_cents=target)
+                            return self.redirect(f'/wish?id={int(f["id"])}')
+                        return self.redirect('/')
                     if self.path in ('/alternative','/offer','/observation'):
                         wid=int(f['wish_id'])
                         if self.path=='/alternative':

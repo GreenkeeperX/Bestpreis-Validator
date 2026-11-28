@@ -10,7 +10,8 @@ import sqlite3
 from pathlib import Path
 
 from backup_db import (snapshot, inspect, REQUIRED, PRICE_TABLES,
-                       LIFECYCLE_TABLES, SOURCE_TABLES, WEB_TABLES, CHECK_TABLES, JOURNAL_TABLES)
+                       LIFECYCLE_TABLES, SOURCE_TABLES, WEB_TABLES, CHECK_TABLES, JOURNAL_TABLES, CORRECTION_TABLES)
+from source_corrections import init_corrections
 from import_journal import init_journal
 from source_registry import init_checks
 from manual_prices import init_prices
@@ -22,8 +23,9 @@ IMPORT_TABLES={'imported_links'}
 COMPLETE=REQUIRED | PRICE_TABLES | LIFECYCLE_TABLES | SOURCE_TABLES | IMPORT_TABLES | WEB_TABLES
 BASE_COMPLETE=COMPLETE
 V2_COMPLETE=BASE_COMPLETE | CHECK_TABLES
-COMPLETE=V2_COMPLETE | JOURNAL_TABLES
-WEB_VERSION=3
+V3_COMPLETE=V2_COMPLETE | JOURNAL_TABLES
+COMPLETE=V3_COMPLETE | CORRECTION_TABLES
+WEB_VERSION=4
 
 
 def table_names(db):
@@ -49,9 +51,9 @@ def check_layout(db, version, tables):
         raise ValueError('missing original import table')
     if tables & WEB_TABLES:
         marker=[tuple(r) for r in db.execute('SELECT id,version FROM web_schema')]
-        if version!=2 or not ((marker==[(1,1)] and tables==BASE_COMPLETE) or (marker==[(1,2)] and tables==V2_COMPLETE) or (marker==[(1,WEB_VERSION)] and tables==COMPLETE)):
+        if version!=2 or not ((marker==[(1,1)] and tables==BASE_COMPLETE) or (marker==[(1,2)] and tables==V2_COMPLETE) or (marker==[(1,3)] and tables==V3_COMPLETE) or (marker==[(1,WEB_VERSION)] and tables==COMPLETE)):
             raise ValueError('incomplete or unsupported web schema')
-    elif tables & (CHECK_TABLES | JOURNAL_TABLES):
+    elif tables & (CHECK_TABLES | JOURNAL_TABLES | CORRECTION_TABLES):
         raise ValueError('orphan web component')
 
 
@@ -112,6 +114,8 @@ def open_web_db(path):
                 init_checks(db)
             if marker<3:
                 init_journal(db)
+            if marker<4:
+                init_corrections(db)
             db.execute('UPDATE web_schema SET version=? WHERE id=1',(WEB_VERSION,))
             check_layout(db,2,table_names(db))
             inspect(db)

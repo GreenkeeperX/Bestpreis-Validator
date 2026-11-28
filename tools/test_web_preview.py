@@ -49,15 +49,20 @@ class Tests(unittest.TestCase):
     def test_add_edit_archive(self):
         self.assertEqual(self.add()[0],303)
         self.assertIn('110,99',self.request('GET','/')[2])
-        f=dict(id=1,revision=0,title='Neue SSD',intent='want',research='decided',target='99',notes='Changed',archived='1')
+        f=dict(id=1,revision=0,title='Neue SSD',intent='want',research='decided',target='99',notes='Changed')
+        self.assertEqual(self.post('/edit',**f,archived='1')[0],400)
         self.assertEqual(self.post('/edit',**f)[0],303)
+        self.assertEqual(self.post('/decision',id=1,revision=1,action='archive')[0],303)
         self.assertNotIn('Neue SSD',self.request('GET','/')[2])
         self.assertIn('Neue SSD',self.request('GET','/?archived=1')[2])
         self.assertEqual(self.post('/edit',**f)[0],400)
-        f.pop('archived')
-        f['revision']=1
+        f['revision']=2
         self.assertEqual(self.post('/edit',**f)[0],303)
+        self.assertNotIn('Neue SSD',self.request('GET','/')[2])
+        self.assertEqual(self.post('/decision',id=1,revision=3,action='restore')[0],303)
         self.assertIn('Neue SSD',self.request('GET','/')[2])
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual([tuple(r) for r in db.execute('SELECT action,old_archived,new_archived FROM wish_decisions ORDER BY id')],[('archive',0,1),('restore',1,0)])
 
     def test_preview_commit_and_repeat(self):
         raw='title,url\nKamera,https://shop.example/p?variant=1\n'
