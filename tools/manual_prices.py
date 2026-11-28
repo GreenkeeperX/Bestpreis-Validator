@@ -123,3 +123,30 @@ def history(db,wish_id,offer_id):
     require_variant(db,wish_id,row[0])
     return [dict(r) for r in db.execute("""SELECT * FROM price_observations WHERE offer_id=?
         ORDER BY observed_at DESC,id DESC LIMIT 30""",(offer_id,))]
+
+
+def reached_targets(db, now=None, offset=0, limit=50, intent=None):
+    """One current best comparable offer per wish/variant; not a purchase recommendation."""
+    now=int(time.time()) if now is None else now
+    if type(offset) is not int or offset<0 or type(limit) is not int or not 1<=limit<=100:
+        raise ValueError('invalid pagination')
+    if intent not in (None,'must','want','maybe','observe'):
+        raise ValueError('invalid intent')
+    return [dict(r) for r in db.execute("""WITH eligible AS (
+        SELECT w.id AS wish_id,w.title,w.intent,w.research,w.target_cents,
+        v.id AS variant_id,v.description,p.manufacturer,p.model,
+        o.id AS offer_id,m.name AS merchant,b.observed_at,b.price_cents+b.shipping_cents AS total,
+        ROW_NUMBER() OVER(PARTITION BY w.id,v.id ORDER BY b.price_cents+b.shipping_cents,
+            b.observed_at DESC,o.id) AS rank
+        FROM wishes w JOIN alternatives a ON a.wish_id=w.id
+        JOIN variants v ON v.id=a.variant_id JOIN products p ON p.id=v.product_id
+        JOIN manual_offers o ON o.variant_id=v.id JOIN merchants m ON m.id=o.merchant_id
+        JOIN price_observations b ON b.id=(SELECT id FROM price_observations
+            WHERE offer_id=o.id ORDER BY observed_at DESC,id DESC LIMIT 1)
+        WHERE w.archived=0 AND w.target_cents IS NOT NULL AND (? IS NULL OR w.intent=?)
+          AND o.condition='new' AND b.availability='in_stock' AND b.conditional=0
+          AND b.price_cents IS NOT NULL AND b.shipping_cents IS NOT NULL
+          AND b.observed_at BETWEEN ? AND ? AND b.price_cents+b.shipping_cents<=w.target_cents
+        ) SELECT * FROM eligible WHERE rank=1 ORDER BY
+        CASE intent WHEN 'must' THEN 0 WHEN 'want' THEN 1 WHEN 'maybe' THEN 2 ELSE 3 END,
+        wish_id,variant_id LIMIT ? OFFSET ?""",(intent,intent,now-MAX_AGE,now,limit,offset))]
