@@ -92,14 +92,6 @@ REMAINING_SQL=f"MAX(0,p.quantity-{BOUGHT_SQL})"
 REST_COST_SQL=f"({REMAINING_SQL})*p.unit_estimate_cents"
 
 
-def remaining_scope(where):
-    """One remaining quantity per scoped wish, reused by totals and budgets."""
-    return f"""remaining AS MATERIALIZED (
-        SELECT p.*,{REMAINING_SQL} AS remaining_quantity
-        FROM purchase_plans p JOIN wishes w ON w.id=p.wish_id
-        LEFT JOIN wish_lifecycle l ON l.wish_id=w.id WHERE {where})"""
-
-
 def planned_rows(db,*,include_deferred=False,offset=0,sort='date',direction='asc',period_start=None,period_end=None,intent=''):
     if type(offset) is not int or offset<0 or direction not in ('asc','desc'):
         raise ValueError('invalid planning query')
@@ -161,12 +153,13 @@ def cost_summary(db,*,group='month',include_deferred=False,period_start=None,per
     else:
         key="COALESCE(CAST(o.id AS TEXT),'none')"
         name="COALESCE(o.name,'Ohne Zuordnung')"
-        join=f" LEFT JOIN wish_labels x ON x.wish_id=p.wish_id AND x.kind='{group}' LEFT JOIN organization_labels o ON o.id=x.label_id"
+        join=f" LEFT JOIN wish_labels x ON x.wish_id=w.id AND x.kind='{group}' LEFT JOIN organization_labels o ON o.id=x.label_id"
         order="(o.id IS NULL),o.name_key,o.id"
-    rows=db.execute(f"""WITH {remaining_scope(where)}
-        SELECT {key} AS bucket,{name} AS label,p.remaining_quantity*p.unit_estimate_cents AS cost
-        FROM remaining p{join} WHERE (p.quantity IS NULL OR p.remaining_quantity>0)
-        ORDER BY {order},p.wish_id""",args)
+    where+=f' AND (p.quantity IS NULL OR {REMAINING_SQL}>0)'
+    rows=db.execute(f"""SELECT {key} AS bucket,{name} AS label,{REST_COST_SQL} AS cost
+        FROM purchase_plans p JOIN wishes w ON w.id=p.wish_id
+        LEFT JOIN wish_lifecycle l ON l.wish_id=w.id{join} WHERE {where}
+        ORDER BY {order},w.id""",args)
     result={'groups':[],'group_count':0,'count':0,'known':0,'unknown':0,'known_cents':None}
     subtotal=0
     for (bucket,label),items in groupby(rows,key=lambda r:(r[0],r[1])):

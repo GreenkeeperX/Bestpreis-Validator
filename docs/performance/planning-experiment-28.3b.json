@@ -1,0 +1,3081 @@
+{
+  "reference_commit": "dc2191ddf3878c8e2856b250888bafa18a3e1fee",
+  "commit": "28edaad57719972efc1902ef761d9fc6d7f8e851",
+  "run_id": 46180469072,
+  "job_id": 141088638546,
+  "environment": {
+    "benchmark_version": 1,
+    "machine": "x86_64",
+    "platform": "Linux",
+    "processor": "",
+    "python": "3.12.16",
+    "sqlite": "3.46.1"
+  },
+  "method": "same synthetic database, reference then current, 5 repeats, approximate SQLite VM steps, exploratory CTEs in summary and budget reverted after measurement",
+  "samples": [
+    {
+      "cases": {
+        "budget_category": {
+          "current": {
+            "median_ms": 0.17,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ]
+            ],
+            "vm_steps_approx": 4000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.159,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ]
+            ],
+            "vm_steps_approx": 4000
+          }
+        },
+        "budget_empty_page": {
+          "current": {
+            "median_ms": 0.098,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)"
+              ]
+            ],
+            "vm_steps_approx": 2000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.095,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)"
+              ]
+            ],
+            "vm_steps_approx": 3000
+          }
+        },
+        "budget_month": {
+          "current": {
+            "median_ms": 0.118,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)"
+              ]
+            ],
+            "vm_steps_approx": 2000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.121,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)"
+              ]
+            ],
+            "vm_steps_approx": 2000
+          }
+        },
+        "budget_project": {
+          "current": {
+            "median_ms": 0.098,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ]
+            ],
+            "vm_steps_approx": 4000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.106,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ]
+            ],
+            "vm_steps_approx": 2000
+          }
+        },
+        "plan_bought": {
+          "current": {
+            "median_ms": 0.233,
+            "query_plans": [
+              [
+                "MATERIALIZE page",
+                "MATERIALIZE rest",
+                "MATERIALIZE bought",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN bought",
+                "SCAN rest",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN c",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 5000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.189,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 5",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 6",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 5000
+          }
+        },
+        "plan_date": {
+          "current": {
+            "median_ms": 0.188,
+            "query_plans": [
+              [
+                "MATERIALIZE bought",
+                "MATERIALIZE selected",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN s",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN b",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 5000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.179,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 4000
+          }
+        },
+        "plan_estimate": {
+          "current": {
+            "median_ms": 0.242,
+            "query_plans": [
+              [
+                "MATERIALIZE page",
+                "MATERIALIZE rest",
+                "MATERIALIZE bought",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN bought",
+                "SCAN rest",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN c",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 5000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.206,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 5",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 6",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 7",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 8",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 6000
+          }
+        },
+        "plan_next": {
+          "current": {
+            "median_ms": 0.121,
+            "query_plans": [
+              [
+                "MATERIALIZE page",
+                "MATERIALIZE rest",
+                "MATERIALIZE bought",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN bought",
+                "SCAN rest",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN c",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 3000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.104,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 5",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 6",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 7",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 8",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 6000
+          }
+        },
+        "plan_quantity": {
+          "current": {
+            "median_ms": 0.183,
+            "query_plans": [
+              [
+                "MATERIALIZE bought",
+                "MATERIALIZE selected",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN s",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN b",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 5000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.17,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 4000
+          }
+        },
+        "plan_remaining": {
+          "current": {
+            "median_ms": 0.254,
+            "query_plans": [
+              [
+                "MATERIALIZE page",
+                "MATERIALIZE rest",
+                "MATERIALIZE bought",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN bought",
+                "SCAN rest",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN c",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 5000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.195,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 5",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 6",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 6000
+          }
+        },
+        "plan_title": {
+          "current": {
+            "median_ms": 0.181,
+            "query_plans": [
+              [
+                "MATERIALIZE bought",
+                "MATERIALIZE selected",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN s",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN b",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 5000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.168,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 5000
+          }
+        },
+        "plan_urgency": {
+          "current": {
+            "median_ms": 0.179,
+            "query_plans": [
+              [
+                "MATERIALIZE bought",
+                "MATERIALIZE selected",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN s",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN b",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 5000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.166,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 4000
+          }
+        },
+        "summary_category": {
+          "current": {
+            "median_ms": 0.082,
+            "query_plans": [
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "SEARCH o USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 3000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.077,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "SEARCH o USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 3000
+          }
+        },
+        "summary_filtered": {
+          "current": {
+            "median_ms": 0.073,
+            "query_plans": [
+              [
+                "MATERIALIZE remaining",
+                "SEARCH p USING INDEX purchase_plans_start (planned_start<?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 2000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.073,
+            "query_plans": [
+              [
+                "SEARCH p USING INDEX purchase_plans_start (planned_start<?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 3000
+          }
+        },
+        "summary_month": {
+          "current": {
+            "median_ms": 0.077,
+            "query_plans": [
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 3000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.08,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 3000
+          }
+        },
+        "summary_project": {
+          "current": {
+            "median_ms": 0.071,
+            "query_plans": [
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "SEARCH o USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 3000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.071,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "SEARCH o USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 3000
+          }
+        }
+      },
+      "repeat": 5,
+      "size": 100
+    },
+    {
+      "cases": {
+        "budget_category": {
+          "current": {
+            "median_ms": 1.157,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ]
+            ],
+            "vm_steps_approx": 29000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 1.17,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ]
+            ],
+            "vm_steps_approx": 28000
+          }
+        },
+        "budget_empty_page": {
+          "current": {
+            "median_ms": 0.829,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)"
+              ]
+            ],
+            "vm_steps_approx": 22000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.835,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)"
+              ]
+            ],
+            "vm_steps_approx": 23000
+          }
+        },
+        "budget_month": {
+          "current": {
+            "median_ms": 0.974,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)"
+              ]
+            ],
+            "vm_steps_approx": 22000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.972,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)"
+              ]
+            ],
+            "vm_steps_approx": 22000
+          }
+        },
+        "budget_project": {
+          "current": {
+            "median_ms": 0.994,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ]
+            ],
+            "vm_steps_approx": 30000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.989,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ]
+            ],
+            "vm_steps_approx": 29000
+          }
+        },
+        "plan_bought": {
+          "current": {
+            "median_ms": 0.806,
+            "query_plans": [
+              [
+                "MATERIALIZE page",
+                "MATERIALIZE rest",
+                "MATERIALIZE bought",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN bought",
+                "SCAN rest",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN c",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 29000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 1.003,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 5",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 6",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 44000
+          }
+        },
+        "plan_date": {
+          "current": {
+            "median_ms": 0.558,
+            "query_plans": [
+              [
+                "MATERIALIZE bought",
+                "MATERIALIZE selected",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN s",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN b",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 19000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.872,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 36000
+          }
+        },
+        "plan_estimate": {
+          "current": {
+            "median_ms": 0.813,
+            "query_plans": [
+              [
+                "MATERIALIZE page",
+                "MATERIALIZE rest",
+                "MATERIALIZE bought",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN bought",
+                "SCAN rest",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN c",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 31000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 1.21,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 5",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 6",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 7",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 8",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 57000
+          }
+        },
+        "plan_next": {
+          "current": {
+            "median_ms": 0.829,
+            "query_plans": [
+              [
+                "MATERIALIZE page",
+                "MATERIALIZE rest",
+                "MATERIALIZE bought",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN bought",
+                "SCAN rest",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN c",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 31000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 1.268,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 5",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 6",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 7",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 8",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 58000
+          }
+        },
+        "plan_quantity": {
+          "current": {
+            "median_ms": 0.524,
+            "query_plans": [
+              [
+                "MATERIALIZE bought",
+                "MATERIALIZE selected",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN s",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN b",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 18000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.862,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 37000
+          }
+        },
+        "plan_remaining": {
+          "current": {
+            "median_ms": 0.805,
+            "query_plans": [
+              [
+                "MATERIALIZE page",
+                "MATERIALIZE rest",
+                "MATERIALIZE bought",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN bought",
+                "SCAN rest",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN c",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 28000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 1.043,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 5",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 6",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 45000
+          }
+        },
+        "plan_title": {
+          "current": {
+            "median_ms": 0.485,
+            "query_plans": [
+              [
+                "MATERIALIZE bought",
+                "MATERIALIZE selected",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN s",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN b",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 18000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.444,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 17000
+          }
+        },
+        "plan_urgency": {
+          "current": {
+            "median_ms": 0.527,
+            "query_plans": [
+              [
+                "MATERIALIZE bought",
+                "MATERIALIZE selected",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN s",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN b",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 19000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.889,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 39000
+          }
+        },
+        "summary_category": {
+          "current": {
+            "median_ms": 0.858,
+            "query_plans": [
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "SEARCH o USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 29000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.801,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "SEARCH o USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 28000
+          }
+        },
+        "summary_filtered": {
+          "current": {
+            "median_ms": 0.675,
+            "query_plans": [
+              [
+                "MATERIALIZE remaining",
+                "SEARCH p USING INDEX purchase_plans_start (planned_start<?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 24000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.713,
+            "query_plans": [
+              [
+                "SEARCH p USING INDEX purchase_plans_start (planned_start<?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 25000
+          }
+        },
+        "summary_month": {
+          "current": {
+            "median_ms": 0.779,
+            "query_plans": [
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 29000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.765,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 30000
+          }
+        },
+        "summary_project": {
+          "current": {
+            "median_ms": 0.809,
+            "query_plans": [
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "SEARCH o USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 31000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 0.767,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "SEARCH o USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 30000
+          }
+        }
+      },
+      "repeat": 5,
+      "size": 1000
+    },
+    {
+      "cases": {
+        "budget_category": {
+          "current": {
+            "median_ms": 5.714,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ]
+            ],
+            "vm_steps_approx": 139000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 5.733,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ]
+            ],
+            "vm_steps_approx": 135000
+          }
+        },
+        "budget_empty_page": {
+          "current": {
+            "median_ms": 4.264,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)"
+              ]
+            ],
+            "vm_steps_approx": 111000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 4.065,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)"
+              ]
+            ],
+            "vm_steps_approx": 111000
+          }
+        },
+        "budget_month": {
+          "current": {
+            "median_ms": 4.731,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)"
+              ]
+            ],
+            "vm_steps_approx": 112000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 4.781,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)"
+              ]
+            ],
+            "vm_steps_approx": 110000
+          }
+        },
+        "budget_project": {
+          "current": {
+            "median_ms": 4.979,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ]
+            ],
+            "vm_steps_approx": 150000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 4.872,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ]
+            ],
+            "vm_steps_approx": 145000
+          }
+        },
+        "plan_bought": {
+          "current": {
+            "median_ms": 2.731,
+            "query_plans": [
+              [
+                "MATERIALIZE page",
+                "MATERIALIZE rest",
+                "MATERIALIZE bought",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN bought",
+                "SCAN rest",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN c",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 129000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 4.211,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 5",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 6",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 211000
+          }
+        },
+        "plan_date": {
+          "current": {
+            "median_ms": 1.659,
+            "query_plans": [
+              [
+                "MATERIALIZE bought",
+                "MATERIALIZE selected",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN s",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN b",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 71000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 3.525,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 174000
+          }
+        },
+        "plan_estimate": {
+          "current": {
+            "median_ms": 2.639,
+            "query_plans": [
+              [
+                "MATERIALIZE page",
+                "MATERIALIZE rest",
+                "MATERIALIZE bought",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN bought",
+                "SCAN rest",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN c",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 138000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 4.129,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 5",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 6",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 7",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 8",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 214000
+          }
+        },
+        "plan_next": {
+          "current": {
+            "median_ms": 2.9,
+            "query_plans": [
+              [
+                "MATERIALIZE page",
+                "MATERIALIZE rest",
+                "MATERIALIZE bought",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN bought",
+                "SCAN rest",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN c",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 140000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 5.379,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 5",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 6",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 7",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 8",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 270000
+          }
+        },
+        "plan_quantity": {
+          "current": {
+            "median_ms": 1.842,
+            "query_plans": [
+              [
+                "MATERIALIZE bought",
+                "MATERIALIZE selected",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN s",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN b",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 71000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 3.646,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 180000
+          }
+        },
+        "plan_remaining": {
+          "current": {
+            "median_ms": 2.603,
+            "query_plans": [
+              [
+                "MATERIALIZE page",
+                "MATERIALIZE rest",
+                "MATERIALIZE bought",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN bought",
+                "SCAN rest",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN c",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 127000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 3.253,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 5",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 6",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 159000
+          }
+        },
+        "plan_title": {
+          "current": {
+            "median_ms": 1.323,
+            "query_plans": [
+              [
+                "MATERIALIZE bought",
+                "MATERIALIZE selected",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN s",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN b",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 67000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 1.165,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 62000
+          }
+        },
+        "plan_urgency": {
+          "current": {
+            "median_ms": 1.557,
+            "query_plans": [
+              [
+                "MATERIALIZE bought",
+                "MATERIALIZE selected",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN s",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN b",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 71000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 3.859,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 194000
+          }
+        },
+        "summary_category": {
+          "current": {
+            "median_ms": 4.282,
+            "query_plans": [
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "SEARCH o USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 143000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 4.144,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "SEARCH o USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 139000
+          }
+        },
+        "summary_filtered": {
+          "current": {
+            "median_ms": 3.373,
+            "query_plans": [
+              [
+                "MATERIALIZE remaining",
+                "SEARCH p USING INDEX purchase_plans_start (planned_start<?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 124000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 3.309,
+            "query_plans": [
+              [
+                "SEARCH p USING INDEX purchase_plans_start (planned_start<?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 122000
+          }
+        },
+        "summary_month": {
+          "current": {
+            "median_ms": 3.858,
+            "query_plans": [
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 147000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 3.911,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 146000
+          }
+        },
+        "summary_project": {
+          "current": {
+            "median_ms": 3.885,
+            "query_plans": [
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "SEARCH o USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 153000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 3.784,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "SEARCH o USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 150000
+          }
+        }
+      },
+      "repeat": 5,
+      "size": 5000
+    },
+    {
+      "cases": {
+        "budget_category": {
+          "current": {
+            "median_ms": 11.429,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ]
+            ],
+            "vm_steps_approx": 277000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 11.337,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ]
+            ],
+            "vm_steps_approx": 270000
+          }
+        },
+        "budget_empty_page": {
+          "current": {
+            "median_ms": 8.409,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)"
+              ]
+            ],
+            "vm_steps_approx": 224000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 8.403,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)"
+              ]
+            ],
+            "vm_steps_approx": 222000
+          }
+        },
+        "budget_month": {
+          "current": {
+            "median_ms": 9.481,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)"
+              ]
+            ],
+            "vm_steps_approx": 223000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 9.609,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)"
+              ]
+            ],
+            "vm_steps_approx": 221000
+          }
+        },
+        "budget_project": {
+          "current": {
+            "median_ms": 10.066,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ]
+            ],
+            "vm_steps_approx": 299000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 9.825,
+            "query_plans": [
+              [
+                "SEARCH b USING INDEX sqlite_autoindex_personal_budgets_1 (kind=?)",
+                "SEARCH o USING INDEX sqlite_autoindex_organization_labels_1 (kind=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)"
+              ],
+              [
+                "SCAN h",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN"
+              ]
+            ],
+            "vm_steps_approx": 291000
+          }
+        },
+        "plan_bought": {
+          "current": {
+            "median_ms": 5.291,
+            "query_plans": [
+              [
+                "MATERIALIZE page",
+                "MATERIALIZE rest",
+                "MATERIALIZE bought",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN bought",
+                "SCAN rest",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN c",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 254000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 8.288,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 5",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 6",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 420000
+          }
+        },
+        "plan_date": {
+          "current": {
+            "median_ms": 3.077,
+            "query_plans": [
+              [
+                "MATERIALIZE bought",
+                "MATERIALIZE selected",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN s",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN b",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 136000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 6.934,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 348000
+          }
+        },
+        "plan_estimate": {
+          "current": {
+            "median_ms": 5.12,
+            "query_plans": [
+              [
+                "MATERIALIZE page",
+                "MATERIALIZE rest",
+                "MATERIALIZE bought",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN bought",
+                "SCAN rest",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN c",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 272000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 7.69,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 5",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 6",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 7",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 8",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 411000
+          }
+        },
+        "plan_next": {
+          "current": {
+            "median_ms": 5.429,
+            "query_plans": [
+              [
+                "MATERIALIZE page",
+                "MATERIALIZE rest",
+                "MATERIALIZE bought",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN bought",
+                "SCAN rest",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN c",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 276000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 10.525,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 5",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 6",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 7",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 8",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 536000
+          }
+        },
+        "plan_quantity": {
+          "current": {
+            "median_ms": 2.766,
+            "query_plans": [
+              [
+                "MATERIALIZE bought",
+                "MATERIALIZE selected",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN s",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN b",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 137000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 7.075,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 360000
+          }
+        },
+        "plan_remaining": {
+          "current": {
+            "median_ms": 5.148,
+            "query_plans": [
+              [
+                "MATERIALIZE page",
+                "MATERIALIZE rest",
+                "MATERIALIZE bought",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN bought",
+                "SCAN rest",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN c",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 250000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 6.094,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 5",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 6",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 301000
+          }
+        },
+        "plan_title": {
+          "current": {
+            "median_ms": 2.422,
+            "query_plans": [
+              [
+                "MATERIALIZE bought",
+                "MATERIALIZE selected",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN s",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN b",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 129000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 2.098,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 119000
+          }
+        },
+        "plan_urgency": {
+          "current": {
+            "median_ms": 2.824,
+            "query_plans": [
+              [
+                "MATERIALIZE bought",
+                "MATERIALIZE selected",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN s",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN b",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 137000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 7.451,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 3",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "CORRELATED SCALAR SUBQUERY 4",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 385000
+          }
+        },
+        "summary_category": {
+          "current": {
+            "median_ms": 8.706,
+            "query_plans": [
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "SEARCH o USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 285000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 8.356,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "SEARCH o USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 277000
+          }
+        },
+        "summary_filtered": {
+          "current": {
+            "median_ms": 6.734,
+            "query_plans": [
+              [
+                "MATERIALIZE remaining",
+                "SEARCH p USING INDEX purchase_plans_start (planned_start<?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 247000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 6.683,
+            "query_plans": [
+              [
+                "SEARCH p USING INDEX purchase_plans_start (planned_start<?)",
+                "SEARCH w USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 245000
+          }
+        },
+        "summary_month": {
+          "current": {
+            "median_ms": 7.865,
+            "query_plans": [
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 294000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 7.605,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 291000
+          }
+        },
+        "summary_project": {
+          "current": {
+            "median_ms": 8.268,
+            "query_plans": [
+              [
+                "MATERIALIZE remaining",
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SCAN p",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "SEARCH o USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 306000
+          },
+          "equal": true,
+          "reference": {
+            "median_ms": 7.672,
+            "query_plans": [
+              [
+                "SCAN w",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 2",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "SEARCH x USING INDEX sqlite_autoindex_wish_labels_1 (wish_id=?) LEFT-JOIN",
+                "SEARCH o USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH h USING INDEX purchase_history_wish (wish_id=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ]
+            ],
+            "vm_steps_approx": 299000
+          }
+        }
+      },
+      "repeat": 5,
+      "size": 10000
+    }
+  ]
+}
