@@ -60,3 +60,22 @@ python3 tools/review_v2.py
 Migration: Schema 1→2 erhält Wunsch/Preis/Zuordnung, neue DB, Wiederöffnen, Bearbeitung/Archiv/Rücknahme, Revisionskonflikt, zusätzliche Modellvariante, ungültige Daten und Fremd-/Zukunftsschema geprüft. Kein Backup-/Restore- oder Mehrprozess-Stresstest. CLI weiterhin add/list; Bearbeitung über Python-Funktionen. Migration nicht an produktiven Daten verwenden.
 
 Review v2: bindet explizite manuelle Freigabe an Snapshot, Kandidatenindex, Extraktorversion und Extraktionsergebnis; alte Review-Objekte abgelehnt. Erkannte Bedingungen, GTIN-Konflikte, Verkäuferwiderspruch blockieren. Kein Nachweis für unerkannte Bedingungen, echte Verkäuferidentität, Variante, Menge oder Versand; keine Live-Verifikation. Komplexe Formate und unabhängiger Holdout offen. CI erweitert, neuer Lauf separat bestätigen.
+
+## Fünfte Etappe: lokale HTTP-Webvorschau
+
+GitHub Actions, Commit 223846bc6bbf4db85edd13a8ba4dc315131263a2: **erfolgreich** unter Python 3.12 und 3.13. Beide Jobdetails enthalten einen erfolgreichen Schritt `python tools/test_web_preview.py`. https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46087667697
+
+53 bisherige Tests plus 6 neue HTTP-/Import-Tests = **59 Tests je Python-Version**. Die neuen Tests verwenden einen echten Loopback-HTTP-Server und temporäre SQLite-Dateien:
+- Anlegen, Bearbeitung, Archivierung/Wiederherstellung, veraltete Revision ablehnen.
+- CSV-Vorschau ohne Writes, Bestätigung, Wiederholungsimport, einmalige Vorschaufreigabe.
+- Host- und CSRF-Prüfung, HTML-Escaping und CSP.
+- Ungültige URLs/Preisangaben ablehnen.
+- Varianten-URLs unterscheiden und manuell geänderten Titel/Zielpreis schützen.
+- Filter und Pagination.
+
+```sh
+python3 tools/test_web_preview.py
+python3 tools/web_preview.py
+```
+
+Keine lokale Ausführung dieses neuen Codes im Modellcontainer; Nachweis über GitHub CI. Keine visuelle Browserprüfung, keine E2E-Tests mit Playwright/Mobilgeräten, keine Belastungs-, Mehrbenutzer- oder Backup-Tests. Server ausschließlich für Loopback und vertrauenswürdige lokale Umgebung; keine Anmeldung, keine LAN-Freigabe. Import: maximal 100 URL-/CSV-Textzeilen pro Bestätigung; exakte URL-Identität statt Produktidentität; bislang nur erste Herkunft je URL. Kein Live-Abruf. Additive Importtabelle ist noch keine eigenständige versionierte Migration. Keine produktiven privaten Daten verwenden.
