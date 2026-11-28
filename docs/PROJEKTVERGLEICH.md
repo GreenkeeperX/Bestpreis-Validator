@@ -123,3 +123,5 @@ Beide Adressen am 28.11.2026 per Web-Sichtung erreichbar, gleiche sichtbare Inha
 Übertragbarkeit: revisionsgeschütztes Entfernen/Wiederherstellen einzelner Herkunftsbelege mit Audit und Erhaltung gemeinsam genutzter Identitäten für eShop-Kompass, VR-Navigator, Buch-Radar, Webpage Analyzer und ggf. Pokédex prüfen. Historischer Importstatus nicht mit aktuellem Zustand verwechseln. Keine Änderungen anderer Projekte.
 
 Übertragbarkeit: private verwaltete Sicherungen mit GUI-Download, Restore ausschließlich in neue Datei, temporärem Wiederherstellungstest mit logischem Vergleich, 30-Tage-Status und expliziter Dateientfernung für alle fünf Geschwisterprojekte prüfen. Bei JSON-/Dateibeständen entsprechende formatgerechte Prüfungen statt SQLite übernehmen. Keine Änderungen an anderen Projekten.
+
+Übertragbarkeit: versionierte Daten-only-Pakete mit festem Schema, getrennten persönlichen/manuellen und abgerufenen Daten, Vorschau und Restore in neue Kopie für alle fünf Geschwisterprojekte prüfen. Keine gemeinsame Implementierung oder Änderungen anderer Repositories; formatspezifische Validierung und Konfliktregeln erforderlich.

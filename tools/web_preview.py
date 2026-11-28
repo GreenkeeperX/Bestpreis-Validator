@@ -7,6 +7,8 @@ import secrets
 import sqlite3
 import shutil
 import shlex
+import threading
+import time
 from contextlib import closing
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -25,6 +27,7 @@ from collections import Counter
 import import_journal as journal
 import source_corrections as corrections
 import managed_backups as backups
+import data_packages as packages
 from wish_lifecycle import list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
 from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
 
@@ -271,6 +274,15 @@ def backup_panel(path,token):
     return body+'</details>'
 
 
+def package_panel(token):
+    body='<details><summary>Getrennte Datenpakete (JSON)</summary><p>Private, unverschlüsselte Dateien. Persönlich: Vorhaben, manuelle Preise, Zuordnungen und Journale. Abgleich: abgeschlossene technische Quellenprüfungen; noch keine automatischen Preise. Wiederherstellung nur in separate Datei, nie in die aktive Datenbank. Max. 4 MiB pro Paket.</p>'
+    for kind,label in [('personal','Persönliche Daten'),('sync','Abgleichsdaten')]:
+        hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="kind" value="{kind}">'
+        body+=f'<h3>{label}</h3><form method="post" action="/package-export">{hidden}<button>JSON herunterladen</button></form>'
+        body+=f'<form method="post" action="/package-preview" enctype="multipart/form-data">{hidden}<label>JSON-Datei<input type="file" name="file" accept=".json" required></label><button>Wiederherstellung prüfen</button></form>'
+    return body+'</details>'
+
+
 def settings_panel(db,token,path):
     rows={r['source_id']:r for r in db.execute('SELECT * FROM source_checks')}
     body='<h2>Einstellungen</h2><details open><summary>Betriebsstatus und Quellen</summary><p>Keine aktiven Live-Preisadapter. Verbindungstest nur auf ausdrücklichen Klick: feste öffentliche Hosts, DNS/TLS, HTTP HEAD ausschließlich am Referenzhost example.com. Keine Wunschdaten werden übertragen. Eine Prüfung gleichzeitig, mindestens 60 Sekunden Ruhezeit je Quelle.</p>'
@@ -296,11 +308,13 @@ def settings_panel(db,token,path):
         body+='</td></tr>'
     body+='</tbody></table></div><p>Verbindungserfolg ist kein Beleg für Listenimport, Preisgenauigkeit oder Nutzungsrechte.</p></details>'
     body+=f'<details><summary>Lokale HTML-Extraktionsprobe</summary><p>Nur freigegebene lokale Produktseiten-Auszüge ohne private Daten einfügen. Keine Netzabfrage, kein Speichern, kein bestätigter Preis.</p><form method="post" action="/source-sample"><input type="hidden" name="csrf" value="{token}"><label>HTML<textarea name="sample" required maxlength="50000"></textarea></label><button>Extraktion prüfen</button></form></details>'
-    return body+backup_panel(path,token)
+    return body+backup_panel(path,token)+package_panel(token)
 
 
 def make_server(path,port=0):
     token = secrets.token_urlsafe(32)
+    package_lock=threading.Lock()
+    staged_package={}
     def preview_page(db,bid,notice=''):
         b,page_rows,planned,key,c=journal.preview(db,bid)
         target=journal.target_of(b)
@@ -502,14 +516,17 @@ def make_server(path,port=0):
                 if self.headers.get_all('Transfer-Encoding') or len(self.headers.get_all('Content-Length',[]))!=1:
                     return self.reply('Ungültige Anfrage',400)
                 n=int(self.headers.get('Content-Length','0'))
-                limit=MAX_IMPORT_BODY if self.path in ('/preview','/preview-file') else MAX_BODY
+                limit=packages.MAX_BYTES+16384 if self.path=='/package-preview' else MAX_IMPORT_BODY if self.path in ('/preview','/preview-file') else MAX_BODY
                 if not 0<n<=limit:
                     return self.reply('Ungültige Anfrage oder Größenlimit',400)
                 kind=self.headers.get_content_type()
-                if self.path=='/preview-file' and kind=='multipart/form-data':
+                if self.path=='/package-preview' and kind=='multipart/form-data':
+                    f=packages.read_upload(self.headers.get('Content-Type'),self.rfile.read(n))
+                    fields={}
+                elif self.path=='/preview-file' and kind=='multipart/form-data':
                     f=read_upload(self.headers.get('Content-Type'),self.rfile.read(n))
                     fields={}
-                elif self.path!='/preview-file' and kind=='application/x-www-form-urlencoded':
+                elif self.path not in ('/preview-file','/package-preview') and kind=='application/x-www-form-urlencoded':
                     max_fields=105 if self.path in ('/commit','/commit-selected') else 60
                     fields=parse_qs(self.rfile.read(n).decode('utf-8'),keep_blank_values=True,max_num_fields=max_fields)
                     if any(len(v)!=1 for k,v in fields.items() if not (self.path=='/bulk' and k=='selection') and not (self.path in ('/commit','/commit-selected') and k=='include')):
@@ -519,6 +536,63 @@ def make_server(path,port=0):
                     return self.reply('Ungültiges Formularformat',400)
                 if not secrets.compare_digest(f.get('csrf','').encode('utf-8'),token.encode('ascii')):
                     return self.reply('Ungültige Formularfreigabe',403)
+                if self.path in ('/package-export','/package-preview','/package-confirm','/package-cancel'):
+                    if not package_lock.acquire(blocking=False):
+                        return self.reply('Andere Paketaktion läuft bereits.',409)
+                    try:
+                        if self.path=='/package-export':
+                            with closing(open_web_db(path)) as db:
+                                raw=packages.export(db,f['kind'])
+                            self.send_response(200)
+                            self.send_header('Content-Type','application/json')
+                            self.send_header('Content-Disposition',f'attachment; filename="bestpreis-{f["kind"]}.json"')
+                            self.send_header('Content-Length',str(len(raw)))
+                            self.send_header('Cache-Control','no-store')
+                            self.send_header('X-Content-Type-Options','nosniff')
+                            self.send_header('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'")
+                            self.end_headers()
+                            try:
+                                self.wfile.write(raw)
+                            except OSError:
+                                pass
+                            return
+                        if self.path=='/package-preview':
+                            staged_package.clear()
+                            data=packages.decode(f['raw'],f['kind'])
+                            with closing(open_web_db(path)) as db:
+                                result=packages.preview(db,data)
+                            key=secrets.token_urlsafe(24)
+                            staged_package.update(key=key,data=data,deadline=time.monotonic()+600,result=result)
+                            personal=data['kind']=='personal'
+                            desc='Persönliche Daten in einer neuen leeren Datenbank; keine Abgleichsdaten.' if personal else 'Aktuellen Bestand kopieren und ausschließlich fehlende historische Quellenprüfungen ergänzen. Vorhandene Prüfungen bleiben erhalten.'
+                            body=f'<h2>Paketvorschau</h2><p>{desc}</p><p>{result["rows"]} Datensätze · {result["existing"]} bereits vorhandene Quellen (werden nicht überschrieben).</p><p>Aktive Datenbank bleibt unverändert. Die Vorschau gilt 10 Minuten.</p>'
+                            for table,rows in data['tables'].items():
+                                body+=f'<p>{esc(table)}: {len(rows)}</p>'
+                            hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="key" value="{key}">'
+                            return self.reply(body+f'<form method="post" action="/package-confirm">{hidden}<button>Neue Wiederherstellungskopie erstellen</button></form><form method="post" action="/package-cancel">{hidden}<button>Abbrechen</button></form>')
+                        if not staged_package or staged_package['deadline']<time.monotonic() or not secrets.compare_digest(f.get('key','').encode('utf-8'),staged_package['key'].encode('ascii')):
+                            if staged_package and staged_package['deadline']<time.monotonic():
+                                staged_package.clear()
+                            return self.reply('Paketvorschau abgelaufen oder bereits verwendet.',409)
+                        data=staged_package['data']
+                        if self.path=='/package-cancel':
+                            staged_package.clear()
+                            return self.reply('Paketimport abgebrochen. <a href="/settings">Einstellungen</a>')
+                        # Sync conflicts may have changed since preview; require fresh preview.
+                        with closing(open_web_db(path)) as db:
+                            if packages.preview(db,data)!=staged_package['result']:
+                                staged_package.clear()
+                                return self.reply('Bestand geändert. Paket erneut prüfen.',409)
+                        name=packages.restore(path,data)
+                        staged_package.clear()
+                        return self.reply(f'<h2>Paket in separate Datei wiederhergestellt</h2><p>{esc(name)}. Aktive Datenbank unverändert. <a href="/settings">Einstellungen</a></p>')
+                    except backups.BusyError:
+                        return self.reply('Andere Sicherungsaktion läuft bereits.',409)
+                    except (OSError,ValueError,sqlite3.Error,KeyError,TypeError,RecursionError):
+                        staged_package.clear()
+                        return self.reply('Ungültiges, zu großes oder nicht unterstütztes Datenpaket; Wiederherstellung abgebrochen.',400)
+                    finally:
+                        package_lock.release()
                 if self.path in ('/backup-create','/backup-download','/backup-restore','/backup-test','/backup-forget'):
                     # No user-supplied filesystem path; selected IDs are validated in the manager.
                     try:

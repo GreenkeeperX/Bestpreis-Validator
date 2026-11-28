@@ -1,0 +1,254 @@
+"""Versioned data-only packages, restored into separate trusted-schema databases."""
+import json
+import secrets
+import sqlite3
+import tempfile
+import time
+from contextlib import closing
+from email.parser import BytesParser
+from email import policy
+from pathlib import Path
+
+import managed_backups as backups
+from backup_db import inspect
+from web_schema import open_web_db, WEB_VERSION, COMPLETE
+from source_registry import SOURCES, STATUSES
+from source_links import checked_url
+from list_import import unique_object
+
+MAX_BYTES=4*1024*1024
+MAX_ROWS=70000
+FORMAT='bestpreis-validator.data'
+VERSION=1
+PERSONAL={
+    'wishes':('id','title','intent','research','notes','archived','target_cents','revision'),
+    'products':('id','manufacturer','model'),
+    'variants':('id','product_id','description','gtin'),
+    'alternatives':('wish_id','variant_id'),
+    'merchants':('id','name'),
+    'manual_offers':('id','variant_id','merchant_id','url','condition'),
+    'price_observations':('id','offer_id','observed_at','price_cents','shipping_cents','availability','conditional','source'),
+    'wish_lifecycle':('wish_id','state','priority','reviewed_at'),
+    'wish_decisions':('id','wish_id','action','old_state','new_state','old_archived','new_archived','decided_at'),
+    'imported_links':('url','wish_id','source','imported_at'),
+    'source_evidence':('wish_id','url','source','imported_at'),
+    'import_batches':('id','created_at','updated_at','status','source','total','duplicates','rejected','row_count','offset','target_id','target_revision','preview_key','preview_hashes'),
+    'import_entries':('batch_id','position','url','title','source','status','wish_id','decided_at'),
+    'source_changes':('id','wish_id','url','source','imported_at','action','changed_at','undo_of'),
+}
+SYNC={'source_checks':('source_id','status','started_at','finished_at','last_success','next_at','duration_ms','http_status')}
+TABLES={'personal':PERSONAL,'sync':SYNC}
+MARKERS={'web_schema','price_component','lifecycle_component','source_component'}
+SEQUENCES={'import_batches','source_changes'}
+TEXT_LIMIT={'title':2048,'notes':10000,'url':2048,'source':100,'manufacturer':200,'model':200,'description':200,'name':200,
+            'gtin':14,'imported_at':40,'intent':30,'research':30,'state':30,'action':30,'old_state':30,'new_state':30,
+            'status':30,'condition':30,'availability':30,'source_id':40}
+TIMES={'created_at','updated_at','decided_at','reviewed_at','observed_at','changed_at','started_at','finished_at','last_success','next_at'}
+NULLABLE={'target_cents','gtin','price_cents','shipping_cents','conditional','priority','reviewed_at','target_id','target_revision',
+          'preview_key','preview_hashes','wish_id','decided_at','undo_of','finished_at','last_success','duration_ms','http_status'}
+
+
+def schema_guard():
+    if WEB_VERSION!=4 or set(PERSONAL)|set(SYNC)|MARKERS!=COMPLETE:
+        raise ValueError('data package schema requires review')
+
+
+def encode(data):
+    raw=json.dumps(data,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode('utf-8')
+    if len(raw)>MAX_BYTES:
+        raise ValueError('package size limit')
+    return raw
+
+
+def export(db,kind):
+    schema_guard()
+    tables=TABLES[kind]
+    data={'format':FORMAT,'version':VERSION,'web_schema':WEB_VERSION,'kind':kind,'created_at':int(time.time()),'tables':{},'sequences':{}}
+    count=0
+    # Bound rows and encoded size progressively before assembling final JSON.
+    size=0
+    db.execute('BEGIN')
+    try:
+        for table,columns in tables.items():
+            query='SELECT '+','.join(columns)+' FROM '+table
+            if table=='source_checks':
+                query+=" WHERE status!='running'"
+            if table=='import_batches':
+                query='SELECT '+','.join('NULL' if c in ('preview_key','preview_hashes') else c for c in columns)+' FROM '+table
+            rows=[]
+            for row in db.execute(query):
+                value=list(row)
+                count+=1
+                size+=len(encode(value))+1
+                if count>MAX_ROWS or size>MAX_BYTES:
+                    raise ValueError('package capacity exceeded; use full backup')
+                rows.append(value)
+            data['tables'][table]=rows
+        if kind=='personal':
+            data['sequences']={r[0]:r[1] for r in db.execute('SELECT name,seq FROM sqlite_sequence') if r[0] in SEQUENCES}
+    finally:
+        db.rollback()
+    raw=encode(data)
+    # Reject unsupported legacy field types rather than emit an unusable package.
+    decode(raw,kind)
+    return raw
+
+
+def read_upload(content_type,body):
+    if not content_type or len(content_type)>250 or '\r' in content_type or '\n' in content_type:
+        raise ValueError('invalid upload')
+    msg=BytesParser(policy=policy.default).parsebytes(b'Content-Type: '+content_type.encode('ascii')+b'\r\nMIME-Version: 1.0\r\n\r\n'+body)
+    if msg.defects or msg.get_content_type()!='multipart/form-data' or not msg.is_multipart():
+        raise ValueError('invalid upload')
+    result={}
+    for part in msg.iter_parts():
+        key=part.get_param('name',header='content-disposition')
+        if part.defects or part.is_multipart() or part.get_content_disposition()!='form-data' or part.get('Content-Transfer-Encoding') is not None or key not in ('csrf','kind','file') or key in result:
+            raise ValueError('invalid upload part')
+        payload=part.get_payload(decode=True)
+        if payload is None:
+            raise ValueError('invalid payload')
+        if key=='file':
+            if not part.get_filename() or not part.get_filename().lower().endswith('.json') or not 0<len(payload)<=MAX_BYTES:
+                raise ValueError('invalid package file')
+            result['raw']=payload
+            # Keep a marker to detect a duplicate file part.
+            result['file']=True
+        else:
+            if part.get_filename() is not None or len(payload)>1024:
+                raise ValueError('invalid upload field')
+            result[key]=payload.decode('utf-8')
+    if set(result)!={'csrf','kind','raw','file'}:
+        raise ValueError('missing upload fields')
+    return result
+
+
+def valid_int(value,low=0,high=2**63-1):
+    return type(value) is int and low<=value<=high
+
+
+def validate_row(table,columns,row):
+    if not isinstance(row,list) or len(row)!=len(columns):
+        raise ValueError('invalid row shape')
+    r=dict(zip(columns,row))
+    for col,value in r.items():
+        if col in ('preview_key','preview_hashes'):
+            if value is not None:
+                raise ValueError('preview keys not allowed')
+            continue
+        if value is None:
+            if col not in NULLABLE:
+                raise ValueError('unexpected null')
+            continue
+        if col in TEXT_LIMIT:
+            if not isinstance(value,str) or len(value)>TEXT_LIMIT[col] or '\x00' in value or (col!='notes' and not value.strip()):
+                raise ValueError('invalid text')
+            if col=='url' and checked_url(value)!=value:
+                raise ValueError('invalid URL')
+            if col=='imported_at':
+                # SQLite DEFAULT CURRENT_TIMESTAMP is always UTC text.
+                from datetime import datetime
+                if len(value)!=19 or datetime.strptime(value,'%Y-%m-%d %H:%M:%S').strftime('%Y-%m-%d %H:%M:%S')!=value:
+                    raise ValueError('invalid import timestamp')
+        elif col in TIMES:
+            if not valid_int(value,0,253402300799):
+                raise ValueError('invalid timestamp')
+        elif not valid_int(value,1 if col=='id' or col.endswith('_id') or col=='undo_of' else 0):
+            raise ValueError('invalid integer')
+    if table=='wish_decisions' and (r['action'] not in ('keep','defer','discard','done','archive','restore') or any(r[c] not in ('active','deferred','done','discarded') for c in ('old_state','new_state')) or any(r[c] not in (0,1) for c in ('old_archived','new_archived'))):
+        raise ValueError('invalid decision')
+    if table=='source_checks':
+        sid=r['source_id']
+        if sid not in SOURCES or SOURCES[sid].mode=='none' or r['status'] not in set(STATUSES)-{'running'}:
+            raise ValueError('invalid source diagnostic')
+        if r['finished_at'] is None or r['finished_at']<r['started_at'] or r['next_at']<r['started_at'] or (r['last_success'] is not None and r['last_success']>r['finished_at']):
+            raise ValueError('invalid diagnostic times')
+        if r['http_status'] is not None and (SOURCES[sid].mode!='http' or not 100<=r['http_status']<=599):
+            raise ValueError('invalid HTTP status')
+
+
+def decode(raw,kind):
+    schema_guard()
+    if kind not in TABLES or not isinstance(raw,bytes) or not 0<len(raw)<=MAX_BYTES:
+        raise ValueError('invalid package')
+    data=json.loads(raw.decode('utf-8'),object_pairs_hook=unique_object)
+    if not isinstance(data,dict) or set(data)!={'format','version','web_schema','kind','created_at','tables','sequences'} or data['format']!=FORMAT or type(data['version']) is not int or data['version']!=VERSION or type(data['web_schema']) is not int or data['web_schema']!=WEB_VERSION or data['kind']!=kind or not valid_int(data['created_at'],0,253402300799):
+        raise ValueError('unsupported manifest')
+    tables=TABLES[kind]
+    if not isinstance(data['tables'],dict) or set(data['tables'])!=set(tables) or not isinstance(data['sequences'],dict) or set(data['sequences'])-(SEQUENCES if kind=='personal' else set()):
+        raise ValueError('invalid table set')
+    if any(not valid_int(v) for v in data['sequences'].values()):
+        raise ValueError('invalid sequence')
+    count=0
+    for table,columns in tables.items():
+        rows=data['tables'][table]
+        if not isinstance(rows,list):
+            raise ValueError('invalid rows')
+        count+=len(rows)
+        if count>MAX_ROWS:
+            raise ValueError('row limit')
+        for row in rows:
+            validate_row(table,columns,row)
+    if kind=='sync':
+        rows=data['tables']['source_checks']
+        if len({r[0] for r in rows})!=len(rows):
+            raise ValueError('duplicate source')
+    return data
+
+
+def insert_personal(db,data):
+    """Only into an empty database created from the application's own schema."""
+    if any(db.execute('SELECT 1 FROM '+table+' LIMIT 1').fetchone() for table in PERSONAL):
+        raise ValueError('personal restore requires empty database')
+    with db:
+        for table,columns in PERSONAL.items():
+            db.executemany('INSERT INTO '+table+'('+','.join(columns)+') VALUES ('+','.join('?' for _ in columns)+')',data['tables'][table])
+        for table,value in data['sequences'].items():
+            current=db.execute('SELECT seq FROM sqlite_sequence WHERE name=?',(table,)).fetchone()
+            if current and current[0]>value:
+                raise ValueError('invalid sequence floor')
+            if current:
+                db.execute('UPDATE sqlite_sequence SET seq=? WHERE name=?',(value,table))
+            else:
+                db.execute('INSERT INTO sqlite_sequence(name,seq) VALUES (?,?)',(table,value))
+        if db.execute("SELECT count(*) FROM import_batches WHERE status='open'").fetchone()[0]>4 or db.execute('SELECT count(*) FROM import_batches').fetchone()[0]>30:
+            raise ValueError('journal capacity')
+        inspect(db)
+
+
+def preview(db,data):
+    if data['kind']=='personal':
+        # Validate all FK / CHECK constraints against trusted fresh schema, without
+        # modifying the live database. Use private temporary files only.
+        with tempfile.TemporaryDirectory(prefix='bpv-package-') as tmp:
+            with closing(open_web_db(Path(tmp)/'preview.sqlite')) as dest:
+                insert_personal(dest,data)
+        return {'rows':sum(len(v) for v in data['tables'].values()),'existing':0}
+    rows=data['tables']['source_checks']
+    existing=sum(db.execute('SELECT 1 FROM source_checks WHERE source_id=?',(r[0],)).fetchone() is not None for r in rows)
+    return {'rows':len(rows),'existing':existing}
+
+
+def restore(db_path,data):
+    """Create a separate copy. Never write the active database."""
+    with backups.locked(db_path) as root:
+        if len(backups.entries(root))>=backups.MAX_FILES:
+            raise ValueError('backup directory full')
+        name=backups.new_name('restore')
+        with tempfile.TemporaryDirectory(prefix='.package-',dir=root) as tmp:
+            work=Path(tmp)/'work.sqlite'
+            if data['kind']=='sync':
+                backups.copy_checked(db_path,work)
+            with closing(open_web_db(work)) as db:
+                if data['kind']=='personal':
+                    insert_personal(db,data)
+                else:
+                    with db:
+                        cols=SYNC['source_checks']
+                        # Source data is historical; preserve all existing local rows.
+                        # Never resume a running operation from an imported package.
+                        db.execute("UPDATE source_checks SET status='timeout',finished_at=MAX(started_at,?) WHERE status='running'",(int(time.time()),))
+                        db.executemany('INSERT INTO source_checks('+','.join(cols)+') VALUES ('+','.join('?' for _ in cols)+') ON CONFLICT(source_id) DO NOTHING',data['tables']['source_checks'])
+                        inspect(db)
+            backups.copy_checked(work,root/name)
+        return name
