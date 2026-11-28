@@ -288,3 +288,5 @@ CI 46168241167 bestätigt (297 Python + 5 Node), CI 46168326156 bestätigt (298 
 28.1g.3: ein neuer Test der exakten POST-Routenregistrierung und unbekannten Pfade, CSRF vor Dispatch, unveränderter DB. Erwartet 300 Python + 5 Node je Matrixlauf, CI ausstehend. Keine lokale Vollausführung.
 
 28.1g.2/3 CI 46168750818/46168831858 bestätigt (299/300 Python + 5 Node je Matrixlauf, zuletzt 610 Ausführungen), vier Joblogs geprüft. 28.2a neuer Smoke-Test für synthetisches Fixture und HTTP-Messungen; erwartet 301 Python + 5 Node. Separater Benchmark-Workflow mit vier Größen und 12 Routen; Messung ausstehend. Kein Zeit-Gate, keine Zielhardware-Messung.
+
+CI 46169219505 (Web baseline) / 46169219463 (Offline tests): Fehler beim Server-Cleanup; HTTPServer hat kein close(). Benchmark nutzt nun den eigenen Context Manager, der server_close() aufruft. Keine gemessenen Werte als erfolgreich ausgegeben; Wiederholung erforderlich.

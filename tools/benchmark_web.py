@@ -122,7 +122,7 @@ def benchmark(size,repeat=3,routes=ROUTES):
         now=int(time.time())
         counts=seed(path,size,now)
         db_bytes=path.stat().st_size
-        with closing(make_server(path)) as server:
+        with make_server(path) as server:
             worker=threading.Thread(target=server.serve_forever,daemon=True)
             worker.start()
             try:
