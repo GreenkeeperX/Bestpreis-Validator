@@ -88,8 +88,12 @@ def import_rows(db, rows, *, target=None, expected=None):
             else:
                 wid=db.execute("INSERT INTO wishes(title,intent,research) VALUES (?,'maybe','idea')",(title,)).lastrowid
                 new+=1
-            db.execute('INSERT INTO imported_links(url,wish_id,source) VALUES (?,?,?) ON CONFLICT(url) DO NOTHING',(url,wid,source))
-            cur=db.execute('INSERT INTO source_evidence(wish_id,url,source) VALUES (?,?,?) ON CONFLICT(wish_id,url,source) DO NOTHING',(wid,url,source))
+            legacy=db.execute('INSERT INTO imported_links(url,wish_id,source) VALUES (?,?,?) ON CONFLICT(url) DO NOTHING',(url,wid,source))
+            if legacy.rowcount:
+                # Copy the exact timestamp even across a clock-second boundary.
+                cur=db.execute('INSERT INTO source_evidence SELECT wish_id,url,source,imported_at FROM imported_links WHERE url=?',(url,))
+            else:
+                cur=db.execute('INSERT INTO source_evidence(wish_id,url,source) VALUES (?,?,?) ON CONFLICT(wish_id,url,source) DO NOTHING',(wid,url,source))
             if cur.rowcount and (target is not None or owners):
                 changed.add(wid)
         for wid in changed:
