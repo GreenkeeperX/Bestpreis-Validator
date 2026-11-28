@@ -70,7 +70,8 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 - [ ] Historische Daten importieren, Händlerfilter, Gutscheine und mydealz.
 
 ## 0.7 – Recherche und Alternativen (P1)
-- [ ] Anforderungen, Alternativen, gewichtete Vergleichskriterien, Tests, Videos, Notizen.
+- [ ] Anforderungen, Alternativen, gewichtete Vergleichskriterien, Tests, Videos, Notizen; generische dynamische Eigenschaftstabellen aus belegten Daten, keine Pflichtadapter je Produktkategorie.
+- [ ] Optionale Netzdiagramme (P2) ausschließlich bei geeigneten, vergleichbaren, ausreichend belegten und transparent normalisierten Kriterien, insbesondere aus gezielter Recherche; fehlende Werte nicht als null oder Schätzung ausgeben. Ohne geeignete Daten Tabellen/Balken oder keine Bewertung. Kein Pflichtbestandteil von Hover-Karten und kein Blocker für die Grundanwendung.
 - [ ] Rechercheaufträge mit Quellen, strukturiertem Import und Vorschau; KI optional.
 
 ## 0.8 – Planung (P1)
