@@ -14,29 +14,37 @@ def checked_url(raw):
     return raw
 
 
-def init_sources(db):
-    """Atomic backfill: preserve the original URL, owner, label and timestamp."""
+def init_sources(db, *, managed=False):
+    """Initialize component within a caller transaction, or atomically on its own."""
+    if managed:
+        if not db.in_transaction:
+            raise ValueError('migration transaction required')
+        return _init_sources(db)
     try:
         db.execute('BEGIN IMMEDIATE')
-        tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        component={'source_component','source_evidence'}
-        if tables & component:
-            if not component <= tables or [tuple(r) for r in db.execute('SELECT id,version FROM source_component')] != [(1,1)]:
-                raise ValueError('incomplete or unsupported source component')
-        else:
-            db.execute('CREATE TABLE source_component(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL)')
-            db.execute("""CREATE TABLE source_evidence(
-                wish_id INTEGER NOT NULL REFERENCES wishes(id),
-                url TEXT NOT NULL REFERENCES imported_links(url),
-                source TEXT NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                PRIMARY KEY(wish_id,url,source))""")
-            db.execute('CREATE INDEX source_evidence_url ON source_evidence(url,wish_id)')
-            db.execute('INSERT INTO source_evidence SELECT wish_id,url,source,imported_at FROM imported_links')
-            db.execute('INSERT INTO source_component VALUES(1,1)')
+        _init_sources(db)
         db.commit()
     except BaseException:
         db.rollback()
         raise
+
+
+def _init_sources(db):
+    tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    component={'source_component','source_evidence'}
+    if tables & component:
+        if not component <= tables or [tuple(r) for r in db.execute('SELECT id,version FROM source_component')] != [(1,1)]:
+            raise ValueError('incomplete or unsupported source component')
+    else:
+        db.execute('CREATE TABLE source_component(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL)')
+        db.execute("""CREATE TABLE source_evidence(
+            wish_id INTEGER NOT NULL REFERENCES wishes(id),
+            url TEXT NOT NULL REFERENCES imported_links(url),
+            source TEXT NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(wish_id,url,source))""")
+        db.execute('CREATE INDEX source_evidence_url ON source_evidence(url,wish_id)')
+        db.execute('INSERT INTO source_evidence SELECT wish_id,url,source,imported_at FROM imported_links')
+        db.execute('INSERT INTO source_component VALUES(1,1)')
 
 
 def plan_import(db, rows, target=None):

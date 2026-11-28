@@ -117,3 +117,7 @@ Ausgangscommit 2864d04c695c5333c000680fe6c5c5bc88982282 und CI-Lauf 46090185760 
 ## Zehnte Etappe: lokaler Datei- und Lesezeichenimport
 
 Ausgangsstand b1d20b9fee5f65cc8da1293050de9e829c8f1ac2: GitHub Actions 46091249026 und 46091245054 erfolgreich abgeschlossen. Neue acht synthetische Regressionstests in test_list_import.py: TXT/CSV/JSON, Lesezeichen/Entitäten/Zähler, defekte/zu große Formate, ignorierter Scriptinhalt, HTTP-Vorschau/Bestätigung, Upload-/CSRF-Grenzen, explizite Zuordnung zu verworfenem Vorhaben, kodierte externe Suchlinks. CI erweitert; neuer Lauf noch nicht bestätigt. Keine realen privaten Exporte, Live-Abrufe, Browser-/Mobilabnahme, vollständige Migration oder Performance-Prüfung; nur Testdaten. Maximal 100 Einträge und 100.000 Bytes, größere Exporte noch aufteilen.
+
+## Elfte Etappe: zentraler Web-Migrationspfad
+
+Neun synthetische Regressionstests in test_web_schema.py: Neuanlage/erneutes Öffnen und Dateirechte, v1-Vorab-Sicherung, vollständiger v2-Komponentenbestand mit Restore, simulierter Sicherungsfehler, Rollback nach bereits ausgeführter DDL, vier konkurrierende Verbindungen, WAL-Bestand, fremde/unvollständige Altkomponenten, unvollständiger aktueller Marker. Alle Web-Schema-Änderungen innerhalb einer Transaktion; Backup vor erster Änderung bestehender v1/v2-Daten. CI erweitert, Ausführung noch nicht bestätigt. Keine reale Datenbankabnahme, kein Prozess-übergreifender Test, keine GUI-Wiederherstellung; alte eigenständige CLI-Migrationen nicht umgestellt. Keine produktive Freigabe.

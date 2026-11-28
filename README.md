@@ -117,6 +117,14 @@ In Vorhabendetails unter **Weitere Angebote suchen (extern)** Google Shopping od
 
 Tests: `python3 tools/test_list_import.py`.
 
+### Automatische Vorab-Sicherung und zentraler Web-Schema-Stand
+
+Die lokale Webvorschau benutzt jetzt einen gemeinsamen Migrationspfad: Basis-v1/v2, Import, Preise, Lebenszyklus und Quellen werden in einer SQLite-Transaktion migriert. Die Basis bleibt bei user_version=2; der Web-Versionsmarker web_schema=1 kennzeichnet die zusammenhängende Webmigration. Bei einer bestehenden unterstützten Datenbank ohne diesen Marker entsteht vor Änderungen eine geprüfte SQLite-Sicherung neben der Datenbank: DATEINAME.pre-migration-<Zufall>.sqlite (Dateirechte 0600). Bei Sicherungs-/Migrationsfehlern bricht die Initialisierung ab; die Transaktion wird zurückgerollt. Bestehende unvollständige oder unbekannte Komponenten werden nicht stillschweigend neu angelegt. Neue Web-DBs werden mit 0600 angelegt; bestehende Dateirechte bleiben unverändert. Kein Rückwärtskompatibilitätsversprechen für alte Programme, diese vor Update beenden. Nur vertrauenswürdige lokale Dateien/Testdaten; Migrationen über eigenständige alte CLI-Prototypen nutzen den Web-Schutz nicht.
+
+Wiederherstellung weiterhin in eine **neue** Datei über backup_db.py bei gestoppter Anwendung; keine GUI-Wiederherstellung, kein automatischer Restore-Test und keine automatische Löschung der Vorab-Sicherungen. Reale Migrations-/Mehrprozessabnahme weiterhin offen.
+
+Tests: `python3 tools/test_web_schema.py`.
+
 ## Datenschutz
 
 Dieses Repository ist öffentlich. Private Wunschlisten, Kontodaten, Cookies, Zugangsdaten, echte Kaufdaten und private Screenshots gehören ausschließlich in lokale Datenverzeichnisse und niemals in Git.

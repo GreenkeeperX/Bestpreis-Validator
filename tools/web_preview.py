@@ -12,34 +12,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit, urlencode
 
-from store_v2 import connect, update_wish
+from store_v2 import update_wish
+from web_schema import open_web_db
 from wish_store import add_wish
-from source_links import checked_url, init_sources, plan_import, import_rows
+from source_links import checked_url, plan_import, import_rows
 from list_import import parse_list, read_upload, ImportInputError
-from wish_lifecycle import init_lifecycle, list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
-from manual_prices import init_prices, add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
+from wish_lifecycle import list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
+from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
 
 INTENTS = {'must':'Muss ich kaufen','want':'Möchte ich kaufen','maybe':'Eventuell kaufen','observe':'Nur beobachten'}
 RESEARCH = {'idea':'Kaufidee','research':'Recherche offen','shortlist':'Engere Auswahl','decided':'Entschieden'}
 LIMIT = 100
 MAX_BODY = 262144
-
-
-def open_web_db(path):
-    # v2 remains intact; source import is a separately named additive table.
-    db = connect(path)
-    try:
-        with db:
-            db.execute('''CREATE TABLE IF NOT EXISTS imported_links (
-                url TEXT PRIMARY KEY, wish_id INTEGER NOT NULL REFERENCES wishes(id),
-                source TEXT NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
-        init_prices(db)
-        init_lifecycle(db)
-        init_sources(db)
-        return db
-    except BaseException:
-        db.close()
-        raise
 
 
 def parse_import(raw, mode, source):

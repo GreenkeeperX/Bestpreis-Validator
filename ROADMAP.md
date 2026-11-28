@@ -56,7 +56,8 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [x] Navigation Jetzt, Wunschliste, Archiv und Einlesen in der lokalen Webvorschau.
 - [ ] Weitere Reiter Recherche, Preise, Planung, Einstellungen und globale Suche.
 - [x] SQLite-Backup und Wiederherstellung in neue Dateien (SQLite Backup API, Integritäts-/Fremdschlüsselprüfung, WAL-Test, kein Überschreiben).
-- [ ] Einheitliche Migrationen für Import-/Preistabellen, Backup vor Migration und vollständiger Migrations-/Mehrprozess-Test; produktive Freigabe erst danach.
+- [x] Zentraler Web-Schema-Migrationspfad (Basis-, Import-, Preis-, Lebenszyklus- und Quellenkomponenten in einer Transaktion), automatische Vorab-Sicherung; synthetische v1/v2-, WAL-, Rollback- und Konkurrenztests ergänzt.
+- [ ] Vollständige Migrationsabnahme mit realen bereinigten Beständen, getrennten Prozessen, Update-/Restore-Bedienung; produktive Freigabe erst danach.
 
 ## 0.3 – Wunschlisten und Import (P0)
 - [x] Kaufabsicht und Recherchestatus unabhängig sowie Kaufideen ohne Produkt im SQLite-Prototyp.
@@ -162,7 +163,8 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [x] P1-Teilschritt: direkte, nutzerinitiierte Google-Shopping-/mydealz-Suchlinks am Vorhaben; keine API oder automatische Abfrage.
 - [ ] Etappe A2b (P0): große Listen mit seitenweiser Vorschau und Teilimport, XLSX, stabile quellenspezifische IDs, reversible Zuordnungsänderungen; private Listen nur über zulässige lokale Exportwege.
 - [ ] Etappe A3 (P0): Quellenregister und Verbindungstest, zulässige Live-Proben für Geizhals/Idealo/Amazon parallel; erst dann persistente Abrufqueue und automatische Preisbeobachtungen.
-- [ ] Nächste Etappe B (P0): Einheitliche Migrationen/Backup-Integration und GUI-Sicherung/Restore; Migrationsabnahme vor Produktivnutzung.
+- [x] Etappe B1 (P0, experimentell): einheitlicher transaktionaler Web-Schema-Einstieg mit zentralem Versionsmarker (Basis-v2 beibehalten), automatischer Vorab-Sicherung bei v1/v2-Beständen, Ablehnung unbekannter/unvollständiger Komponenten und restriktiven Rechten für neue DB/Sicherungen. Neun Regressionstests (inkl. WAL, konkurrierende Verbindungen, Fehler/Rollback); CI-Nachweis im Testbericht.
+- [ ] Etappe B2 (P0): GUI-Sicherung/Restore mit getrennten persönlichen und Abgleichsdaten, Mehrprozess- und reale Migrationsabnahme, Update-/Restore-Bedienung. Keine Produktionsfreigabe ohne diese Abnahme.
 - [ ] Nächste Etappe C (P0): Gruppierung, Kategorie/Projekt, gespeicherte Zustände, Massenaktionsvorschau, Planung/Budget; anschließend Angebotskorrekturen und weitere Preisverwaltung. Keine Detailrecherche als Blocker.
 - [ ] Unabhängiger Matching-Testbestand, externe Adaptervergleichsmessungen und zulässige Live-Quellenproben parallel fortführen.
 

@@ -11,27 +11,35 @@ SORTS={'title':'w.title COLLATE NOCASE','intent':"CASE w.intent WHEN 'must' THEN
        'reviewed':'l.reviewed_at','id':'w.id','price':'current_price'}
 
 
-def init_lifecycle(db):
-    # DDL and version marker are one transaction, including on existing databases.
+def init_lifecycle(db, *, managed=False):
+    """Initialize component within a caller transaction, or atomically on its own."""
+    if managed:
+        if not db.in_transaction:
+            raise ValueError('migration transaction required')
+        return _init_lifecycle(db)
     try:
         db.execute('BEGIN IMMEDIATE')
-        db.execute('CREATE TABLE IF NOT EXISTS lifecycle_component(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL)')
-        db.execute('INSERT INTO lifecycle_component VALUES(1,1) ON CONFLICT(id) DO NOTHING')
-        if db.execute('SELECT version FROM lifecycle_component WHERE id=1').fetchone()[0]!=1:
-            raise ValueError('unsupported lifecycle component schema')
-        db.execute("""CREATE TABLE IF NOT EXISTS wish_lifecycle(
-            wish_id INTEGER PRIMARY KEY REFERENCES wishes(id),
-            state TEXT NOT NULL CHECK(state IN ('active','deferred','done','discarded')),
-            priority INTEGER CHECK(priority IN (1,2,3)), reviewed_at INTEGER)""")
-        db.execute("""CREATE TABLE IF NOT EXISTS wish_decisions(
-            id INTEGER PRIMARY KEY,wish_id INTEGER NOT NULL REFERENCES wishes(id),
-            action TEXT NOT NULL,old_state TEXT NOT NULL,new_state TEXT NOT NULL,
-            old_archived INTEGER NOT NULL,new_archived INTEGER NOT NULL,decided_at INTEGER NOT NULL)""")
-        db.execute('CREATE INDEX IF NOT EXISTS wish_decisions_wish ON wish_decisions(wish_id,id DESC)')
+        _init_lifecycle(db)
         db.commit()
     except BaseException:
         db.rollback()
         raise
+
+
+def _init_lifecycle(db):
+    db.execute('CREATE TABLE IF NOT EXISTS lifecycle_component(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL)')
+    db.execute('INSERT INTO lifecycle_component VALUES(1,1) ON CONFLICT(id) DO NOTHING')
+    if db.execute('SELECT version FROM lifecycle_component WHERE id=1').fetchone()[0]!=1:
+        raise ValueError('unsupported lifecycle component schema')
+    db.execute("""CREATE TABLE IF NOT EXISTS wish_lifecycle(
+        wish_id INTEGER PRIMARY KEY REFERENCES wishes(id),
+        state TEXT NOT NULL CHECK(state IN ('active','deferred','done','discarded')),
+        priority INTEGER CHECK(priority IN (1,2,3)), reviewed_at INTEGER)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS wish_decisions(
+        id INTEGER PRIMARY KEY,wish_id INTEGER NOT NULL REFERENCES wishes(id),
+        action TEXT NOT NULL,old_state TEXT NOT NULL,new_state TEXT NOT NULL,
+        old_archived INTEGER NOT NULL,new_archived INTEGER NOT NULL,decided_at INTEGER NOT NULL)""")
+    db.execute('CREATE INDEX IF NOT EXISTS wish_decisions_wish ON wish_decisions(wish_id,id DESC)')
 
 
 def decide(db, selections, action, now=None):

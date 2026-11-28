@@ -1,0 +1,109 @@
+"""Central, versioned web schema migration with pre-migration SQLite snapshot.
+
+The base CLI schema remains user_version=2; web_schema marks the complete web
+schema. All web migrations must be owned by this single transaction. Never
+restore over a running database or open an untrusted uploaded SQLite database.
+"""
+import os
+import secrets
+import sqlite3
+from pathlib import Path
+
+from backup_db import (snapshot, inspect, REQUIRED, PRICE_TABLES,
+                       LIFECYCLE_TABLES, SOURCE_TABLES, WEB_TABLES)
+from manual_prices import init_prices
+from source_links import init_sources
+from wish_lifecycle import init_lifecycle
+from wish_store import SCHEMA
+
+IMPORT_TABLES={'imported_links'}
+COMPLETE=REQUIRED | PRICE_TABLES | LIFECYCLE_TABLES | SOURCE_TABLES | IMPORT_TABLES | WEB_TABLES
+WEB_VERSION=1
+
+
+def table_names(db):
+    return {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+
+
+def check_layout(db, version, tables):
+    if version==0:
+        if tables or db.execute("SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' LIMIT 1").fetchone():
+            raise ValueError('refusing to initialize unrelated database')
+        return
+    if version not in (1,2) or not REQUIRED<=tables or tables-COMPLETE:
+        raise ValueError('unsupported database layout')
+    if version==1 and tables!=REQUIRED:
+        raise ValueError('unsupported v1 components')
+    if ('revision' in {r[1] for r in db.execute('PRAGMA table_info(wishes)')})!=(version==2):
+        raise ValueError('base schema/revision mismatch')
+    for component,group in [('price_component',PRICE_TABLES),('lifecycle_component',LIFECYCLE_TABLES),('source_component',SOURCE_TABLES)]:
+        if tables & group:
+            if not group<=tables or [tuple(r) for r in db.execute(f'SELECT id,version FROM {component}')]!=[(1,1)]:
+                raise ValueError('incomplete or unsupported component schema')
+    if tables & SOURCE_TABLES and not IMPORT_TABLES<=tables:
+        raise ValueError('missing original import table')
+    if tables & WEB_TABLES:
+        if version!=2 or tables!=COMPLETE or [tuple(r) for r in db.execute('SELECT id,version FROM web_schema')]!=[(1,WEB_VERSION)]:
+            raise ValueError('incomplete or unsupported web schema')
+
+
+def open_web_db(path):
+    path=Path(path)
+    if path.is_symlink():
+        raise ValueError('database symlink not supported')
+    try:
+        fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+    except FileExistsError:
+        if not path.is_file():
+            raise ValueError('database is not a regular file')
+    else:
+        os.close(fd)
+    db=sqlite3.connect(path,timeout=10)
+    try:
+        db.execute('PRAGMA foreign_keys=ON')
+        db.execute('PRAGMA trusted_schema=OFF')
+        # Reserve the writer before inspecting the schema and creating the backup.
+        # Readers (including the separate backup connection) see committed data.
+        db.execute('BEGIN IMMEDIATE')
+        version=db.execute('PRAGMA user_version').fetchone()[0]
+        tables=table_names(db)
+        check_layout(db,version,tables)
+        if 'web_schema' not in tables:
+            if version!=0:
+                # Back up even an already complete legacy v2 web database before
+                # adding the new marker. No writes have occurred yet.
+                destination=path.with_name(path.name+'.pre-migration-'+secrets.token_hex(8)+'.sqlite')
+                snapshot(path,destination)
+            if version==0:
+                # executescript would commit implicitly; execute known statements
+                # individually instead so DDL and marker roll back together.
+                statement=''
+                for line in SCHEMA.splitlines(keepends=True):
+                    statement+=line
+                    if sqlite3.complete_statement(statement):
+                        db.execute(statement)
+                        statement=''
+                if statement.strip():
+                    raise ValueError('incomplete base migration')
+                version=1
+            if version==1:
+                db.execute('ALTER TABLE wishes ADD COLUMN revision INTEGER NOT NULL DEFAULT 0')
+                db.execute('CREATE INDEX alternatives_variant ON alternatives(variant_id)')
+                db.execute('PRAGMA user_version=2')
+            db.execute("""CREATE TABLE IF NOT EXISTS imported_links (
+                url TEXT PRIMARY KEY, wish_id INTEGER NOT NULL REFERENCES wishes(id),
+                source TEXT NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+            init_prices(db,managed=True)
+            init_lifecycle(db,managed=True)
+            init_sources(db,managed=True)
+            db.execute('CREATE TABLE web_schema(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL)')
+            db.execute('INSERT INTO web_schema VALUES(1,?)',(WEB_VERSION,))
+            check_layout(db,2,table_names(db))
+            inspect(db)
+        db.commit()
+        db.row_factory=sqlite3.Row
+        return db
+    except BaseException:
+        db.rollback()
+        db.close()
+        raise

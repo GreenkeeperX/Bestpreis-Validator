@@ -8,28 +8,42 @@ MAX_AGE = 86400
 CONDITIONS = {'new':'Neu','used':'Gebraucht','refurbished':'Generalüberholt','unknown':'Unbekannt'}
 AVAILABILITY = {'in_stock':'Verfügbar','out_of_stock':'Nicht verfügbar','unknown':'Unbekannt'}
 
-def init_prices(db):
-    with db:
-        db.execute("""CREATE TABLE IF NOT EXISTS price_component (
-            id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL)""")
-        db.execute("INSERT INTO price_component VALUES(1,1) ON CONFLICT(id) DO NOTHING")
-        if db.execute("SELECT version FROM price_component WHERE id=1").fetchone()[0]!=1:
-            raise ValueError('unsupported price component schema')
-        db.execute("""CREATE TABLE IF NOT EXISTS merchants (
-            id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE)""")
-        db.execute("""CREATE TABLE IF NOT EXISTS manual_offers (
-            id INTEGER PRIMARY KEY, variant_id INTEGER NOT NULL REFERENCES variants(id),
-            merchant_id INTEGER NOT NULL REFERENCES merchants(id), url TEXT NOT NULL,
-            condition TEXT NOT NULL CHECK(condition IN ('new','used','refurbished','unknown')),
-            UNIQUE(variant_id,merchant_id,url,condition))""")
-        db.execute("""CREATE TABLE IF NOT EXISTS price_observations (
-            id INTEGER PRIMARY KEY, offer_id INTEGER NOT NULL REFERENCES manual_offers(id),
-            observed_at INTEGER NOT NULL, price_cents INTEGER CHECK(price_cents IS NULL OR price_cents>=0),
-            shipping_cents INTEGER CHECK(shipping_cents IS NULL OR shipping_cents>=0),
-            availability TEXT NOT NULL CHECK(availability IN ('in_stock','out_of_stock','unknown')),
-            conditional INTEGER CHECK(conditional IS NULL OR conditional IN (0,1)),
-            source TEXT NOT NULL DEFAULT 'manual' CHECK(source='manual'))""")
-        db.execute("CREATE INDEX IF NOT EXISTS observation_offer_time ON price_observations(offer_id,observed_at DESC,id DESC)")
+def init_prices(db, *, managed=False):
+    """Initialize component within a caller transaction, or atomically on its own."""
+    if managed:
+        if not db.in_transaction:
+            raise ValueError('migration transaction required')
+        return _init_prices(db)
+    try:
+        db.execute('BEGIN IMMEDIATE')
+        _init_prices(db)
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+
+
+def _init_prices(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS price_component (
+        id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL)""")
+    db.execute("INSERT INTO price_component VALUES(1,1) ON CONFLICT(id) DO NOTHING")
+    if db.execute("SELECT version FROM price_component WHERE id=1").fetchone()[0]!=1:
+        raise ValueError('unsupported price component schema')
+    db.execute("""CREATE TABLE IF NOT EXISTS merchants (
+        id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS manual_offers (
+        id INTEGER PRIMARY KEY, variant_id INTEGER NOT NULL REFERENCES variants(id),
+        merchant_id INTEGER NOT NULL REFERENCES merchants(id), url TEXT NOT NULL,
+        condition TEXT NOT NULL CHECK(condition IN ('new','used','refurbished','unknown')),
+        UNIQUE(variant_id,merchant_id,url,condition))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS price_observations (
+        id INTEGER PRIMARY KEY, offer_id INTEGER NOT NULL REFERENCES manual_offers(id),
+        observed_at INTEGER NOT NULL, price_cents INTEGER CHECK(price_cents IS NULL OR price_cents>=0),
+        shipping_cents INTEGER CHECK(shipping_cents IS NULL OR shipping_cents>=0),
+        availability TEXT NOT NULL CHECK(availability IN ('in_stock','out_of_stock','unknown')),
+        conditional INTEGER CHECK(conditional IS NULL OR conditional IN (0,1)),
+        source TEXT NOT NULL DEFAULT 'manual' CHECK(source='manual'))""")
+    db.execute("CREATE INDEX IF NOT EXISTS observation_offer_time ON price_observations(offer_id,observed_at DESC,id DESC)")
 
 
 def text_value(s, limit=200):

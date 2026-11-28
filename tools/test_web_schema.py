@@ -1,0 +1,156 @@
+"""Central web migration tests: rollback, backup, legacy data, concurrency."""
+import concurrent.futures
+import sqlite3
+import stat
+import tempfile
+import unittest
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import patch
+
+from backup_db import inspect, snapshot
+from manual_prices import init_prices, add_alternative, add_offer, record
+from source_links import init_sources, import_rows
+from store_v2 import connect
+from web_schema import open_web_db
+from wish_lifecycle import init_lifecycle, decide
+from wish_store import open_db, add_wish, add_variant, link
+
+
+class Tests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path=Path(tmp.name)/'db.sqlite'
+
+    def backups(self):
+        return list(self.path.parent.glob('db.sqlite.pre-migration-*.sqlite'))
+
+    def legacy_v1(self):
+        with closing(open_db(self.path)) as db:
+            wid=add_wish(db,'Original','must','research',20000)
+            vid=add_variant(db,'Brand','Model','Variant','4006381333931')
+            link(db,wid,vid)
+
+    def legacy_v2(self):
+        with closing(connect(self.path)) as db:
+            add_wish(db,'Original')
+            with db:
+                db.execute("""CREATE TABLE imported_links(url TEXT PRIMARY KEY,wish_id INTEGER NOT NULL REFERENCES wishes(id),
+                    source TEXT NOT NULL,imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+                db.execute("INSERT INTO imported_links VALUES ('https://shop.example/a',1,'Old','2020-01-01 00:00:00')")
+            init_prices(db)
+            init_lifecycle(db)
+            init_sources(db)
+            vid=add_alternative(db,1,'Brand','Model','Variant')
+            oid=add_offer(db,1,vid,'Shop','https://shop.example/a','new')
+            record(db,1,oid,10000,0,'in_stock',False,100)
+            decide(db,[(1,0)],'discard',now=100)
+
+    def test_fresh_and_reopen(self):
+        for _ in range(2):
+            with closing(open_web_db(self.path)) as db:
+                self.assertEqual(inspect(db),2)
+                self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],1)
+        self.assertEqual(self.backups(),[])
+        self.assertEqual(stat.S_IMODE(self.path.stat().st_mode),0o600)
+
+    def test_v1_backup_before_upgrade(self):
+        self.legacy_v1()
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(tuple(db.execute('SELECT title,target_cents,revision FROM wishes').fetchone()),('Original',20000,0))
+            self.assertEqual(db.execute('SELECT count(*) FROM alternatives').fetchone()[0],1)
+        backup,=self.backups()
+        with closing(sqlite3.connect(backup)) as db:
+            self.assertEqual(inspect(db),1)
+            self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='web_schema'").fetchone())
+            self.assertEqual(db.execute('SELECT title FROM wishes').fetchone()[0],'Original')
+        self.assertEqual(stat.S_IMODE(backup.stat().st_mode),0o600)
+        with closing(open_web_db(self.path)):
+            pass
+        self.assertEqual(len(self.backups()),1)
+
+    def test_legacy_v2_preserves_all_components(self):
+        self.legacy_v2()
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT state FROM wish_lifecycle').fetchone()[0],'discarded')
+            self.assertEqual(db.execute('SELECT count(*) FROM wish_decisions').fetchone()[0],1)
+            self.assertEqual(db.execute('SELECT price_cents FROM price_observations').fetchone()[0],10000)
+            self.assertEqual(tuple(db.execute('SELECT source,imported_at FROM source_evidence').fetchone()),('Old','2020-01-01 00:00:00'))
+            self.assertEqual(db.execute('SELECT revision FROM wishes').fetchone()[0],1)
+        backup,=self.backups()
+        restored=self.path.with_name('restore.sqlite')
+        snapshot(backup,restored)
+        with closing(open_web_db(restored)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM price_observations').fetchone()[0],1)
+
+    def test_backup_failure_aborts_before_ddl(self):
+        self.legacy_v1()
+        with patch('web_schema.snapshot',side_effect=OSError('simulated disk full')):
+            with self.assertRaises(OSError):
+                open_web_db(self.path)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(inspect(db),1)
+            self.assertNotIn('revision',{r[1] for r in db.execute('PRAGMA table_info(wishes)')})
+        self.assertEqual(self.backups(),[])
+
+    def test_rollback_after_ddl_failure(self):
+        self.legacy_v1()
+        with patch('web_schema.init_sources',side_effect=RuntimeError('simulated failure after DDL')):
+            with self.assertRaises(RuntimeError):
+                open_web_db(self.path)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(inspect(db),1)
+            self.assertEqual({r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")},{'wishes','products','variants','alternatives'})
+        self.assertEqual(len(self.backups()),1)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(inspect(db),2)
+
+    def test_concurrent_upgrade_once(self):
+        self.legacy_v1()
+        def run():
+            with closing(open_web_db(self.path)) as db:
+                return db.execute('SELECT version FROM web_schema').fetchone()[0]
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            self.assertEqual(list(pool.map(lambda _:run(),range(4))),[1,1,1,1])
+        self.assertEqual(len(self.backups()),1)
+
+    def test_wal_migration_includes_committed_data(self):
+        self.legacy_v1()
+        with closing(sqlite3.connect(self.path)) as old:
+            old.execute('PRAGMA journal_mode=WAL')
+            old.execute('PRAGMA wal_autocheckpoint=0')
+            with old:
+                old.execute("UPDATE wishes SET notes='committed WAL'")
+            with closing(open_web_db(self.path)) as db:
+                self.assertEqual(db.execute('SELECT notes FROM wishes').fetchone()[0],'committed WAL')
+            backup,=self.backups()
+            with closing(sqlite3.connect(backup)) as db:
+                self.assertEqual(db.execute('SELECT notes FROM wishes').fetchone()[0],'committed WAL')
+
+    def test_future_and_incomplete_schema_rejected(self):
+        self.legacy_v2()
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute('UPDATE price_component SET version=9')
+        with self.assertRaises(ValueError):
+            open_web_db(self.path)
+        self.assertEqual(self.backups(),[])
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute('UPDATE price_component SET version=1')
+            db.execute('DROP TABLE wish_decisions')
+        with self.assertRaises(ValueError):
+            open_web_db(self.path)
+        self.assertEqual(self.backups(),[])
+
+    def test_current_marker_rejects_missing_component(self):
+        with closing(open_web_db(self.path)) as db:
+            with db:
+                db.execute('DROP TABLE source_evidence')
+        with self.assertRaises(ValueError):
+            open_web_db(self.path)
+        with self.assertRaises(ValueError):
+            snapshot(self.path,self.path.with_name('broken.sqlite'))
+
+
+if __name__=='__main__':
+    unittest.main(defaultTest='Tests')
