@@ -85,3 +85,5 @@ C3b.3: einklappbare Kaufhistorie im Vorhabendetail, tatsächlicher Kauf separat 
 C3b.3c: Kaufplanung mit Sollmenge, bereits gekauft, Restmenge und sortierbaren Restkosten; Detail zeigt ursprüngliche Schätzung und Rest. Budgets: Ist-Nettokosten, bekannte Restplanung, erwartete bekannte Gesamtausgaben, rechnerischer Rest und offene Kosten; aktuelle Kategorien-/Projektzuordnung und Kaufmonat/Cashback-Zuordnung erklärt. Keine Budgetfreigabe bei offenen Kosten.
 
 Zwischenreview: serverseitige Überlastantwort HTTP 503 mit Retry-After, keine aufdringlichen Statusmeldungen. Reale Browser-/Mobil-/Tastaturabnahme weiterhin offen; UI-Leitfaden bleibt maßgeblich.
+
+Importvorschau (Etappe 27.4): Ein Konflikt mit einer anderen URL gleicher unbestätigter Portal-Kennung nennt die frühere manuelle Entfernung bzw. das inaktive Vorhaben und verlinkt die betroffenen Vorhaben. Allgemeiner Import überspringt den Eintrag; direkte Zuordnung ist eine ausdrückliche Entscheidung, keine Reaktivierung. Veränderte Konflikte erzwingen eine neue Vorschau; Journal vermerkt mehrdeutig übersprungen. Keine praktische Browserabnahme.
