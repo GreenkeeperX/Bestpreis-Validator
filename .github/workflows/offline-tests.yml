@@ -28,3 +28,4 @@ jobs:
       - run: python tools/store_v2.py test
       - run: python tools/review_v2.py
       - run: python tools/test_web_preview.py
+      - run: python tools/test_manual_prices.py
