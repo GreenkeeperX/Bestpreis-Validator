@@ -122,12 +122,49 @@ def inspect(db):
     return version
 
 
-def snapshot(source, destination, *, max_bytes=None, timeout=None):
-    source, destination = check_database(source), Path(destination).absolute()
-    private_parent(destination)
+def require_unused_destination(destination):
     for candidate in (destination, *(Path(str(destination)+suffix) for suffix in SIDECARS)):
         if candidate.exists() or candidate.is_symlink():
             raise FileExistsError('destination or SQLite sidecar already exists')
+
+
+def publish_snapshot(name,destination):
+    # Trusted same-user directory, same filesystem, no overwrite. Remove the
+    # temporary link BEFORE syncing the directory so a successful publication
+    # has both durable name and a single link. No claim of protection against
+    # another same-user process racing individual path operations.
+    require_unused_destination(destination)
+    dirfd=os.open(destination.parent,os.O_RDONLY|os.O_DIRECTORY)
+    linked=False
+    try:
+        identity=os.stat(name,follow_symlinks=False)
+        os.link(name,destination)
+        linked=True
+        os.unlink(name)
+        os.fsync(dirfd)
+    except BaseException:
+        if linked:
+            # A failed publication may be visible briefly. Roll back only our
+            # own inode, never a pre-existing or replaced destination.
+            try:
+                try:
+                    current=destination.lstat()
+                except FileNotFoundError:
+                    current=None
+                if current is not None and (current.st_dev,current.st_ino)==(identity.st_dev,identity.st_ino):
+                    destination.unlink()
+                    os.fsync(dirfd)
+            except OSError:
+                raise OSError('snapshot publication failed; destination durability or cleanup uncertain') from None
+        raise
+    finally:
+        os.close(dirfd)
+
+
+def snapshot(source, destination, *, max_bytes=None, timeout=None):
+    source, destination = check_database(source), Path(destination).absolute()
+    private_parent(destination)
+    require_unused_destination(destination)
     # The directory must already exist and be trusted by the local operator.
     fd, name = tempfile.mkstemp(prefix='.bpv-',suffix='.sqlite',dir=destination.parent)
     os.close(fd)
@@ -160,16 +197,13 @@ def snapshot(source, destination, *, max_bytes=None, timeout=None):
             raise ValueError('snapshot size limit')
         with open(name,'rb') as f:
             os.fsync(f.fileno())
-        # Atomic no-overwrite publish (same filesystem, Linux).
-        os.link(name,destination)
-        dirfd=os.open(destination.parent,os.O_RDONLY|os.O_DIRECTORY)
-        try:
-            os.fsync(dirfd)
-        finally:
-            os.close(dirfd)
+        publish_snapshot(name,destination)
         return destination
     finally:
-        os.unlink(name)
+        try:
+            os.unlink(name)
+        except FileNotFoundError:
+            pass
 
 
 def main():

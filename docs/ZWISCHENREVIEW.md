@@ -249,3 +249,16 @@ Prüftiefe: web_schema.py, backup_db.py und test_web_schema.py (Basis 4098a10), 
 | web_schema, backup_db, test_web_schema | 9222b62 | historische Layouts, Preflight, Migration/Snapshot und injizierte Fehler | R30/R29/R06 | eingereicht; CI offen |
 
 Synthetische Fixtures für Web 1–14 entstehen durch Entfernen späterer Komponenten vom aktuellen vertrauenswürdigen Schema. Das prüft die vorgesehenen additiven Layouts, ersetzt nicht reale historische Originaldateien oder unabhängige Abnahme. Keine Versionsänderung; abweichendes DDL (auch benutzerdefinierte persistente Objekte) wird konservativ abgewiesen. Keine vollständige lokale Ausführung.
+
+## 27.9c.4 – R31/R32
+
+| ID | Prio | Befund / Maßnahme |
+|---|---|---|
+| R31 | P1 | Automatische Pre-Migration-Snapshots hatten anders als GUI-Backups keine Größen-/Zeit-/Anzahlgrenzen. Unter bestehendem Writer-Lock je Datenbank 128 MiB, 30 s und höchstens 30 Kopien (auch ungültige passende Einträge zählen); bei Überschreitung vor DDL abbrechen. Keine automatische Pruning-/Löschlogik. |
+| R32 | P1 | Nach erfolgreichem Hardlink und fehlgeschlagenem Verzeichnis-fsync blieb ein sichtbares Ziel trotz Fehler; temporärer Link wurde erst nach fsync entfernt. Ziel und Sidecars unmittelbar vor Publikation erneut prüfen, temporären Link vor Verzeichnis-fsync entfernen, bei Fehler nur eigenen Inode zurücknehmen und erneut syncen; ungewisse Bereinigung melden. Kein Überschreiben fremder Zieldateien. |
+
+| Datei | Basis | Prüftiefe | Befund | Status |
+|---|---|---|---|---|
+| web_schema, backup_db, test_web_schema, test_backup_now | 7970d2f | Migrationsgrenzen, Snapshot-Publikation, injizierte Fehler/Races | R31/R32/R06/R17 | eingereicht, CI offen |
+
+Grenzen konservativ entsprechend GUI-Backups gewählt, keine Leistungszusage auf schwacher Hardware. Testfehler sind injiziert, kein reales ENOSPC oder SIGKILL. Prozessabbruch zwischen Link/Unlink und Verzeichnis-fsync kann private verwaiste Einträge hinterlassen; manuelle Untersuchung statt automatischer Bereinigung. Größere Datenbanken benötigen einen separat geprüften Upgradepfad. Kein Schemawechsel.

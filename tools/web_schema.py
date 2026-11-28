@@ -46,6 +46,9 @@ V13_COMPLETE=V12_COMPLETE | OFFER_AUDIT_TABLES
 V14_COMPLETE=V13_COMPLETE | PURCHASE_REPLACEMENT_TABLES
 COMPLETE=V14_COMPLETE | VARIANT_AUDIT_TABLES
 WEB_VERSION=15
+MIGRATION_MAX_BYTES=128*1024*1024
+MIGRATION_MAX_FILES=30
+MIGRATION_TIMEOUT=30
 
 # Keep the trusted reference independent of the migration's injectable call sites.
 _REFERENCE_INITIALIZERS={fn.__name__:fn for fn in (
@@ -201,6 +204,20 @@ def check_current_schema(db):
     check_schema_structure(db,2,COMPLETE)
 
 
+def migration_snapshot(path):
+    # Called under the database writer lock: only one migration of this file
+    # can reserve a new snapshot. Count even invalid entries; never prune.
+    pattern=re.compile(re.escape(path.name)+r'\.pre-migration-[0-9a-f]{16}\.sqlite')
+    count=0
+    for entry in path.parent.iterdir():
+        if pattern.fullmatch(entry.name):
+            count+=1
+            if count>=MIGRATION_MAX_FILES:
+                raise ValueError('migration backup limit; archive old copies explicitly')
+    destination=path.with_name(path.name+'.pre-migration-'+secrets.token_hex(8)+'.sqlite')
+    return snapshot(path,destination,max_bytes=MIGRATION_MAX_BYTES,timeout=MIGRATION_TIMEOUT)
+
+
 def open_web_db(path):
     path=prepare_database(path)
     db=sqlite3.connect(path,timeout=10)
@@ -229,8 +246,7 @@ def open_web_db(path):
             if version!=0:
                 # Back up even an already complete legacy v2 web database before
                 # adding the new marker. No writes have occurred yet.
-                destination=path.with_name(path.name+'.pre-migration-'+secrets.token_hex(8)+'.sqlite')
-                snapshot(path,destination)
+                migration_snapshot(path)
             apply_schema(db,version,marker)
             check_layout(db,2,table_names(db))
             inspect(db)

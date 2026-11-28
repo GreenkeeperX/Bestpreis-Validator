@@ -262,3 +262,5 @@ Etappe 27.9b.1: Übergabe-Head 09ed3e226d6fdabad2946dd533c404fb21470238, [CI 461
 27.9c.1 CI 46162649665 bestätigt: 277 Python + 5 Node je Matrixlauf, 564 Ausführungen. 27.9c.2 CI 46162806472 bestätigt: 279 + 5, 568 Ausführungen. Jeweils beide Joblogs geprüft.
 
 27.9c.3 R30: drei neue Testmethoden, darunter synthetische Migration und Snapshot aller Web-Marker 1–14, Ablehnung geänderter Altstrukturen vor Sicherung und DDL, und isolierte Migrationsfehlerinjektion bei leerem Referenzcache. Erwartet 282 Python + 5 Node je Matrixlauf; CI ausstehend. Keine lokalen Volltests oder reale historische Bestände geprüft.
+
+27.9c.4 R31/R32: drei neue Testmethoden für Migrationsgrößen-, Zeit- und Anzahlgrenzen mit unverändertem Altbestand; Datei-/Verzeichnis-fsync- und Linkfehler, konkurrierende Zieldatei, neu aufgetauchtes Sidecar vor Veröffentlichung, erfolgreicher Snapshot mit genau einem Link. Erwartet 285 Python + 5 Node je Matrixlauf; CI ausstehend. Injizierte Fehler, kein echter voller Datenträger oder Prozessabbruch; keine lokale Vollausführung.

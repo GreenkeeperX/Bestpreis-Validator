@@ -173,6 +173,33 @@ class Tests(unittest.TestCase):
             self.assertNotIn('revision',{r[1] for r in db.execute('PRAGMA table_info(wishes)')})
         self.assertEqual(self.backups(),[])
 
+    def test_migration_snapshot_limits_preserve_old_database(self):
+        self.legacy_v1()
+        before=self.path.read_bytes()
+        with patch('web_schema.MIGRATION_MAX_BYTES',1):
+            with self.assertRaisesRegex(ValueError,'snapshot size limit'):
+                open_web_db(self.path)
+        self.assertEqual(self.backups(),[])
+        with patch('web_schema.MIGRATION_TIMEOUT',0):
+            with self.assertRaises((TimeoutError,sqlite3.OperationalError)):
+                open_web_db(self.path)
+        self.assertEqual(self.backups(),[])
+        old=self.path.with_name(self.path.name+'.pre-migration-'+'a'*16+'.sqlite')
+        snapshot(self.path,old)
+        old_bytes=old.read_bytes()
+        with patch('web_schema.MIGRATION_MAX_FILES',1):
+            with self.assertRaisesRegex(ValueError,'migration backup limit'):
+                open_web_db(self.path)
+        self.assertEqual(self.path.read_bytes(),before)
+        self.assertEqual(old.read_bytes(),old_bytes)
+        self.assertEqual(self.backups(),[old])
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(inspect(db),1)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(inspect(db),2)
+        self.assertEqual(len(self.backups()),2)
+        self.assertEqual(old.read_bytes(),old_bytes)
+
     def test_rollback_after_ddl_failure(self):
         self.legacy_v1()
         with patch('web_schema.init_sources',side_effect=RuntimeError('simulated failure after DDL')):

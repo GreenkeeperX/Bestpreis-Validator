@@ -189,3 +189,5 @@ R27: direkte IDs und erwartete Revisionen vor Mutation prüfen, auch wenn HTTP b
 R29: Versionsmarker durch Strukturprüfung ergänzen. Für SQLite-Projekte vertrauenswürdige DDL-Referenz oder explizite strukturierte Signatur (Tabellen, Spalten, FK, CHECK, Indizes, Trigger) prüfen; für JSON-Projekte analog erwartete Schema-/Version-/Invariantenprüfung. Vor striktem Einsatz alte echte Bestände und Kosten messen; keine stillschweigende Reparatur, kein Pflichtkern.
 
 R30: Strukturprüfung vor Migration/Sicherung auch auf historische Layouts anwenden; erwartete Signaturen aus vertrauenswürdiger DDL bzw. versionierten Schemas ableiten. Synthetische Fixtures durch additive Schema-Subsets ersetzen keine echten alten Dateien; insbesondere beim Pokédex und Buch-Radar prüfen, ohne einen gemeinsamen Pflichtkern einzuführen.
+
+R31/R32: Pre-Migration-Backups ebenfalls begrenzen, niemals still löschen; Veröffentlichung mit Datei-/Verzeichnis-fsync, no-overwrite und Fehler-/Inodeprüfung testen. Für SQLite-Projekte und JSON-Dateiersatz der Geschwisterprojekte jeweils separat bewerten; echte Strom-/Platten-/Crashfälle nicht durch bloße Mock-Tests als erledigt markieren.
