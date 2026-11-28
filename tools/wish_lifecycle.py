@@ -162,21 +162,47 @@ def list_wishes(db, *, archived=False, review=False, search='', intent='', sort=
         extra=",(SELECT o.name FROM wish_labels x JOIN organization_labels o ON o.id=x.label_id WHERE x.wish_id=w.id AND x.kind='category') AS category_name,(SELECT o.name FROM wish_labels x JOIN organization_labels o ON o.id=x.label_id WHERE x.wish_id=w.id AND x.kind='project') AS project_name"
     if reminders:
         extra+=',r.due_date AS reminder_date'
+    group_fields=''
     group_order=''
     if group_by:
         group_key=sorts[group_by]
         group_id=f"(SELECT x.label_id FROM wish_labels x WHERE x.wish_id=w.id AND x.kind='{group_by}')"
-        extra+=f',COUNT(*) OVER (PARTITION BY {group_key}) AS group_count,{group_id} AS group_id'
-        group_order=f'({group_key} IS NULL),{group_key} ASC,'
+        extra+=f',c.group_count AS group_count,{group_id} AS group_id'
+        group_fields=f',{group_key} AS group_value,COUNT(*) OVER (PARTITION BY {group_key}) AS group_count'
+        group_order='(group_value IS NULL),group_value ASC,'
     join=' LEFT JOIN wish_reminders r ON r.wish_id=w.id' if reminders else ''
     expr=sorts[sort]
     if sort=='title':
         expr='casefold(w.title)'
-    return db.execute(f"""SELECT w.*,COALESCE(l.state,'active') AS lifecycle,l.priority,l.reviewed_at,
-        (SELECT MIN(b.price_cents+b.shipping_cents) FROM alternatives a
+    price=f"""(SELECT MIN(b.price_cents+b.shipping_cents) FROM alternatives a
          JOIN manual_offers o ON o.variant_id=a.variant_id
          JOIN price_observations b ON b.id=(SELECT q.id FROM price_observations q WHERE q.offer_id=o.id AND {included('q')} ORDER BY q.observed_at DESC,q.id DESC LIMIT 1)
          WHERE a.wish_id=w.id AND {variant_included('a')} AND {offer_state('o')}='active' AND o.condition='new' AND b.availability='in_stock' AND b.conditional=0
-         AND b.price_cents IS NOT NULL AND b.shipping_cents IS NOT NULL AND b.observed_at BETWEEN ? AND ?) AS current_price{extra}
-        FROM wishes w LEFT JOIN wish_lifecycle l ON l.wish_id=w.id{join} WHERE {' AND '.join(where)}
-        ORDER BY {group_order}({expr} IS NULL),{expr} {direction},w.id DESC LIMIT 51 OFFSET ?""",(now-86400,now,*args,offset)).fetchall()
+         AND b.price_cents IS NOT NULL AND b.shipping_cents IS NOT NULL AND b.observed_at BETWEEN ? AND ?)"""
+    source=f"FROM wishes w LEFT JOIN wish_lifecycle l ON l.wish_id=w.id{join}"
+    filtered=f"{source} WHERE {' AND '.join(where)}"
+    # Materialize at most 51 page IDs before computing display-only prices.
+    # Price sorting is different: compute the complete filtered price key once.
+    # SQLite >=3.35 supports MATERIALIZED (Python 3.12/3.13 CI).
+    order=f"{group_order}"+('' if sort=='id' else '(sort_value IS NULL),')+f"sort_value {direction},page_id DESC"
+    if sort=='price':
+        cte=f"""candidates AS MATERIALIZED (
+            SELECT w.id AS page_id,{price} AS sort_value{group_fields} {filtered}
+        ), selected AS MATERIALIZED (
+            SELECT * FROM candidates ORDER BY {order} LIMIT 51 OFFSET ?
+        )"""
+        display_price='c.sort_value'
+        params=(now-86400,now,*args,offset)
+    else:
+        cte=f"""selected AS MATERIALIZED (
+            SELECT w.id AS page_id,{expr} AS sort_value{group_fields} {filtered}
+            ORDER BY {order} LIMIT 51 OFFSET ?
+        )"""
+        display_price=price
+        params=(*args,offset,now-86400,now)
+    return db.execute(f"""WITH {cte}
+        SELECT w.*,COALESCE(l.state,'active') AS lifecycle,l.priority,l.reviewed_at,
+        {display_price} AS current_price{extra}
+        FROM selected c JOIN wishes w ON w.id=c.page_id
+        LEFT JOIN wish_lifecycle l ON l.wish_id=w.id{join}
+        ORDER BY {order}""",params).fetchall()

@@ -86,6 +86,45 @@ class Tests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 list_wishes(db,sort='w.id;DROP TABLE wishes')
 
+    def test_page_price_sort_and_filtered_groups(self):
+        import organization as org
+        from manual_prices import change_observation,change_offer_state
+        now=100000
+        with closing(open_web_db(self.path)) as db:
+            with db:
+                db.executemany("INSERT INTO wishes(title,intent,research) VALUES (?,'want','idea')",
+                               [(f'Item {i:03}',) for i in range(62)])
+            group=org.create(db,'category','A')
+            for wid in range(1,61):
+                org.assign(db,wid,0,group,None,[])
+            for wid,price in ((1,100),(2,200),(3,200),(61,50),(62,300)):
+                vid=add_alternative(db,wid,'Brand',f'Model {wid}','Standard')
+                oid=add_offer(db,wid,vid,'Shop',f'https://shop.example/{wid}','new')
+                record(db,wid,oid,price,0,'in_stock',False,now)
+                if wid==2:
+                    bad=record(db,wid,oid,1,0,'in_stock',False,now)
+                    change_observation(db,wid,bad,0,True,'Wrong')
+                if wid==62:
+                    change_offer_state(db,wid,oid,0,'paused','Pause')
+            before=list(db.iterdump())
+            for direction,expected in [('asc',[61,1,3,2]),('desc',[3,2,1,61])]:
+                rows=list_wishes(db,organization=True,sort='price',direction=direction,now=now)
+                self.assertEqual([r['id'] for r in rows[:4]],expected)
+                self.assertIsNone(rows[4]['current_price'])
+                self.assertEqual([r['id'] for r in rows[4:]],sorted([r['id'] for r in rows[4:]],reverse=True))
+            args=dict(organization=True,group_by='category',sort='price',direction='asc',now=now)
+            first=list_wishes(db,**args)
+            second=list_wishes(db,**args,offset=50)
+            self.assertEqual([r['id'] for r in first[:3]],[1,3,2])
+            self.assertTrue(all(r['group_count']==60 for r in first))
+            self.assertEqual([r['id'] for r in second[-2:]],[61,62])
+            self.assertTrue(all(r['group_count']==2 for r in second[-2:]))
+            for sort in ('id','title','category','target','priority'):
+                rows=list_wishes(db,organization=True,sort=sort,now=now)
+                expected_prices={1:100,2:200,3:200,61:50}
+                self.assertTrue(all(r['current_price']==expected_prices.get(r['id']) for r in rows))
+            self.assertEqual(list(db.iterdump()),before)
+
     def test_price_and_now_exclusion(self):
         with closing(open_web_db(self.path)) as db:
             import_rows(db,[('https://shop.example/a','A','Test')])

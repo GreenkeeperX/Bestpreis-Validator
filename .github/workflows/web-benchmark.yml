@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - tools/benchmark_web.py
+      - tools/benchmark_list.py
       - tools/web_*.py
       - tools/manual_prices.py
       - tools/wish_lifecycle.py
@@ -20,7 +21,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python tools/benchmark_web.py --repeat 3
+      - name: Compare list SQL against fixed pre-optimization commit
+        run: |
+          git show 3aa13d42725e451a17cceeff81c20466363b9dc9:tools/wish_lifecycle.py > "$RUNNER_TEMP/reference_lifecycle.py"
+          python tools/benchmark_list.py --reference "$RUNNER_TEMP/reference_lifecycle.py"

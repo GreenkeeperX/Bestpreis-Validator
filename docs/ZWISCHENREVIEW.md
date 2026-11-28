@@ -386,3 +386,9 @@ Benchmark tools/benchmark_web.py: ausschließlich synthetische private Temp-DB, 
 ## 29.1a – R06/R17/R20/R05
 
 28.2b.4 CI 46174403566 bestätigt, 304 Python + 5 Node je Matrixlauf, beide Logs geprüft. 29.1a (vorgezogen): Dockerfile, .dockerignore-Positivliste, Compose mit UID/GID 10001, read-only Root-FS, network_mode none, keine Ports, keine Capabilities, no-new-privileges, benanntes privates Volume, vorläufig 384 MiB/64 PIDs. HTTP-Liveness /healthz nach Host-Prüfung ohne DB-Open; keine Readiness/Sicherungsaussage. CI prüft Build, Isolation, Dateirechte, synthetischen POST und Persistenz nach Recreate; nur CI-Wegwerfvolume wird gelöscht. Neue HTTP-Regression, erwartete 305 Python + 5 Node je Matrixlauf. Kein Docker-Lauf auf hq, keine LAN-Freigabe, keine Zielhardwaremessung. Basisimage noch nicht digest-gepinnt, graceful stop/Update/Rollback offen. CI ausstehend.
+
+29.1a CI 46175741201 (305 Python + 5 Node je Matrixlauf, 620 Ausführungen) und Container-Smoke 46175741132 erfolgreich, drei Joblogs geprüft. Benchmark 46175734537 erfolgreich. hq-Abnahme offen.
+
+## 28.3a – R05
+
+28.3a: materialisierte Auswahl von max. 51 Seiten-IDs vor Anzeige-Preisberechnung für Nicht-Preis-Sortierung; Preissortierung berechnet vollständigen gefilterten Preis-Schlüssel einmal in schmalem materialisiertem CTE. Filter, Gruppenanzahl vor Pagination, unbekannt zuletzt, ID-Tie-breaker und Preisregeln erhalten; keine Schemaänderung. Neue Regression für Gleichpreise, ausgeschlossene/pausierte Beobachtungen, Gruppenzahlen und Seiten. Kontrollierter SQL-Vergleich auf identischer synthetischer DB mit festem Referenzcommit 3aa13d4: 8 Ansichten × 4 Größen, exakte Zeilenparität, EXPLAIN QUERY PLAN, ungefähre SQLite-VM-Schritte (1000er Takt), Median nach Warmup. Reihenfolge Referenz→neu, keine randomisierte Zeitmessung. CI/Messwerte offen. Preis-Sortierung materialisiert alle gefilterten IDs/Preis-/Gruppenschlüssel; mögliche Mehrkosten messen.
