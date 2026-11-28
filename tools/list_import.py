@@ -9,9 +9,10 @@ from html.parser import HTMLParser
 from pathlib import PurePath
 
 from source_links import checked_url
+from portal_links import PORTALS, portal_url
 
-LIMIT = 100
-MAX_FILE = 100000
+LIMIT = 2000
+MAX_FILE = 1000000
 FORM_FIELDS = {'csrf','source','mode','target_id','target_revision','file'}
 
 
@@ -41,7 +42,7 @@ def read_upload(content_type, body):
         if name=='file':
             filename=part.get_filename()
             if not filename or not 0<len(payload)<=MAX_FILE:
-                raise ImportInputError('Datei fehlt oder überschreitet 100.000 Bytes.')
+                raise ImportInputError('Datei fehlt oder überschreitet 1.000.000 Bytes.')
             suffix=PurePath(filename).suffix.lower()
             data=payload
         else:
@@ -53,9 +54,13 @@ def read_upload(content_type, body):
     if not {'csrf','source','mode'} <= fields.keys() or ('target_id' in fields)!=('target_revision' in fields):
         raise ImportInputError('Upload-Felder fehlen.')
     formats={'.txt':'urls','.csv':'csv','.json':'json','.html':'bookmarks','.htm':'bookmarks'}
-    if fields['mode']!='auto' and fields['mode']!=formats[suffix]:
+    mode=fields['mode']
+    if suffix in ('.html','.htm') and mode.startswith('portal_') and mode[7:] in PORTALS:
+        pass
+    elif mode in ('auto',formats[suffix]):
+        fields['mode']=formats[suffix]
+    else:
         raise ImportInputError('Dateiendung und gewähltes Format passen nicht zusammen.')
-    fields['mode']=formats[suffix]
     fields['raw']=data.decode('utf-8-sig')
     return fields
 
@@ -96,7 +101,7 @@ class Bookmarks(HTMLParser):
             self.rows.append((url,''.join(title)))
             self.current=None
             if len(self.rows)>LIMIT:
-                raise ImportInputError('Höchstens 100 Listeneinträge pro Import; Datei zuvor aufteilen.')
+                raise ImportInputError('Höchstens 2.000 Listeneinträge pro Import; Datei zuvor aufteilen.')
 
 
 def unique_object(pairs):
@@ -112,7 +117,7 @@ def parse_list(raw, mode, source):
     """Return validated rows and visible counters. Strict except unsupported bookmark links."""
     source=source.strip()
     if not source or len(source)>100 or len(raw.encode('utf-8'))>MAX_FILE:
-        raise ImportInputError('Quelle fehlt oder Eingabe überschreitet 100.000 Bytes.')
+        raise ImportInputError('Quelle fehlt oder Eingabe überschreitet 1.000.000 Bytes.')
     raw=raw.lstrip('\ufeff')
     if mode=='csv':
         # Both German spreadsheet semicolon and standard comma delimiters.
@@ -127,7 +132,7 @@ def parse_list(raw, mode, source):
                 raise ImportInputError('Ungültige CSV-Zeile.')
             rows.append((r['url'],r.get('title') or ''))
             if len(rows)>LIMIT:
-                raise ImportInputError('Höchstens 100 Listeneinträge pro Import; Datei zuvor aufteilen.')
+                raise ImportInputError('Höchstens 2.000 Listeneinträge pro Import; Datei zuvor aufteilen.')
     elif mode=='urls':
         rows=[(line,'') for line in raw.splitlines() if line.strip()]
     elif mode=='json':
@@ -142,28 +147,34 @@ def parse_list(raw, mode, source):
             if not isinstance(r,dict) or set(r) not in ({'url'},{'url','title'}) or any(not isinstance(v,str) for v in r.values()):
                 raise ImportInputError('JSON benötigt eine Liste aus Objekten mit url und optional title.')
             rows.append((r['url'],r.get('title','')))
-    elif mode=='bookmarks':
+    elif mode=='bookmarks' or (mode.startswith('portal_') and mode[7:] in PORTALS):
         parser=Bookmarks()
         parser.feed(raw)
         parser.close()
-        if not parser.declared or parser.current is not None or parser.inert:
-            raise ImportInputError('Nur vollständige Netscape-Lesezeichenexporte (Firefox/Chromium) unterstützt.')
+        if (mode=='bookmarks' and not parser.declared) or parser.current is not None or parser.inert:
+            raise ImportInputError('Ungültiger HTML-Ausschnitt oder Lesezeichenexport.')
         rows=parser.rows
     else:
         raise ImportInputError('Unbekanntes Importformat.')
     if not 1<=len(rows)<=LIMIT:
-        raise ImportInputError('1 bis 100 Listeneinträge pro Import; größere Dateien zuvor aufteilen.')
+        raise ImportInputError('1 bis 2.000 Listeneinträge pro Import; größere Dateien zuvor aufteilen.')
     result=[]
     seen=set()
     rejected=duplicates=0
     for url,title in rows:
-        try:
-            url=checked_url(url or '')
-        except ValueError:
-            if mode!='bookmarks':
-                raise ImportInputError('Ungültige HTTP(S)-URL; Import abgebrochen.') from None
-            rejected+=1
-            continue
+        if mode.startswith('portal_'):
+            url=portal_url(url,mode[7:])
+            if url is None:
+                rejected+=1
+                continue
+        else:
+            try:
+                url=checked_url(url or '')
+            except ValueError:
+                if mode!='bookmarks':
+                    raise ImportInputError('Ungültige HTTP(S)-URL; Import abgebrochen.') from None
+                rejected+=1
+                continue
         title=title.strip() or url
         if len(title)>2048:
             raise ImportInputError('Titel zu lang.')

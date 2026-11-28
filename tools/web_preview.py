@@ -18,6 +18,8 @@ from source_registry import SOURCES, STATUSES, check_source, sample_summary
 from wish_store import add_wish
 from source_links import checked_url, plan_import, import_rows
 from list_import import parse_list, read_upload, ImportInputError
+from portal_links import product_key, key_label
+from collections import Counter
 from wish_lifecycle import list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
 from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
 
@@ -25,6 +27,8 @@ INTENTS = {'must':'Muss ich kaufen','want':'Möchte ich kaufen','maybe':'Eventue
 RESEARCH = {'idea':'Kaufidee','research':'Recherche offen','shortlist':'Engere Auswahl','decided':'Entschieden'}
 LIMIT = 100
 MAX_BODY = 262144
+MAX_IMPORT_BODY = 3100000
+IMPORT_PAGE = 100
 
 
 def parse_import(raw, mode, source):
@@ -146,11 +150,11 @@ def import_form(token, wish=None):
         target=f'<input type="hidden" name="target_id" value="{wish["id"]}"><input type="hidden" name="target_revision" value="{wish["revision"]}">'
     common=f'<input type="hidden" name="csrf" value="{token}">{target}<label>Quelle / Liste<input type="text" name="source" value="Linksammlung" required maxlength="100"></label>'
     return (f'<details open><summary>Text einfügen</summary><form class="panel" method="post" action="/preview">{common}'
-            '<label>Format<select name="mode"><option value="urls">Eine URL pro Zeile</option><option value="csv">CSV: title,url</option><option value="json">JSON: Liste mit url, title</option><option value="bookmarks">Browser-Lesezeichen (HTML)</option></select></label>'
+            '<label>Format<select name="mode"><option value="urls">Eine URL pro Zeile</option><option value="csv">CSV: title,url</option><option value="json">JSON: Liste mit url, title</option><option value="bookmarks">Browser-Lesezeichen (HTML)</option><option value="portal_geizhals">Geizhals: ausgewählte HTML-Links</option><option value="portal_idealo">Idealo: ausgewählte HTML-Links</option><option value="portal_amazon">Amazon: ausgewählte HTML-Links</option></select></label>'
             '<label>Daten<textarea name="raw" required></textarea></label><button>Vorschau</button></form></details>'
             f'<details><summary>Lokale Datei einlesen</summary><form class="panel" method="post" action="/preview-file" enctype="multipart/form-data">{common}'
-            '<input type="hidden" name="mode" value="auto"><label>Datei<input type="file" name="file" accept=".txt,.csv,.json,.html,.htm" required></label><button>Dateivorschau</button></form></details>'
-            '<small>Nur UTF-8; TXT, CSV, JSON und Netscape-Lesezeichenexport. Maximal 100.000 Bytes und 100 Listeneinträge, größere Dateien vorher aufteilen. Keine Webseitenabrufe. Dateiinhalte bleiben lokal; nur bestätigte Links und Herkunft werden gespeichert.</small>')
+            '<label>Format<select name="mode"><option value="auto">Automatisch (HTML = Lesezeichen)</option><option value="portal_geizhals">Geizhals HTML</option><option value="portal_idealo">Idealo HTML</option><option value="portal_amazon">Amazon HTML</option></select></label><label>Datei<input type="file" name="file" accept=".txt,.csv,.json,.html,.htm" required></label><button>Dateivorschau</button></form></details>'
+            '<small>Nur UTF-8; TXT, CSV, JSON und Netscape-Lesezeichenexport. Maximal 1.000.000 Bytes und 2.000 Listeneinträge, je 100 Links pro Vorschauseite. Direkte Zuordnung zu einem Vorhaben maximal 100 eindeutige Links. Nur selbst ausgewählte Produktlinks, keine Kontoarchive, Cookies oder vollständigen privaten Webseiten. Keine Webseitenabrufe. Dateiinhalte bleiben lokal; nur bestätigte Links und Herkunft werden gespeichert.</small>')
 
 
 def wish_table(db,rows,token,params):
@@ -216,6 +220,49 @@ def make_server(path,port=0):
     token = secrets.token_urlsafe(32)
     previews = {}
     lock = threading.Lock()
+
+    def preview_page(db, rows, stats, target, offset=0, progress=(0,0,0), notice=''):
+        page_rows=rows[offset:offset+IMPORT_PAGE]
+        planned=plan_import(db,page_rows,target)
+        key=secrets.token_urlsafe(24)
+        with lock:
+            # Bound total retained batches. Never store the original uploaded HTML.
+            if len(previews)>=4:
+                previews.pop(next(iter(previews)))
+            previews[key]=(rows,stats,target,offset,progress,planned)
+        body='<h2>Importvorschau</h2>'
+        if notice:
+            body+=f'<p>{esc(notice)}</p>'
+        body+=f'<p>{stats["total"]} Listeneinträge · {len(rows)} gültige eindeutige Links · {stats["duplicates"]} doppelte · {stats["rejected"]} abgewiesene Links.</p>'
+        body+=f'<p>Einträge {offset+1}–{offset+len(page_rows)} von {len(rows)} · {progress[0]} neu, {progress[1]} ohne neues Vorhaben, {progress[2]} übersprungen.</p>'
+        if target is not None:
+            chosen=db.execute('SELECT title FROM wishes WHERE id=?',(target[0],)).fetchone()
+            body+=f'<p>Explizite Zuordnung zu #{target[0]}: {esc(chosen[0])}. Andere Zuordnungen bleiben erhalten.</p>'
+        keys=Counter(product_key(r[0]) for r in rows)
+        for (url,title,source),owners in zip(page_rows,planned):
+            if target is not None:
+                status='Zuordnen / Herkunft ergänzen'
+                if any(o[0]!=target[0] for o in owners):
+                    status+=' · Konflikt: URL auch anderen Vorhaben zugeordnet; keine Zusammenführung'
+            elif len(owners)>1:
+                status='Mehrdeutig – wird übersprungen; bitte über ein konkretes Vorhaben zuordnen'
+            elif owners:
+                status='Bereits importiert – Herkunft ggf. ergänzen'
+            else:
+                status='Neu – neues Vorhaben'
+            body+=f'<article>{esc(title)}<p>{esc(url)}</p><small>{esc(source)} · {esc(status)}</small>'
+            identity=product_key(url)
+            if identity:
+                body+=f'<p><small>{esc(key_label(url))}</small></p>'
+                if keys[identity]>1:
+                    body+='<p>Gleiche Portal-Kennung in mehreren unterschiedlichen URLs dieser Liste – manuell prüfen; keine automatische Zusammenführung.</p>'
+            for wid,rev,name,archived,state in owners:
+                body+=f'<p><a href="/wish?id={wid}">#{wid} {esc(name)}</a> · {STATES[state]}{" · Archiviert" if archived else ""}</p>'
+            body+='</article>'
+        body+=f'<form method="post" action="/commit"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="key" value="{key}"><button>Import bestätigen (diese Seite)</button></form>'
+        for action,label in [("/import-skip","Diese Seite überspringen"),("/import-cancel","Rest abbrechen")]:
+            body+=f'<form method="post" action="{action}"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="key" value="{key}"><button>{label}</button></form>'
+        return body
 
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
@@ -283,6 +330,8 @@ def make_server(path,port=0):
                         body+='<details><summary>Quellenlinks und Herkunft</summary>'
                         for l in links[:50]:
                             body+=f'<p>Quelle: {esc(l["source"])} · {source_link(l["url"],l["url"])} · {esc(l["imported_at"])} UTC</p>'
+                            if key_label(l['url']):
+                                body+=f'<small>{esc(key_label(l["url"]))}</small>'
                         if link_offset:
                             body+=f'<a href="/wish?id={wid}&amp;link_offset={max(0,link_offset-50)}">Vorherige Quellen</a> '
                         if len(links)>50:
@@ -334,7 +383,8 @@ def make_server(path,port=0):
                 if self.headers.get_all('Transfer-Encoding') or len(self.headers.get_all('Content-Length',[]))!=1:
                     return self.reply('Ungültige Anfrage',400)
                 n=int(self.headers.get('Content-Length','0'))
-                if not 0<n<=MAX_BODY:
+                limit=MAX_IMPORT_BODY if self.path in ('/preview','/preview-file') else MAX_BODY
+                if not 0<n<=limit:
                     return self.reply('Ungültige Anfrage oder Größenlimit',400)
                 kind=self.headers.get_content_type()
                 if self.path=='/preview-file' and kind=='multipart/form-data':
@@ -399,52 +449,42 @@ def make_server(path,port=0):
                     if self.path in ('/preview','/preview-file'):
                         rows,stats=parse_list(f['raw'],f['mode'],f['source'])
                         target=(int(f['target_id']),int(f['target_revision'])) if 'target_id' in f else None
-                        planned=plan_import(db,rows,target)
-                        key=secrets.token_urlsafe(24)
-                        with lock:
-                            # Bound in-memory previews; no private raw data written to logs.
-                            if len(previews)>=10:
-                                previews.pop(next(iter(previews)))
-                            previews[key]=(rows,target,planned)
-                        body='<h2>Importvorschau</h2>'
-                        body+=f'<p>{stats["total"]} Listeneinträge · {len(rows)} gültige eindeutige Links · {stats["duplicates"]} doppelte · {stats["rejected"]} abgewiesene Lesezeichen (keine gültige HTTP(S)-URL).</p>'
-                        if target is not None:
-                            chosen=db.execute('SELECT title FROM wishes WHERE id=?',(target[0],)).fetchone()
-                            body+=f'<p>Explizite Zuordnung zu #{target[0]}: {esc(chosen[0])}. Andere Zuordnungen bleiben erhalten.</p>'
-                        for (url,title,source),owners in zip(rows,planned):
-                            if target is not None:
-                                status='Zuordnen / Herkunft ergänzen'
-                                if any(o[0]!=target[0] for o in owners):
-                                    status+=' · Konflikt: URL auch anderen Vorhaben zugeordnet; keine Zusammenführung'
-                            elif len(owners)>1:
-                                status='Mehrdeutig – wird übersprungen; bitte über ein konkretes Vorhaben zuordnen'
-                            elif owners:
-                                status='Bereits importiert – Herkunft ggf. ergänzen'
-                            else:
-                                status='Neu – neues Vorhaben'
-                            body+=f'<article>{esc(title)}<p>{esc(url)}</p><small>{esc(source)} · {esc(status)}</small>'
-                            for wid,rev,name,archived,state in owners:
-                                body+=f'<p><a href="/wish?id={wid}">#{wid} {esc(name)}</a> · {STATES[state]}{" · Archiviert" if archived else ""}</p>'
-                            body+='</article>'
-                        body+=f'<form method="post" action="/commit"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="key" value="{key}"><button>Import bestätigen</button></form>'
-                        return self.reply(body)
-                    if self.path=='/commit':
+                        if target is not None and len(rows)>IMPORT_PAGE:
+                            raise ImportInputError('Direkte Zuordnung zu einem Vorhaben: höchstens 100 Links pro Import.')
+                        return self.reply(preview_page(db,rows,stats,target))
+                    if self.path in ('/commit','/import-skip','/import-cancel'):
                         with lock:
                             preview=previews.pop(f.get('key',''),None)
                         if preview is None:
                             return self.reply('Vorschau abgelaufen oder bereits verwendet',409)
-                        rows,target,planned=preview
-                        try:
-                            new,skipped=import_rows(db,rows,target=target,expected=planned)
-                        except ValueError:
-                            return self.reply('Zuordnung oder Vorhaben geändert. Bitte neue Vorschau erstellen.',409)
-                        ambiguous=sum(len(o)>1 for o in planned) if target is None else 0
+                        rows,stats,target,offset,progress,planned=preview
+                        page_rows=rows[offset:offset+IMPORT_PAGE]
+                        if self.path=='/import-cancel':
+                            return self.reply(f'<h2>Rest abgebrochen</h2><p>{progress[0]} neu, {progress[1]} ohne neues Vorhaben, {progress[2]+len(rows)-offset} übersprungen. Bereits bestätigte Seiten bleiben erhalten.</p><a href="/import">Einlesen</a>')
+                        if self.path=='/commit':
+                            try:
+                                new,skipped=import_rows(db,page_rows,target=target,expected=planned)
+                            except ValueError:
+                                # No commit on stale preview. For global imports offer a new
+                                # preview of the same page, never silently confirm again.
+                                if target is None:
+                                    return self.reply(preview_page(db,rows,stats,target,offset,progress,'Zuordnung geändert. Bitte neue Vorschau ausdrücklich bestätigen.'),409)
+                                return self.reply('Zuordnung oder Vorhaben geändert. Bitte neue Vorschau erstellen.',409)
+                            ambiguous=sum(len(o)>1 for o in planned) if target is None else 0
+                            progress=(progress[0]+new,progress[1]+skipped,progress[2])
+                            notice=f'{new} neu, {skipped} ohne neues Vorhaben (davon {ambiguous} mehrdeutig übersprungen). Herkunft und explizite Zuordnungen ggf. ergänzt.'
+                        else:
+                            progress=(progress[0],progress[1],progress[2]+len(page_rows))
+                            notice=f'{len(page_rows)} Links dieser Seite übersprungen.'
+                        offset+=len(page_rows)
+                        if offset<len(rows):
+                            return self.reply(preview_page(db,rows,stats,target,offset,progress,notice))
                         link=f'<a href="/wish?id={target[0]}">Vorhaben öffnen</a>' if target is not None else '<a href="/">Wunschliste öffnen</a>'
-                        return self.reply(f'<h2>Import abgeschlossen</h2><p>{new} neu, {skipped} ohne neues Vorhaben (davon {ambiguous} mehrdeutig übersprungen). Herkunft und explizite Zuordnungen ggf. ergänzt.</p>'+link)
+                        return self.reply(f'<h2>Import abgeschlossen</h2><p>{esc(notice)}</p><p>Gesamt: {progress[0]} neu, {progress[1]} ohne neues Vorhaben, {progress[2]} bewusst übersprungen.</p>'+link)
                 return self.reply('Nicht gefunden',404)
             except ImportInputError as error:
                 return self.reply(esc(error),400)
-            except (ValueError,KeyError,UnicodeError,csv.Error,sqlite3.Error):
+            except (ValueError,KeyError,UnicodeError,csv.Error,sqlite3.Error,RecursionError):
                 return self.reply('Eingabe ungültig oder Bearbeitungskonflikt. Bitte erneut prüfen.',400)
 
     return ThreadingHTTPServer(('127.0.0.1',port),Handler)

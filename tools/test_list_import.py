@@ -50,7 +50,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(stats,{'total':4,'duplicates':1,'rejected':1})
 
     def test_malformed_or_overlimit(self):
-        for raw,mode in [('{"url":"'+A+'"}','json'),('[{"url":"'+A+'","url":"'+B+'"}]','json'),('title,url\nTitle','csv'),('<a href="'+A+'">A</a>','bookmarks'),(HTML[:-20]+'<a href="'+A+'">','bookmarks'),(('\n'.join([A]*101)),'urls'),('x'*100001,'urls')]:
+        for raw,mode in [('{"url":"'+A+'"}','json'),('[{"url":"'+A+'","url":"'+B+'"}]','json'),('title,url\nTitle','csv'),('<a href="'+A+'">A</a>','bookmarks'),(HTML[:-20]+'<a href="'+A+'">','bookmarks'),(('\n'.join([A]*2001)),'urls'),('x'*1000001,'urls')]:
             with self.subTest(mode=mode):
                 with self.assertRaises(ImportInputError):
                     parse_list(raw,mode,'List')
@@ -81,7 +81,7 @@ class Tests(unittest.TestCase):
             (HTML.encode(),'x.html','bad',(),'auto'),
             (HTML.encode(),'x.exe',None,(),'auto'),
             (HTML.encode(),'x.html',None,(('source','duplicate'),),'auto'),
-            (b'x'*100001,'x.txt',None,(),'auto'),
+            (b'x'*1000001,'x.txt',None,(),'auto'),
             (b'\xff','x.txt',None,(),'auto'),
             (HTML.encode(),'x.html',None,(),'csv')]:
             with self.subTest(filename=filename,csrf=csrf,extra=extra):
