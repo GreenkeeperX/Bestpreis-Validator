@@ -95,6 +95,28 @@ class Tests(unittest.TestCase):
             with closing(sqlite3.connect(backup)) as db:
                 self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],8)
 
+    def test_budget_http_create_update_delete(self):
+        self.add('Budget test')
+        self.assertEqual(self.post('/purchase-plan',id=1,revision=0,start='2027-01-01',end='',quantity=2,urgency='',unit='60')[0],303)
+        fields=dict(kind='month',deferred='0',scope_key='2027-01',amount='100')
+        self.assertEqual(self.request('POST','/budget-create',{'csrf':'bad'})[0],403)
+        self.assertEqual(self.post('/budget-create',**(fields|{'amount':''}))[0],400)
+        self.assertEqual(self.post('/budget-create',**fields)[0],303)
+        self.assertEqual(self.post('/budget-create',**fields)[0],400)
+        status,_,body=self.request('GET','/budgets')
+        self.assertEqual(status,200)
+        self.assertIn('Bekannte Pläne überschreiten Budget',body)
+        self.assertIn('120,00',body)
+        self.assertIn('−20,00',body)
+        change=dict(id=1,revision=0,kind='month',deferred=0,amount='150')
+        self.assertEqual(self.post('/budget-update',**change)[0],303)
+        self.assertEqual(self.post('/budget-update',**change)[0],400)
+        self.assertIn('Bekannte Pläne innerhalb der Grenze',self.request('GET','/budgets')[2])
+        self.assertEqual(self.post('/budget-delete',id=1,revision=1,kind='month')[0],400)
+        self.assertEqual(self.post('/budget-delete',id=1,revision=1,kind='month',confirm=1)[0],303)
+        self.assertIn('Keine Budgetgrenzen',self.request('GET','/budgets')[2])
+        self.assertIn('Budget test',self.request('GET','/planning')[2])
+        self.assertEqual(self.request('GET','/budgets?kind=evil')[0],400)
 
 if __name__=='__main__':
     unittest.main()

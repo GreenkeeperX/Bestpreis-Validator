@@ -183,3 +183,5 @@ C2c-Abschluss: [CI 46100902875](https://github.com/GreenkeeperX/Bestpreis-Valida
 C3a.1 CI [46101135387](https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46101135387) am Commit 396518a erfolgreich, beide Joblogs geprüft, 209 Python + 5 Node je Matrixlauf. C3b.1 drei neue Testmethoden für Monat/Zeitraum/Dimensionen/Null/Unbekannt/Lebenszyklus, exakte große Summen und volle gefilterte Menge unabhängig von Seitenoffset, HTTP/Filtervalidierung. CI ausstehend.
 
 C3b.1 CI 46101470900 erfolgreich, beide Joblogs geprüft (212 Python + 5 Node je Matrixlauf). C3b.2a: vier neue Methoden für Budget-CRUD, Revision/Null/Duplikate, Monatsunsicherheit, Dimensionen, Paketkompatibilität und Migration/Rollback. CI ausstehend.
+
+C3b.2b: zusätzlicher HTTP-Test für Budgetanlage/CSRF, ungültigen und doppelten Betrag/Scope, Überschreitung, Revisionskonflikt, explizite Löschung und Erhalt des Vorhabens. Insgesamt fünf neue Testmethoden, CI ausstehend.

@@ -33,6 +33,7 @@ import organization as org
 import review_reminders as reminders
 import saved_views as views
 import purchase_planning as planning
+import personal_budgets as budgets
 from wish_lifecycle import list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
 from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
 
@@ -166,7 +167,7 @@ def planning_page(db,q):
     rows=planning.planned_rows(db,include_deferred=include,offset=offset,sort=sort,direction=direction,period_start=start,period_end=end,intent=intent)
     params=dict(deferred=int(include),start=start or '',end=end or '',sort=sort,dir=direction,intent=intent)
     body='<h2>Kaufplanung</h2><p>Persönliche Kostenschätzungen, keine Live-Preise. Ein Vorhaben zählt einmal, unabhängig von Alternativen. Unbekannte Kosten sind nicht null. Erledigte, verworfene und archivierte Vorhaben sind ausgeschlossen.</p>'
-    body+=f'<p><a href="/planning-summary?{esc(urlencode({k:params[k] for k in ("deferred","start","end","intent")}))}">Kostenübersichten nach Monat, Kategorie und Kaufprojekt</a></p>'
+    body+=f'<p><a href="/planning-summary?{esc(urlencode({k:params[k] for k in ("deferred","start","end","intent")}))}">Kostenübersichten nach Monat, Kategorie und Kaufprojekt</a> · <a href="/budgets">Persönliche Budgets</a></p>'
     body+=f'<form method="get" action="/planning"><input type="hidden" name="sort" value="{esc(sort)}"><input type="hidden" name="dir" value="{esc(direction)}"><label>Zeitraum ab<input type="date" name="start" value="{esc(start or "")}"></label><label>Zeitraum bis<input type="date" name="end" value="{esc(end or "")}"></label><label><input type="checkbox" name="deferred" value="1" {"checked" if include else ""}> Zurückgestellte einbeziehen</label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label><button>Filtern</button></form>'
     body+='<div class="table-wrap"><table><thead><tr>'
     for key,label in [('title','Vorhaben'),('date','Kaufzeitraum'),('quantity','Stückzahl'),('urgency','Dringlichkeit'),('estimate','Geschätzte Gesamtkosten')]:
@@ -200,7 +201,7 @@ def planning_summary_page(db,q):
     data=planning.cost_summary(db,group=group,include_deferred=include,period_start=start,period_end=end,intent=intent,offset=offset)
     params=dict(group=group,deferred=int(include),start=start or '',end=end or '',intent=intent)
     back='/planning?'+urlencode({k:v for k,v in params.items() if k!='group'})
-    body=f'<h2>Kostenübersichten</h2><p><a href="{esc(back)}">Zur Kaufplanung</a></p><p>Nur ausdrücklich geplante Vorhaben, keine Live-Preise. Mehrmonatige Zeiträume werden einmal separat ausgewiesen; keine Verteilung auf Monate. Nicht terminierte Vorhaben bleiben ohne Datumsfilter sichtbar. Jede Gruppierungsart ist eine alternative Sicht derselben Kosten, nicht addierbar.</p>'
+    body=f'<h2>Kostenübersichten</h2><p><a href="{esc(back)}">Zur Kaufplanung</a> · <a href="/budgets">Persönliche Budgets</a></p><p>Nur ausdrücklich geplante Vorhaben, keine Live-Preise. Mehrmonatige Zeiträume werden einmal separat ausgewiesen; keine Verteilung auf Monate. Nicht terminierte Vorhaben bleiben ohne Datumsfilter sichtbar. Jede Gruppierungsart ist eine alternative Sicht derselben Kosten, nicht addierbar.</p>'
     body+=f'<form method="get" action="/planning-summary"><label>Gruppieren nach<select name="group">{options({"month":"Monat","category":"Kategorie","project":"Kaufprojekt"},group)}</select></label><label>Zeitraum ab<input type="date" name="start" value="{esc(start or "")}"></label><label>Zeitraum bis<input type="date" name="end" value="{esc(end or "")}"></label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label><label><input type="checkbox" name="deferred" value="1" {"checked" if include else ""}> Zurückgestellte einbeziehen</label><button>Filtern</button></form>'
     body+=f'<article><h3>Gesamter gefilterter Bestand</h3><p>{data["count"]} Vorhaben · {data["known"]} mit Kostenschätzung · {data["unknown"]} ohne vollständige Kostenangabe</p><p>Bekannte Teilsumme: <strong>{money(data["known_cents"])}</strong></p><p>Unbekannte Kosten sind nicht enthalten.</p></article>'
     body+='<div class="table-wrap"><table><thead><tr><th>Gruppe</th><th>Vorhaben</th><th>Mit Schätzung</th><th>Unbekannt</th><th>Bekannte Teilsumme</th></tr></thead><tbody>'
@@ -215,6 +216,47 @@ def planning_summary_page(db,q):
     for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
         if (label=='Zurück' and offset>0) or (label=='Weiter' and data['group_count']>offset+50):
             body+=f'<a href="/planning-summary?{esc(urlencode(params|{"offset":off}))}">{label}</a> '
+    return body
+
+
+def budget_page(db,q,token):
+    kind=q.get('kind',['month'])[0]
+    include=q.get('deferred',['0'])[0]=='1'
+    offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
+    data=budgets.comparison(db,kind,include_deferred=include,offset=offset)
+    params=dict(kind=kind,deferred=int(include))
+    kinds={'month':'Monat','category':'Kategorie','project':'Kaufprojekt'}
+    hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="kind" value="{kind}"><input type="hidden" name="deferred" value="{int(include)}">'
+    body='<h2>Persönliche Budgets</h2><p><a href="/planning">Zur Kaufplanung</a> · <a href="/planning-summary">Kostenübersichten</a></p><p>Planungsgrenzen in EUR, keine tatsächlichen Ausgaben oder Kaufempfehlungen. Kategorien und Projekte gelten zeitübergreifend; Monatsbudgets nur für den angegebenen Kalendermonat. Die Budgetarten überschneiden sich und dürfen nicht addiert werden.</p>'
+    body+=f'<form method="get" action="/budgets"><label>Budgetart<select name="kind">{options(kinds,kind)}</select></label><label><input type="checkbox" name="deferred" value="1" {"checked" if include else ""}> Zurückgestellte einbeziehen</label><button>Anzeigen</button></form>'
+    body+='<details><summary>Budget anlegen</summary><form method="post" action="/budget-create">'+hidden
+    if kind=='month':
+        body+='<label>Kalendermonat<input type="month" name="scope_key" required></label>'
+    else:
+        labels={str(r['id']):r['name'] for r in org.labels(db) if r['kind']==kind}
+        body+=f'<label>{kinds[kind]}<select name="scope_key" required>{options({"":"Bitte auswählen",**labels},"")}</select></label>'
+        if not labels:
+            body+='<p>Zuerst eine passende Kategorie oder ein Kaufprojekt anlegen. <a href="/organization">Organisation</a></p>'
+    body+='<label>Budgetgrenze (EUR)<input type="text" name="amount" inputmode="decimal" required></label><button>Budget anlegen</button></form></details>'
+    if kind=='month':
+        u=data['undated']
+        subtotal=money(None if u['count'] and u['unknown']==u['count'] else u['known_cents'])
+        body+=f'<p>Ohne Kaufmonat: {u["count"]} Vorhaben, bekannte Teilsumme {subtotal}, {u["unknown"]} unbekannt. Nicht auf Monate verteilt.</p><p>Mehrmonatige Vorhaben erscheinen als mögliche Belastung in überlappenden Monatsbudgets, nicht in deren gebuchter Plansumme. Diese möglichen Belastungen nicht über Monate addieren.</p>'
+    body+='<p>Der rechnerische Rest berücksichtigt ausschließlich bekannte, eindeutig zugeordnete Plankosten. Ein positiver Rest bedeutet bei offenen Kosten keine Budgetfreigabe.</p>'
+    for row in data['budgets']:
+        status={'exceeded':'Bekannte Pläne überschreiten Budget','incomplete':'Vergleich unvollständig','within_known':'Bekannte Pläne innerhalb der Grenze'}[row['status']]
+        label=esc(row['label'])
+        rest=money(row['remaining_known']) if row['remaining_known']>=0 else '−'+money(-row['remaining_known'])
+        body+=f'<article><h3>{label}</h3><p>Budget: <strong>{money(row["budget_cents"])}</strong> · Bekannte Plankosten: {money(row["known_cents"])} · Rechnerischer Rest: {rest}</p><p>{row["count"]} zugeordnete Pläne, davon {row["unknown"]} mit unbekannten Kosten. {status}.</p>'
+        if kind=='month' and row['flexible_count']:
+            body+=f'<p>Mögliche zusätzliche Belastung: {row["flexible_count"]} mehrmonatige Vorhaben, bekannte Teilsumme {money(row["flexible_cents"])}, {row["flexible_unknown"]} unbekannt.</p>'
+        fields=hidden+f'<input type="hidden" name="id" value="{row["id"]}"><input type="hidden" name="revision" value="{row["revision"]}">'
+        body+=f'<details><summary>Budget ändern oder entfernen</summary><form method="post" action="/budget-update">{fields}<label>Neue Budgetgrenze (EUR)<input type="text" name="amount" inputmode="decimal" required value="{price_text(row["budget_cents"])}"></label><button>Änderung speichern</button></form><form method="post" action="/budget-delete">{fields}<label><input type="checkbox" name="confirm" value="1" required> Nur diese Budgetgrenze entfernen, Vorhaben behalten</label><button>Budget entfernen</button></form></details></article>'
+    if not data['budgets']:
+        body+='<p>Keine Budgetgrenzen auf dieser Seite.</p>'
+    for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
+        if (label=='Zurück' and offset>0) or (label=='Weiter' and data['more']):
+            body+=f'<a href="/budgets?{esc(urlencode(params|{"offset":off}))}">{label}</a> '
     return body
 
 
@@ -709,6 +751,8 @@ def make_server(path,port=0):
                         return self.reply(organization_manager(db,token))
                     if p.path=='/settings':
                         return self.reply(settings_panel(db,token,path))
+                    if p.path=='/budgets':
+                        return self.reply(budget_page(db,q,token))
                     if p.path=='/planning-summary':
                         return self.reply(planning_summary_page(db,q))
                     if p.path=='/planning':
@@ -962,6 +1006,21 @@ def make_server(path,port=0):
                                 raise ValueError('stale view')
                             views.update(db,vid,revision,f['name'].strip() or row[0],state)
                         return self.redirect('/?'+urlencode(state))
+                    if self.path in ('/budget-create','/budget-update','/budget-delete'):
+                        kind=f['kind']
+                        if kind not in budgets.KINDS:
+                            raise ValueError('invalid budget kind')
+                        if self.path=='/budget-create':
+                            budgets.create(db,kind,f['scope_key'],price_input(f['amount']))
+                        else:
+                            bid,revision=int(f['id']),int(f['revision'])
+                            if self.path=='/budget-delete':
+                                if f.get('confirm')!='1':
+                                    raise ValueError('explicit confirmation required')
+                                budgets.remove(db,bid,revision)
+                            else:
+                                budgets.update(db,bid,revision,price_input(f['amount']))
+                        return self.redirect('/budgets?'+urlencode(dict(kind=kind,deferred=int(f.get('deferred')=='1'))))
                     if self.path=='/purchase-plan':
                         wid=int(f['id'])
                         planning.set_plan(db,wid,int(f['revision']),f['start'] or None,f['end'] or None,int(f['quantity']) if f['quantity'] else None,int(f['urgency']) if f['urgency'] else None,price_input(f['unit']))
