@@ -89,6 +89,61 @@ class Tests(unittest.TestCase):
         os.utime(path,ns=(info.st_atime_ns,info.st_mtime_ns+1000000000))
         self.assertFalse(backups.status(self.path)[2])
 
+    def test_typed_digest_distinguishes_nul_text_and_sequence(self):
+        self.add('Legacy')
+        with closing(open_web_db(self.path)) as db,db:
+            db.execute('UPDATE wishes SET notes=?',('same\x00first',))
+            db.execute("INSERT INTO sqlite_sequence(name,seq) VALUES ('import_batches',7)")
+        root,name=self.make()
+        source=root/name
+        dest=self.path.with_name('digest-copy.sqlite')
+        snapshot(source,dest)
+        original=backups.logical_digest(source)
+        self.assertEqual(original,backups.logical_digest(dest))
+        with closing(sqlite3.connect(source)) as db:
+            old_dump=list(db.iterdump())
+        with closing(sqlite3.connect(dest)) as db,db:
+            db.execute('UPDATE wishes SET notes=?',('same\x00other',))
+            # Reproduces the former false-positive comparison.
+            self.assertEqual(list(db.iterdump()),old_dump)
+        self.assertNotEqual(original,backups.logical_digest(dest))
+        with closing(sqlite3.connect(dest)) as db,db:
+            db.execute('UPDATE wishes SET notes=?',(b'same\x00first',))
+        self.assertNotEqual(original,backups.logical_digest(dest))
+        with closing(sqlite3.connect(dest)) as db,db:
+            db.execute('UPDATE wishes SET notes=?',('same\x00first',))
+            db.execute("UPDATE sqlite_sequence SET seq=8 WHERE name='import_batches'")
+        self.assertNotEqual(original,backups.logical_digest(dest))
+        with closing(sqlite3.connect(dest)) as db,db:
+            db.execute("UPDATE sqlite_sequence SET seq=7 WHERE name='import_batches'")
+        self.assertEqual(original,backups.logical_digest(dest))
+        self.assertEqual(self.post('/backup-test',name=name)[0],200)
+
+    def test_restore_receipt_requires_current_digest_and_fingerprint(self):
+        root,name=self.make()
+        path=root/name
+        info=path.stat()
+        backups.write_receipt(root,{'at':int(__import__('time').time()),'status':'ok',
+            'backup':name,'fingerprint':[info.st_ino,info.st_size,info.st_mtime_ns]})
+        rows,receipt,current=backups.status(self.path)
+        self.assertEqual(receipt['status'],'ok')
+        self.assertFalse(current)
+        self.assertEqual(self.post('/backup-test',name=name)[0],200)
+        rows,receipt,current=backups.status(self.path)
+        self.assertTrue(current)
+        self.assertEqual(receipt['digest_version'],backups.DIGEST_VERSION)
+        self.assertEqual(len(receipt['fingerprint']),5)
+        info=path.stat()
+        # A restored mtime alone no longer revalidates an altered file.
+        with open(path,'r+b') as stream:
+            byte=stream.read(1)
+            stream.seek(0)
+            stream.write(byte)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.utime(path,ns=(info.st_atime_ns,info.st_mtime_ns))
+        self.assertFalse(backups.status(self.path)[2])
+
     def test_failed_restore_test_recorded(self):
         root,name=self.make()
         with patch('managed_backups.logical_digest',side_effect=[b'a',b'b']):

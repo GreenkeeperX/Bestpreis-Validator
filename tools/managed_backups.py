@@ -11,6 +11,7 @@ import re
 import secrets
 import sqlite3
 import stat
+import struct
 import tempfile
 import time
 from contextlib import closing,contextmanager
@@ -25,6 +26,7 @@ TIMEOUT=30
 MONTH=30*86400
 NAME=re.compile(r'(backup|restore)-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{16}\.sqlite')
 RECEIPT='last-restore-test.json'
+DIGEST_VERSION=2
 
 
 class BusyError(ValueError):
@@ -162,7 +164,13 @@ def read_receipt(root):
         fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
         with os.fdopen(fd,'rb') as stream:
             data=json.loads(stream.read(4097))
-        if not isinstance(data,dict) or set(data)!={'at','status','backup','fingerprint'} or type(data['at']) is not int or not 0<=data['at']<=253402300799 or data['status'] not in ('ok','failed') or not isinstance(data['backup'],str) or not NAME.fullmatch(data['backup']) or not data['backup'].startswith('backup-') or not isinstance(data['fingerprint'],list) or len(data['fingerprint'])!=3 or any(type(v) is not int or v<0 for v in data['fingerprint']):
+        if not isinstance(data,dict):
+            raise ValueError('invalid receipt')
+        old_keys={'at','status','backup','fingerprint'}
+        legacy=set(data)==old_keys
+        if not legacy and (set(data)!=old_keys|{'digest_version'} or type(data['digest_version']) is not int or data['digest_version']!=DIGEST_VERSION):
+            raise ValueError('invalid receipt version')
+        if type(data['at']) is not int or not 0<=data['at']<=253402300799 or data['status'] not in ('ok','failed') or not isinstance(data['backup'],str) or not NAME.fullmatch(data['backup']) or not data['backup'].startswith('backup-') or not isinstance(data['fingerprint'],list) or len(data['fingerprint'])!=(3 if legacy else 5) or any(type(v) is not int or v<0 for v in data['fingerprint']):
             raise ValueError('invalid receipt')
         return data
     except (OSError,ValueError,TypeError):
@@ -187,26 +195,74 @@ def write_receipt(root,data):
             os.unlink(name)
 
 
+def digest_value(h,value):
+    # Type and length framing: no SQL literal quoting, delimiter collisions,
+    # NUL truncation or implicit conversion of BLOB, TEXT, INTEGER and REAL.
+    if value is None:
+        tag,payload=b'N',b''
+    elif type(value) is int:
+        tag,payload=b'I',struct.pack('>q',value)
+    elif type(value) is float:
+        tag,payload=b'R',struct.pack('>d',value)
+    elif isinstance(value,str):
+        tag,payload=b'T',value.encode('utf-8','surrogateescape')
+    elif isinstance(value,bytes):
+        tag,payload=b'B',value
+    else:
+        raise ValueError('unsupported SQLite value')
+    h.update(tag)
+    h.update(struct.pack('>Q',len(payload)))
+    h.update(payload)
+
+
+def digest_row(h,row):
+    h.update(b'row')
+    h.update(struct.pack('>Q',len(row)))
+    for value in row:
+        digest_value(h,value)
+
+
 def logical_digest(path):
-    """Compare all logical SQLite rows/schema of a trusted copy, not just counts."""
-    h=hashlib.sha256()
+    """Typed, length-framed logical comparison in one read snapshot."""
+    h=hashlib.sha256(b'BPV logical restore digest v2\x00')
     deadline=time.monotonic()+TIMEOUT
+    def check_time():
+        if time.monotonic()>=deadline:
+            raise TimeoutError('restore verification time limit')
     with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=5)) as db:
         db.execute('PRAGMA trusted_schema=OFF')
+        db.execute('PRAGMA query_only=ON')
         db.set_progress_handler(lambda:int(time.monotonic()>=deadline),1000)
+        db.execute('BEGIN')
         inspect(db)
-        for statement in db.iterdump():
-            if time.monotonic()>=deadline:
-                raise TimeoutError('restore verification time limit')
-            h.update(statement.encode('utf-8'))
-            h.update(b'\n')
-        h.update(str(db.execute('PRAGMA user_version').fetchone()[0]).encode('ascii'))
+        # Preserve raw UTF-8 bytes of legacy text even if malformed.
+        db.text_factory=lambda raw: raw.decode('utf-8','surrogateescape')
+        digest_value(h,db.execute('PRAGMA user_version').fetchone()[0])
+        objects=list(db.execute('SELECT type,name,tbl_name,sql FROM main.sqlite_master ORDER BY type,name'))
+        h.update(b'schema')
+        for row in objects:
+            check_time()
+            digest_row(h,row)
+        for kind,name,_,_ in objects:
+            if kind!='table':
+                continue
+            check_time()
+            h.update(b'table')
+            digest_value(h,name)
+            # All supported persisted tables (including sqlite_sequence and
+            # SQLite statistics) are rowid tables. Preserve row identity.
+            quoted='"'+name.replace('"','""')+'"'
+            for row in db.execute('SELECT rowid,* FROM main.'+quoted+' ORDER BY rowid'):
+                check_time()
+                digest_row(h,row)
+            h.update(b'endtable')
+        check_time()
     return h.digest()
 
 
 def fingerprint(path):
     info=file_info(path)
-    return [info.st_ino,info.st_size,info.st_mtime_ns]
+    return [info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns,info.st_ctime_ns]
 
 
 def test_restore(db_path,name):
@@ -221,7 +277,7 @@ def test_restore(db_path,name):
                 ok=logical_digest(source)==logical_digest(dest) and fingerprint(source)==original
         except (OSError,ValueError,sqlite3.Error):
             ok=False
-        write_receipt(root,{'at':int(time.time()),'status':'ok' if ok else 'failed','backup':name,'fingerprint':original})
+        write_receipt(root,{'at':int(time.time()),'status':'ok' if ok else 'failed','backup':name,'fingerprint':original,'digest_version':DIGEST_VERSION})
         return ok
 
 
@@ -231,7 +287,7 @@ def status(db_path,now=None):
     now=int(time.time()) if now is None else now
     rows=entries(root)
     current=False
-    if receipt and receipt['status']=='ok' and 0<=now-receipt['at']<MONTH:
+    if receipt and receipt.get('digest_version')==DIGEST_VERSION and receipt['status']=='ok' and 0<=now-receipt['at']<MONTH:
         try:
             current=fingerprint(chosen(root,receipt['backup']))==receipt['fingerprint']
         except (OSError,ValueError):

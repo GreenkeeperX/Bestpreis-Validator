@@ -262,3 +262,17 @@ Synthetische Fixtures für Web 1–14 entstehen durch Entfernen späterer Kompon
 | web_schema, backup_db, test_web_schema, test_backup_now | 7970d2f | Migrationsgrenzen, Snapshot-Publikation, injizierte Fehler/Races | R31/R32/R06/R17 | eingereicht, CI offen |
 
 Grenzen konservativ entsprechend GUI-Backups gewählt, keine Leistungszusage auf schwacher Hardware. Testfehler sind injiziert, kein reales ENOSPC oder SIGKILL. Prozessabbruch zwischen Link/Unlink und Verzeichnis-fsync kann private verwaiste Einträge hinterlassen; manuelle Untersuchung statt automatischer Bereinigung. Größere Datenbanken benötigen einen separat geprüften Upgradepfad. Kein Schemawechsel.
+
+27.9c.3 CI 46164082968 bestätigt (282 Python + 5 Node je Matrixlauf); 27.9c.4 CI 46164175990 bestätigt (285 + 5, 580 Ausführungen); alle vier Joblogs geprüft.
+
+## 27.9c.5 – R33
+
+| ID | Prio | Befund / Maßnahme |
+|---|---|---|
+| R33 | P1 | iterdump gibt unterschiedliche TEXT-Werte nach NUL mit identischem SQL-Literal aus (isoliert reproduziert). Restore-Vergleich nun typ-/längengerahmt in einer Lesetransaktion mit geordnetem Schema, rowid und sämtlichen Werten einschließlich SQLite-Sequenzen. Belege mit Digest-Version 2 und erweitertem Fingerprint (Gerät, Inode, Größe, mtime, ctime); alte Belege sichtbar, aber nicht aktuell. Kein Schutz gegen privilegierte Manipulation oder gleichberechtigte Prozesse zugesichert. |
+
+| Datei | Basis | Prüftiefe | Befund | Status |
+|---|---|---|---|---|
+| managed_backups, test_managed_backups | 7498388 | Restore-Vergleich, Belegversion, Altbestand NUL/BLOB, Sequenzen, Fingerprint | R33/R06 | eingereicht, CI offen |
+
+Keine Änderung der DB oder des JSON-Paketformats. Digestvergleich setzt die unterstützten rowid-Tabellen voraus. Keine vollständige lokale Ausführung, keine Praxisabnahme.
