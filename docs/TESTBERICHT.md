@@ -161,3 +161,5 @@ Ausgangsstand d698a13865c5dedf12e1b71c8257941e0cc25db7. Acht neue Tests: normali
 C2a.2a: fünf neue Regressionstestmethoden für Revision/Audit/No-op/Lebenszyklus, Rollback/Datumsvalidierung, Einstellung und Paket-Roundtrip v1/v2/v3, Migration 5→6 mit Vorab-Sicherung und simuliertem Fehler, Snapshot und ungültiges Datum. CI-Ergebnis ausstehend. Keine HTTP-/Browserabnahme.
 
 C2a.2b: zwei zusätzliche Testmethoden (Abfrage und HTTP) für Fälligkeit inklusive heute, zurückgestellt/archiviert/erledigt, Sortierung fehlender Termine, Filter, Sichtungsfrist, CSRF, ungültiges Datum, stale Revision und Entfernen. CI noch nicht verifiziert.
+
+CI [46100167060](https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46100167060) für 4bbef06: Python 3.13 fehlgeschlagen in test_source_registry.test_schema_v1_upgrade_backup, Python 3.12 abgebrochen (Matrix-Fail-fast). Die älteren Fixture-Downgrades auf Schema 1/2/3 müssen auch die drei Schema-6-Tabellen entfernen; Test-Fixtures korrigiert, produktive Layoutprüfung unverändert. Erneute CI ausstehend.

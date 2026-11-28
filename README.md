@@ -181,14 +181,14 @@ Tests: `python3 tools/test_data_packages.py`. CI 46097216005: 171 Python- und 5 
 
 ### Organisation der Vorhaben (experimentell)
 
-Unter Vorhaben → Gruppenübersicht → Gruppen verwalten Kategorien, Kaufprojekte und Tags frei anlegen/umbenennen (je 200, Namen bis 80 Zeichen). Am Vorhaben eine Kategorie, ein Projekt und bis 20 Tags zuordnen oder entfernen; Änderungen mit Zeitstempel protokolliert. Keine automatische Klassifizierung, keine Gruppenlöschung. Filter kombinierbar, Kategorie/Projekt sortierbar (unbekannt zuletzt, gesamter Bestand vor Pagination), Gruppenübersicht zeigt Anzahlen im aktiven bzw. Archivbestand unabhängig von weiteren Filtern. Noch keine inline gruppierte Tabelle, Massenorganisation, Wiedervorlage, Budget oder gespeicherten Ansichten. Web-Schema 4→5 mit Vorab-Sicherung; persönliche JSON-Pakete v2 enthalten Organisationsdaten und lesen alte v1-Pakete als Bestand ohne Gruppen. Abgleichspaket bleibt von persönlichen Zuordnungen getrennt.
+Unter Vorhaben → Gruppenübersicht → Gruppen verwalten Kategorien, Kaufprojekte und Tags frei anlegen/umbenennen (je 200, Namen bis 80 Zeichen). Am Vorhaben eine Kategorie, ein Projekt und bis 20 Tags zuordnen oder entfernen; Änderungen mit Zeitstempel protokolliert. Keine automatische Klassifizierung, keine Gruppenlöschung. Filter kombinierbar, Kategorie/Projekt sortierbar (unbekannt zuletzt, gesamter Bestand vor Pagination), Gruppenübersicht zeigt Anzahlen im aktiven bzw. Archivbestand unabhängig von weiteren Filtern. Noch keine inline gruppierte Tabelle, Massenorganisation, Budget oder gespeicherten Ansichten. Web-Schema 4→5 mit Vorab-Sicherung; persönliche JSON-Pakete v2 enthalten Organisationsdaten und lesen alte v1-Pakete als Bestand ohne Gruppen. Abgleichspaket bleibt von persönlichen Zuordnungen getrennt.
 
 Tests: `python3 tools/test_organization.py`. CI 46098030472: 179 Python- und 5 Node-Tests je Matrixlauf erfolgreich.
 
 ### Wiedervorlage (Entwicklungsbaustein)
 
-`python3 tools/review_reminders.py` prüft die Kalender- und Sichtungsregeln. Noch keine nutzbare Wiedervorlage oder einstellbare Sichtungsfrist in der Weboberfläche; Schema und Datenpakete unverändert.
+`python3 tools/review_reminders.py` prüft die Kalender- und Sichtungsregeln. Der ursprüngliche isolierte Regelbaustein wurde anschließend in Web-Schema 6 und die Oberfläche integriert (siehe unten).
 
-Persistenter Wiedervorlage-Baustein: Web-Schema 6 mit Vorab-Sicherung, Datenpakete v3 (v1/v2 lesbar), Termin/Audit/Sichtungsfrist in persönlichen Daten. Test: `python3 tools/test_reminder_store.py`. Noch keine Bedienoberfläche; CI ausstehend.
+Persistenter Wiedervorlage-Baustein: Web-Schema 6 mit Vorab-Sicherung, Datenpakete v3 (v1/v2 lesbar), Termin/Audit/Sichtungsfrist in persönlichen Daten. Test: `python3 tools/test_reminder_store.py`. Die Bedienoberfläche wurde im Folgeschritt ergänzt; CI ausstehend.
 
 Wiedervorlage im Vorhabendetail unter Wiedervorlage einstellen oder mit leerem Datum entfernen. In Zu erledigen erscheinen fällige aktive/zurückgestellte Vorhaben ohne Statuswechsel. Sortierbare Spalte und Filter Fällig/Termin in Zukunft/Ohne Termin wirken auf den sichtbaren Bereich; für fällige zurückgestellte Vorhaben Zu erledigen öffnen. Persönliche Sichtungsfrist unter Einstellungen (1–3650 Tage). Keine Benachrichtigung. Termine bleiben bei Archivierung erhalten. CI und Browserabnahme ausstehend.
