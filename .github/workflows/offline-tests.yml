@@ -25,3 +25,5 @@ jobs:
       - run: python tools/offline_pipeline.py benchmark
       - run: python tools/extraction_v2.py
       - run: python tools/wish_store.py test
+      - run: python tools/store_v2.py test
+      - run: python tools/review_v2.py
