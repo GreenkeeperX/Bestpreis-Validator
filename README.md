@@ -21,6 +21,17 @@ Phase 0: Vorlagen- und Quellenprüfung. Erste Codebefunde und vorläufige Archit
 
 `python3 tools/offer_validation.py` (5 Tests) und `python3 tools/offline_pipeline.py test` (8 Tests) prüfen Cent-Berechnung, Produktidentität und snapshotgebundene manuelle Angebotsprüfung. `python3 tools/offline_pipeline.py benchmark` misst den Rohpreisextraktor auf 15 synthetischen Fällen; `python3 tools/offline_pipeline.py fixtures` gibt den gemeinsamen Testkorpus als JSON aus. Der Prototyp bestätigt keine Angebote automatisch und greift nicht auf Händler zu.
 
+### Experimenteller Datenbank-Prototyp
+
+```sh
+python3 tools/extraction_v2.py
+python3 tools/wish_store.py test
+python3 tools/wish_store.py add "Saugwischroboter" --intent must --research research --target-cents 50000
+python3 tools/wish_store.py list
+```
+
+Die CLI speichert Kaufwünsche in `data/wishes.sqlite` (optional `--db PFAD` vor dem Unterbefehl). Zielpreis in Cent; die Kaufabsicht und der Recherchestatus sind getrennt. Dies ist ein Wegwerf-Prototyp ohne zugesicherte Migration, kein produktiver Wunschlistenspeicher. Extraktor v2 unterstützt eingeschränkte Microdata und lokale JSON-LD-Referenzen, bleibt aber von der bisherigen Validierung getrennt. Keine Live-Quellen.
+
 ## Datenschutz
 
 Dieses Repository ist öffentlich. Private Wunschlisten, Kontodaten, Cookies, Zugangsdaten, echte Kaufdaten und private Screenshots gehören ausschließlich in lokale Datenverzeichnisse und niemals in Git.
