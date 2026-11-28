@@ -225,3 +225,7 @@ Etappe 27.6 (f0f1eb6): drei zusätzliche Regressionstestmethoden für Ausschluss
 Etappe 27.6 Abschluss: CI 46108636867 und 46108680877 erfolgreich. Beide Joblogs letzterer geprüft: 253 Python + 5 Node je Matrixlauf, 516 Ausführungen. R19 Beobachtungsausschluss bestätigt.
 
 Etappe 27.7 (b68843f): drei neue Testmethoden für Pause/Wiederaufnahme, Ersatz ohne Preisübertragung, alle aktuellen Berechnungspfade, historisches Tief, gemeinsame Vorhabenrevision, stale/duplicate/unlinked, Rollback, Paket-/Sync-Trennung, ungültige Historie, Migration 12→13 und Paket v9→v10, HTTP/CSRF/Bestätigung/Escaping. Alte Fixtures angepasst. Erwartet 256 Python + 5 Node je Matrixlauf; CI 46148953501 offen. Kein lokaler Projektlauf, keine praktische Browser-/Lastabnahme.
+
+Etappe 27.7 Abschluss: CI 46148953501 und 46149008282 erfolgreich. Beide Joblogs des Code-Commits geprüft: 256 Python + 5 Node je Matrixlauf, 522 Ausführungen. R19 Angebotspause/-ersatz bestätigt.
+
+Etappe 27.8a (d57f2f5): drei zusätzliche Regressionstestmethoden für Ersatzkette, Summen/Restmenge/Schätzsnapshot, Wiederaufnahme-/Doppelzählungsschutz, Rollback bei Auditfehler, persönliche Paket-Rundreise, Sync-Trennung, beschädigte Verbindung, Migration 13→14 und Paket v10→v11, HTTP/CSRF/Bestätigung/Escaping. Historische Fixtures angepasst. Erwartet 259 Python + 5 Node je Matrixlauf; CI 46149196423 offen. Kein lokaler Projektlauf, keine praktische Browser-/Lastabnahme.
