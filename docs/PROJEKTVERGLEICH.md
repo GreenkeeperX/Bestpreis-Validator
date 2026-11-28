@@ -137,3 +137,5 @@ C2b.1: atomare Vorschau- und Massenänderungslogik mit Soll/Ist und Labelrevisio
 C2c.1: gruppierte, paginierte persönliche Listen mit gefilterten Gruppenzahlen und sortierbaren Zeilen für eShop-Kompass, VR-Navigator, Buch-Radar besonders prüfen; Pokédex für Sammlungen, Webpage Analyzer für Quellen-/Statusgruppen bei großen Beständen. Keine gemeinsame Implementierung oder Änderungen anderer Projekte.
 
 C2c.2a: validierte Spaltenauswahl mit fest sichtbaren Identifikations-/Aktionsspalten und URL-Zustand für alle fünf Geschwisterprojekte bei großen Tabellen prüfen; verborgene Sortierkriterien sichtbar erklären. Keine Änderungen anderer Projekte.
+
+C2c.2b: benannte persönliche Ansichten mit validiertem, versioniert gesichertem Filter-/Spalten-/Sortierzustand und stabilen Gruppen-IDs für eShop-Kompass, VR-Navigator, Pokédex, Buch-Radar und Webpage Analyzer prüfen. Explizite Speicherung statt unerwarteter Überschreibung; kein gemeinsamer Kern, keine Änderungen anderer Repositories.

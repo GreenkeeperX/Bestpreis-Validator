@@ -6,6 +6,7 @@ from pathlib import Path
 from contextlib import closing
 from unittest.mock import patch
 import saved_views as views
+import test_web_preview
 import organization as org
 import data_packages as packages
 from web_schema import open_web_db
@@ -82,6 +83,43 @@ class Tests(unittest.TestCase):
         for backup in self.path.parent.glob('*.pre-migration-*.sqlite'):
             with closing(sqlite3.connect(backup)) as db:
                 self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],6)
+
+class HTTPTests(unittest.TestCase):
+    setUp=test_web_preview.Tests.setUp
+    request=test_web_preview.Tests.request
+    post=test_web_preview.Tests.post
+    add=test_web_preview.Tests.add
+
+    def test_http_save_open_update_delete(self):
+        self.add('View test')
+        with closing(open_web_db(self.path)) as db:
+            category=org.create(db,'category','Home')
+            org.assign(db,1,0,category,None,[])
+        state=views.DEFAULT|{'group':'category','collapsed':str(category),'columns':'title,target'}
+        self.assertEqual(self.request('POST','/view-save',{'csrf':'bad'})[0],403)
+        self.assertEqual(self.post('/view-save',name='My view',**state)[0],303)
+        from urllib.parse import urlencode
+        status,_,body=self.request('GET','/?'+urlencode(state))
+        self.assertEqual(status,200)
+        self.assertIn('My view',body)
+        self.assertIn('<details><summary>Home · 1 auf dieser Seite / 1 gefiltert',body)
+        self.assertIn('Standard: ausklappen',body)
+        self.assertIn('columns=title%2Ctarget',body)
+        self.assertEqual(self.post('/view-update',target='1:0',name='Changed',**state)[0],400)
+        self.assertEqual(self.post('/view-update',target='1:0',name='Changed',confirm=1,**state)[0],303)
+        self.assertEqual(self.post('/view-delete',id=1,revision=0,confirm=1)[0],400)
+        self.assertEqual(self.post('/view-delete',id=1,revision=1)[0],400)
+        self.assertEqual(self.post('/view-delete',id=1,revision=1,confirm=1)[0],303)
+        self.assertNotIn('Changed',self.request('GET','/')[2])
+
+    def test_group_switch_and_invalid_state(self):
+        self.add()
+        with closing(open_web_db(self.path)) as db:
+            c=org.create(db,'category','Home')
+        self.assertEqual(self.request('GET',f'/?group=category&collapsed={c}')[0],200)
+        self.assertEqual(self.request('GET',f'/?group=project&previous_group=category&collapsed={c}')[0],200)
+        self.assertEqual(self.request('GET',f'/?group=project&collapsed={c}')[0],400)
+        self.assertEqual(self.post('/view-save',name='Invalid',**(views.DEFAULT|{'collapsed':'none'}))[0],400)
 
 
 if __name__=='__main__':

@@ -31,6 +31,7 @@ import managed_backups as backups
 import data_packages as packages
 import organization as org
 import review_reminders as reminders
+import saved_views as views
 from wish_lifecycle import list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
 from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
 
@@ -338,16 +339,44 @@ def columns_panel(params):
     return body
 
 
-def wish_table(db,rows,token,params):
+def saved_views_panel(db,token,params):
+    state={key:str(params[key]) for key in views.DEFAULT}
+    hidden=f'<input type="hidden" name="csrf" value="{token}">'+''.join(f'<input type="hidden" name="{esc(key)}" value="{esc(value)}">' for key,value in state.items())
+    body='<details><summary>Gespeicherte Ansichten</summary><p>Filter, Sortierung, Gruppierung, Spalten und ausdrücklich gesetzte Standard-Klappzustände speichern. Keine Auswahlmarkierungen oder Seitenpositionen.</p>'
+    body+=f'<form method="post" action="/view-save">{hidden}<label>Name<input type="text" name="name" maxlength="80" required></label><button>Aktuelle Ansicht speichern</button></form>'
+    rows=db.execute('SELECT * FROM saved_views ORDER BY name_key,id').fetchall()
+    if rows:
+        body+='<details open><summary>Ansicht öffnen oder löschen</summary>'
+        for row in rows:
+            value=views.decode_state(row['view_state'],db)
+            body+=f'<p><a href="/?{esc(urlencode(value))}">{esc(row["name"])}</a></p><details><summary>Ansicht entfernen</summary><form method="post" action="/view-delete"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="id" value="{row["id"]}"><input type="hidden" name="revision" value="{row["revision"]}"><label><input type="checkbox" name="confirm" value="1" required> Nur diese Ansicht löschen</label><button>Löschen</button></form></details>'
+        body+='</details>'
+        body+=f'<details><summary>Gespeicherte Ansicht aktualisieren</summary><form method="post" action="/view-update">{hidden}<label>Ansicht<select name="target" required><option value="">Bitte auswählen</option>'
+        for row in rows:
+            body+=f'<option value="{row["id"]}:{row["revision"]}">{esc(row["name"])}</option>'
+        body+='</select></label><label>Neuer Name (optional)<input type="text" name="name" maxlength="80"></label><label><input type="checkbox" name="confirm" value="1" required> Mit aktueller Ansicht überschreiben</label><button>Aktualisieren</button></form></details>'
+    else:
+        body+='<p>Noch keine gespeicherten Ansichten.</p>'
+    return body+'</details>'
+
+
+def wish_table(db,rows,token,params,offset=0):
     body='<form id="bulk" method="post" action="/bulk">'
     body+=f'<input type="hidden" name="csrf" value="{token}"><label>Ausgewählte Einträge auf dieser Seite <select name="action">{options(ACTIONS,"keep")}</select></label><button>Auswahl bearbeiten</button> <button formaction="/organization-bulk-select">Organisation vorbereiten</button></form>'
     grouping=params.get('group','')
     if grouping:
-        body+='<p>Gruppen alphabetisch, ohne Zuordnung zuletzt. Sortierung innerhalb der Gruppen; maximal 50 Vorhaben pro Seite. Gruppen können über mehrere Seiten reichen. Markierte Zeilen bleiben beim Zuklappen ausgewählt.</p>'
+        body+='<p>Gruppen alphabetisch, ohne Zuordnung zuletzt. Sortierung innerhalb der Gruppen; maximal 50 Vorhaben pro Seite. Gruppen können über mehrere Seiten reichen. Markierte Zeilen bleiben beim Zuklappen ausgewählt. Standard-Klappzustand über den Link ändern (Seite wird neu geladen; Auswahlmarkierungen gehen dabei verloren).</p>'
+        collapsed=set(params.get('collapsed','').split(','))-{''}
         for name,items in groupby(rows,key=lambda row:row[grouping+'_name']):
             items=list(items)
             caption=esc(name or 'Ohne Zuordnung')
-            body+=f'<details open><summary>{caption} · {len(items)} auf dieser Seite / {items[0]["group_count"]} gefiltert</summary>'+wish_table_rows(db,items,params)+'</details>'
+            gid=str(items[0]['group_id']) if items[0]['group_id'] is not None else 'none'
+            closed=gid in collapsed
+            updated=collapsed^{gid}
+            collapse_value=','.join(sorted(updated,key=lambda v:(v=='none',0 if v=='none' else int(v))))
+            url='/?'+urlencode(params|{'collapsed':collapse_value,'offset':offset})
+            body+=f'<p class="compact"><a href="{esc(url)}">Standard: {"ausklappen" if closed else "einklappen"} – {caption}</a></p>'
+            body+=f'<details{"" if closed else " open"}><summary>{caption} · {len(items)} auf dieser Seite / {items[0]["group_count"]} gefiltert</summary>'+wish_table_rows(db,items,params)+'</details>'
     else:
         body+=wish_table_rows(db,rows,params)
     return body+'<p class="compact">¹ Niedrigster manuell erfasster vergleichbarer Preis einer hinterlegten Alternative, höchstens 24 Stunden alt; nicht live verifiziert. Variantenpreise in den Einzelheiten.</p>'
@@ -661,16 +690,20 @@ def make_server(path,port=0):
                     category,project,tag=(q.get(k,[''])[0] for k in ('category','project','tag'))
                     reminder_filter=q.get('reminder',[''])[0]
                     grouping=q.get('group',[''])[0]
+                    collapsed=q.get('collapsed',[''])[0]
+                    if q.get('previous_group',[grouping])[0]!=grouping:
+                        collapsed=''
                     column_value=q.get('columns',[''])[0]
                     if column_value=='custom':
                         column_value=','.join(['title',*q.get('column',[])])
                     columns=','.join(selected_columns(column_value)) if column_value else ''
-                    params=dict(archived=int(archived),review=int(review),q=search,intent=intent,sort=sort,dir=direction,state=state,category=category,project=project,tag=tag,reminder=reminder_filter,group=grouping,columns=columns)
+                    params=dict(archived=int(archived),review=int(review),q=search,intent=intent,sort=sort,dir=direction,state=state,category=category,project=project,tag=tag,reminder=reminder_filter,group=grouping,columns=columns,collapsed=collapsed)
+                    params['collapsed']=views.checked_state({k:str(v) for k,v in params.items()},db)['collapsed']
                     rows=list_wishes(db,archived=archived,review=review,search=search,intent=intent,sort=sort,direction=direction,offset=offset,state=state,organization=True,category=category,project=project,tag=tag,reminders=True,reminder_filter=reminder_filter,group_by=grouping)
                     body='<h2>'+('Archiv' if archived else 'Zu erledigen – persönliche Sichtung' if review else 'Vorhaben')+'</h2>'
                     if review:
                         body+=f'<p>Ungesichtete oder seit mehr als {reminders.get_review_days(db)} Tagen nicht persönlich geprüfte aktive Vorhaben sowie fällige Wiedervorlagen (aktiv oder zurückgestellt).</p>'
-                    body+=f'<details {"open" if search or intent or state or category or project or tag or reminder_filter or grouping else ""}><summary>Filter und Suche</summary><form method="get"><input type="hidden" name="archived" value="{int(archived)}"><input type="hidden" name="review" value="{int(review)}"><input type="hidden" name="sort" value="{esc(sort)}"><input type="hidden" name="dir" value="{esc(direction)}"><input type="hidden" name="columns" value="{esc(columns)}"><div class="line"><label>Suche<input type="text" name="q" value="{esc(search)}"></label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label>'
+                    body+=f'<details {"open" if search or intent or state or category or project or tag or reminder_filter or grouping else ""}><summary>Filter und Suche</summary><form method="get"><input type="hidden" name="archived" value="{int(archived)}"><input type="hidden" name="review" value="{int(review)}"><input type="hidden" name="sort" value="{esc(sort)}"><input type="hidden" name="dir" value="{esc(direction)}"><input type="hidden" name="columns" value="{esc(columns)}"><input type="hidden" name="collapsed" value="{esc(params["collapsed"])}"><input type="hidden" name="previous_group" value="{esc(grouping)}"><div class="line"><label>Suche<input type="text" name="q" value="{esc(search)}"></label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label>'
                     if archived:
                         body+=f'<label>Status<select name="state">{options({"":"Alle",**STATES,"archived":"Archiviert"},state)}</select></label>'
                     body+=f'<label>Wiedervorlage<select name="reminder">{options({"":"Alle","due":"Fällig","future":"Termin in Zukunft","none":"Ohne Termin"},reminder_filter)}</select></label>'
@@ -681,11 +714,11 @@ def make_server(path,port=0):
                         if kind!='tag':
                             choices={'':'Alle','none':'Ohne Zuordnung',**{k:v for k,v in choices.items() if k}}
                         body+=f'<label>{org.KINDS[kind]}<select name="{kind}">{options(choices,value)}</select></label>'
-                    body+='</div><button>Filtern</button></form></details>'+columns_panel(params)+group_panel(db,params)
+                    body+='</div><button>Filtern</button></form></details>'+columns_panel(params)+saved_views_panel(db,token,params)+group_panel(db,params)
                     if not archived and not review:
                         body+='<details><summary>Neuen Kaufwunsch anlegen</summary>'+wish_form(token)+'</details>'
                     if rows:
-                        body+=wish_table(db,rows[:50],token,params)
+                        body+=wish_table(db,rows[:50],token,params,offset)
                     else:
                         body+='<p>Keine Einträge.</p>'
                     for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
@@ -830,6 +863,24 @@ def make_server(path,port=0):
                             raise ValueError('sample too large')
                         result=sample_summary(f['sample'])
                         return self.reply(f'<h2>Lokale Extraktionsprobe</h2><p>{result["count"]} unbestätigte Kandidaten · {result["eur"]} EUR · {result["shipping"]} mit Versand · {result["identity"]} mit Kennung · {result["issues"]} Hinweise</p><p>Keine Live-Verifikation oder Zuordnung. <a href="/settings">Einstellungen</a></p>')
+                    if self.path in ('/view-save','/view-update','/view-delete'):
+                        if self.path=='/view-delete':
+                            if f.get('confirm')!='1':
+                                raise ValueError('explicit confirmation required')
+                            views.remove(db,int(f['id']),int(f['revision']))
+                            return self.redirect('/')
+                        state=views.checked_state({key:f[key] for key in views.DEFAULT},db)
+                        if self.path=='/view-save':
+                            views.save(db,f['name'],state)
+                        else:
+                            if f.get('confirm')!='1':
+                                raise ValueError('explicit confirmation required')
+                            vid,revision=map(int,f['target'].split(':'))
+                            row=db.execute('SELECT name FROM saved_views WHERE id=? AND revision=?',(vid,revision)).fetchone()
+                            if row is None:
+                                raise ValueError('stale view')
+                            views.update(db,vid,revision,f['name'].strip() or row[0],state)
+                        return self.redirect('/?'+urlencode(state))
                     if self.path=='/reminder':
                         wid=int(f['id'])
                         reminders.set_reminder(db,wid,int(f['revision']),f['due_date'])

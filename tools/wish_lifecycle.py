@@ -158,7 +158,8 @@ def list_wishes(db, *, archived=False, review=False, search='', intent='', sort=
     group_order=''
     if group_by:
         group_key=sorts[group_by]
-        extra+=f',COUNT(*) OVER (PARTITION BY {group_key}) AS group_count'
+        group_id=f"(SELECT x.label_id FROM wish_labels x WHERE x.wish_id=w.id AND x.kind='{group_by}')"
+        extra+=f',COUNT(*) OVER (PARTITION BY {group_key}) AS group_count,{group_id} AS group_id'
         group_order=f'({group_key} IS NULL),{group_key} ASC,'
     join=' LEFT JOIN wish_reminders r ON r.wish_id=w.id' if reminders else ''
     expr=sorts[sort]
