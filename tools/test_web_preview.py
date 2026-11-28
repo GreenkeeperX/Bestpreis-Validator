@@ -403,5 +403,78 @@ class Tests(unittest.TestCase):
         self.assertIn('SSD',self.request('GET','/')[2])
 
 
+
+    def test_post_exact_origin_and_fetch_metadata(self):
+        port=self.server.server_port
+        own=f'http://127.0.0.1:{port}'
+        fields={'csrf':self.csrf,'title':'Origin test','intent':'want','research':'idea'}
+        for headers in (
+            {'Origin':'null'}, {'Origin':'https://evil.example'},
+            {'Origin':f'http://localhost:{port}'},
+            {'Origin':own+'/'}, {'Origin':own+', '+own},
+            {'Referer':'https://evil.example/'},
+            {'Referer':own+'@evil.example/'},
+            {'Sec-Fetch-Site':'cross-site'}, {'Sec-Fetch-Site':'same-site'},
+            {'Origin':own,'Referer':'https://evil.example/'},
+        ):
+            with self.subTest(headers=headers):
+                self.assertEqual(self.request('POST','/add',fields,headers)[0],403)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],0)
+        self.assertEqual(self.request('POST','/add',fields,{'Origin':own,'Referer':own+'/','Sec-Fetch-Site':'same-origin'})[0],303)
+        self.assertEqual(self.add('Native client')[0],303)
+
+    def test_forwarded_headers_do_not_enable_proxy_mode(self):
+        from unittest.mock import patch
+        for headers in ({'Forwarded':'proto=https;host=example.test'},
+                        {'X-Forwarded-Host':'example.test'},
+                        {'X-Forwarded-Proto':'https'},
+                        {'X-Forwarded-For':'192.0.2.1'}):
+            with self.subTest(headers=headers):
+                with patch('web_get.open_web_db',side_effect=AssertionError('unexpected database access')):
+                    self.assertEqual(self.request('GET','/',headers=headers)[0],403)
+                self.assertEqual(self.request('POST','/add',{'csrf':self.csrf},headers)[0],403)
+
+    def test_ambiguous_request_headers(self):
+        def raw(method,target,headers,body=b''):
+            c=http.client.HTTPConnection('127.0.0.1',self.server.server_port,timeout=5)
+            try:
+                c.putrequest(method,target,skip_host=True)
+                for k,v in headers:
+                    c.putheader(k,v)
+                c.endheaders(body)
+                r=c.getresponse()
+                status=r.status
+                r.read()
+                return status
+            finally:
+                c.close()
+        host=('Host',f'127.0.0.1:{self.server.server_port}')
+        ct=('Content-Type','application/x-www-form-urlencoded')
+        body=urlencode({'csrf':self.csrf,'title':'Rejected','intent':'want','research':'idea'}).encode()
+        cl=('Content-Length',str(len(body)))
+        self.assertEqual(raw('GET','/',[host,host]),403)
+        self.assertEqual(raw('GET','/',[]),403)
+        for headers in ([host,ct,cl,cl],[host,ct,ct,cl],
+                        [host,ct,('Content-Length','+1')],
+                        [host,ct,('Content-Length','01')],
+                        [host,ct,cl,('Expect','100-continue')]):
+            self.assertEqual(raw('POST','/add',headers,body),400)
+        for header in ('Origin','Referer','Sec-Fetch-Site'):
+            value={'Origin':'http://'+host[1],'Referer':'http://'+host[1]+'/','Sec-Fetch-Site':'same-origin'}[header]
+            self.assertEqual(raw('POST','/add',[host,ct,cl,(header,value),(header,value)],body),403)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],0)
+
+    def test_request_target_and_get_body_rejected_before_db(self):
+        from unittest.mock import patch
+        with patch('web_get.open_web_db',side_effect=AssertionError('unexpected database access')):
+            for target in ('http://example.test/','//example.test/','/\\example.test/','/#fragment'):
+                self.assertEqual(self.request('GET',target)[0],400)
+            self.assertEqual(self.request('GET','/',headers={'Content-Length':'1'})[0],400)
+            self.assertEqual(self.request('GET','/',headers={'Transfer-Encoding':'chunked'})[0],400)
+        self.assertEqual(self.request('GET','/healthz')[0],200)
+
+
 if __name__=='__main__':
     unittest.main()

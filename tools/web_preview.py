@@ -60,11 +60,19 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
     state=ServerState(path)
 
     class Handler(LocalHTTPHandler):
+        def guarded(self,action):
+            try:
+                self.check_request_boundary()
+            except FormRequestError as error:
+                self.close_connection=True
+                return self.reply(str(error),error.status)
+            return action()
+
         def do_GET(self):
-            return handle_get(self,state.path,state.token)
+            return self.guarded(lambda: handle_get(self,state.path,state.token))
 
         def do_POST(self):
-            return handle_post(self,state)
+            return self.guarded(lambda: handle_post(self,state))
 
     return BoundedHTTPServer(('127.0.0.1',port),Handler,max_connections=max_connections)
 

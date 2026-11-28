@@ -1,8 +1,9 @@
 """Local HTTP transport and bounded form decoding; no domain mutation."""
+import re
 import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 import data_packages as packages
 from list_import import read_upload
@@ -80,6 +81,56 @@ class LocalHTTPHandler(BaseHTTPRequestHandler):
     def allowed(self):
         port=self.server.server_port
         return self.headers.get_all('Host') in ([f'127.0.0.1:{port}'],[f'localhost:{port}'])
+
+    def check_request_boundary(self):
+        """Local-only ingress contract; forwarded headers never grant trust.
+
+        Native loopback clients may omit browser metadata. When present,
+        metadata must agree with the exact Host origin. CSRF remains required
+        for every POST, independently of these additional checks.
+        """
+        if not self.allowed():
+            raise FormRequestError('Ungültiger Host',403)
+        # BaseHTTPRequestHandler normalizes a leading //; inspect original
+        # request-target as well, before any route or database is reached.
+        parts=self.requestline.split()
+        target=parts[1] if len(parts)==3 else ''
+        if (not target.startswith('/') or target.startswith('//')
+                or '\\' in target or '#' in target
+                or any(ord(c)<33 or ord(c)==127 for c in target)):
+            raise FormRequestError('Ungültiges Anfrageziel',400)
+        if any(k.lower()=='forwarded' or k.lower().startswith('x-forwarded-')
+               for k in self.headers.keys()):
+            raise FormRequestError('Proxy-Modus nicht aktiviert',403)
+        if self.headers.get_all('Transfer-Encoding') or self.headers.get_all('Expect'):
+            raise FormRequestError('Ungültige Anfrage',400)
+        lengths=self.headers.get_all('Content-Length',[])
+        types=self.headers.get_all('Content-Type',[])
+        if (len(lengths)>1 or len(types)>1
+                or (lengths and not re.fullmatch(r'(?:0|[1-9][0-9]{0,9})',lengths[0]))):
+            raise FormRequestError('Ungültige Anfrage',400)
+        if self.command=='GET':
+            if lengths and lengths[0]!='0':
+                raise FormRequestError('Ungültige Anfrage',400)
+            return
+        if len(lengths)!=1 or len(types)!=1:
+            raise FormRequestError('Ungültige Anfrage',400)
+        host=self.headers['Host']
+        expected='http://'+host
+        origins=self.headers.get_all('Origin',[])
+        referers=self.headers.get_all('Referer',[])
+        sites=self.headers.get_all('Sec-Fetch-Site',[])
+        if (len(origins)>1 or len(referers)>1 or len(sites)>1
+                or (origins and origins[0]!=expected)
+                or (sites and sites[0] not in ('same-origin','none'))):
+            raise FormRequestError('Fremder Anfrageursprung',403)
+        if referers:
+            try:
+                ref=urlsplit(referers[0])
+                if ref.scheme!='http' or ref.netloc!=host:
+                    raise ValueError('foreign origin')
+            except ValueError:
+                raise FormRequestError('Fremder Anfrageursprung',403) from None
 
     def redirect(self,location):
         self.send_response(303)

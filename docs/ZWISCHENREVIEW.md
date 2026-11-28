@@ -438,3 +438,19 @@ Referenzstand 62afc5c: PR-CI 46182036026 erfolgreich (Jobs 141093533277/14109353
 Übertragbarkeit: unabhängigen Restore ohne Zugriff auf den produktiven Speicher bei allen Geschwisterprojekten formatgerecht testen; keine Änderung anderer Projekte.
 
 29.2a/b: vollständige PR-Matrix 46189238784 und Push-Matrix 46189234015 erfolgreich; beide PR-Python-Logs mit jeweils 311 Tests ausgewertet. 29.2c: erster Workflow 46189491766 scheiterte vor Jobstart an fehlerhafter YAML-Einfügung; korrigiert und erneut eingereicht. R40 bleibt bis erfolgreicher Ausführung offen.
+
+29.2c: PR-Container 46189581806, Offline 46189581805, Push 46189577386/46189577415 erfolgreich. Drei PR-Joblogs geprüft; externer Snapshot, unabhängiger Restore und Persistenz bestätigt; R38–R40 im Offline-Umfang bestätigt, reale Abnahme offen.
+
+## 29.3a – HTTP-Eingangsgrenze
+| ID | Priorität | Befund und Maßnahme |
+|---|---|---|
+| R41 | P0 | Host-/CSRF-Prüfung vorhanden, aber kein expliziter Origin-/Referer-/Fetch-Metadata-Vertrag für POST; mehrdeutige Anfrageziele und Header nicht zentral behandelt. Guard vor GET/POST eingereicht, keine implizite Proxy-Vertrauensstellung. Vier Regressionen, CI offen. |
+| R42 | P0 | Serverweiter CSRF-Token und temporäre Vorschauen ohne authentifizierte Sitzung sind für Netzwerkfreigabe ungeeignet. Sitzungsbindung, Authentifizierung/Logout, Ablauf und Anmeldegrenzen in 29.3b; noch nicht behoben. |
+
+| Datei | Basis | Prüftiefe | Befunde | Status |
+|---|---|---|---|---|
+| tools/web_http.py, tools/web_preview.py | f28144b + Änderung | gezielte statische Prüfung Host, Framing, Origin und Dispatch-Grenze | R41/R42 | CI offen |
+| tools/web_get.py, tools/web_post.py, tools/web_storage_routes.py, tools/web_state.py | f28144b | gezielte Prüfung DB-Zugriff, CSRF, Download/Restore und serverweiter Vorschauzustände | R42 | Sitzungsbindung offen |
+| tools/test_web_preview.py | f28144b + Änderung | vier HTTP-Regressionsgruppen | R41 | CI offen |
+
+Übertragbarkeit: bei den Geschwisterprojekten mit HTTP-Oberfläche zentrale Eingangsgrenzen und expliziten Proxy-Vertrag prüfen; keine Änderungen anderer Projekte. Kein vollständiges Sicherheits-Audit.
