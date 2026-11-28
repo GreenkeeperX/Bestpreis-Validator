@@ -25,6 +25,10 @@ Wie in den Geschwisterprojekten: Verbindungstest mit Quellen-/Extraktionsdiagnos
 
 Nach Vorbild des Pokédex (Artwork, Diagramm, kompakte Eigenschaften und vollständige Rechenwege) und VR-Navigators (Quellen, Preisurteile, Bewertungsdetails): kurze Tooltips für Begriffe/Symbole, erweiterte Tooltips für Berechnungen und Provenienz, reichhaltige Hover-Karten für Produkte, Varianten, Händler, Preise und Recherche. Die Hauptansichten bleiben kompakt. Karten nutzen lokale Bilder und Daten, konsistente semantische Farben, adaptive Positionierung, Tastaturfokus und Touch-Info-Knöpfe. Interaktive Karten sind Popover; wichtige Informationen bleiben auch ohne Hover zugänglich. Noch nicht implementiert; Umsetzung und UI-/Performance-Tests als P0 in ROADMAP.md.
 
+### Datengetriebene Produktvisualisierung
+
+Standard-Hover-Karten zeigen nur tatsächlich vorhandene Daten (Bild, Preise, Verlauf, Händler, Kennungen, Eigenschaften und Herkunft). Technische Eigenschaften dynamisch als Tabelle darstellen; keine flächendeckende kategoriespezifische Datenerfassung voraussetzen. Netzdiagramme sind eine optionale spätere Erweiterung für gezielt recherchierte Produkte mit ausreichend belegten, vergleichbaren Kriterien und transparenter Normalisierung. Keine erfundenen Bewertungen, keine Nullwerte für fehlende Daten; bei unzureichender Datengrundlage Tabellen/Balken oder keine Bewertung. Keine Voraussetzung für die Grundanwendung.
+
 ## Parallelisierte Entwicklung und Freigabe
 
 1. Nutzbare Grundanwendung: Wunschliste und manueller Preismanager mit Jetzt-Ansicht sind als lokale Vorschau vorhanden. Weiter mit Preisregeln, Angebotskorrekturen, Variantenpflege, Importen, Recherche und Planung.
