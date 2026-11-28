@@ -8,8 +8,12 @@ Stand: 28.11.2026. [x] abgeschlossen, [ ] offen. Keine geplante Funktion als imp
 - [x] Erweiterte Vorlagenrecherche: weitere Tracker, Wunschlisten, Produktmatching, Datenextraktion und Testmethodik; Ergebnisse in docs/PROJEKTVERGLEICH.md.
 - [x] Erste statische Codeprüfung der Kernkandidaten; weitere Detailprüfungen offen.
 - [x] Offline-Prototyp zur Angebotsvalidierung (tools/offer_validation.py): 5 synthetische Unit-Tests lokal bestanden. Kein Live-Adapter.
-- [ ] Prototyp mit Preisextraktion verbinden; GTIN allein nicht als Beweis einer Händlerzuordnung behandeln; Herkunft, Varianten, Menge und Verkäufer separat validieren.
-- [ ] Reproduzierbare gemeinsame Fixture-Suite und Kandidaten-Benchmark erstellen.
+- [x] Offline-Preisextraktion und Angebotsvalidierung verbinden; explizites, snapshotgebundenes Review mit GTIN, Variante, Verkäufer, Menge, Versand und Rabattbedingung (8 Tests).
+- [ ] Unabhängige Quellenbelege für Varianten, Verkäufer, Menge und Rabatte; Konflikte und Adapterversionen absichern. Manuelle Angaben sind noch kein Nachweis.
+- [x] Gemeinsamer synthetischer Fixture-Korpus (15 Fälle) und Baseline-Benchmark mit getrenntem Precision/Recall; exportierbar.
+- [ ] Unabhängigen Holdout und Identitäts-/Angebotsbenchmark ergänzen; externe Adapter mit denselben Fixtures messen.
+- [ ] Microdata und referenzierte JSON-LD-Offers gezielt untersuchen; Baseline: 7/9 EUR-Rohpreise erkannt.
+- [x] Spezialkandidaten Catalog Forge, product-matcher, CommerceLens, extruct und price-parser vertieft dokumentieren.
 - [x] Erweiterte Vorlagensuche und erste dokumentierte Struktur-/Lizenz-/Codeprüfung durchführen.
 - [x] Quellen-Machbarkeit und Prüfprotokoll dokumentieren.
 - [x] Offline-Prototyp für strukturierte EUR-Angebotskandidaten entwickeln; 11 synthetische Tests bestanden.
