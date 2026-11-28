@@ -7,7 +7,7 @@ Stand: 28.11.2026. [x] abgeschlossen, [ ] offen. Keine geplante Funktion als imp
 - [x] Erste Kandidaten und Übernahmepotentiale aus eigenen Projekten identifizieren.
 - [x] Erweiterte Vorlagensuche und erste dokumentierte Struktur-/Lizenz-/Codeprüfung durchführen.
 - [x] Quellen-Machbarkeit und Prüfprotokoll dokumentieren.
-- [x] Offline-Prototyp für strukturierte EUR-Angebotskandidaten entwickeln; 10 synthetische Tests bestanden.
+- [x] Offline-Prototyp für strukturierte EUR-Angebotskandidaten entwickeln; 11 synthetische Tests bestanden.
 - [ ] Verbleibende Kandidaten auf Codeebene vertiefen; Commitstände, Lizenzen und Tests vollständig prüfen.
 - [ ] Kandidaten installieren und mit identischem Testbestand vergleichen.
 - [ ] Quellenproben für Geizhals, Idealo, Amazon, private Listen und einzelne Händler durchführen; Zugriffsbedingungen prüfen.
