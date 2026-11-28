@@ -89,6 +89,16 @@ DATEINAME durch den tatsächlichen Dateinamen ersetzen. Keine vorhandene Datenba
 
 Tests: `python3 tools/test_backup_now.py`.
 
+### Vorhaben, Schnellsichtung und Massenentscheidungen
+
+Die Vorhabenansicht zeigt eine kompakte Tabelle. Klick auf Spaltenkopf sortiert den gesamten gefilterten Bestand vor der Pagination; unbekannte Werte bleiben am Ende. Zeilen und Filter sind einklappbar. Preise sind die günstigste aktuelle vergleichbare manuelle Alternative, keine Live-Bestpreise; konkrete Variantenpreise in den Einzelheiten. Quellenlinks öffnen sich separat.
+
+Unter **Zu erledigen** stehen aktive Vorhaben ohne persönliche Sichtung oder mit einer Sichtung vor mehr als 180 Tagen (vorläufige feste Frist). In den Einzelheiten Priorität und Entscheidung speichern. Behalten, Zurückstellen, Verwerfen, Erledigt, Archivieren und Reaktivieren sind getrennte Aktionen; keine Löschung. Massenentscheidung über ausdrücklich angekreuzte Einträge der sichtbaren Seite (maximal 50); bei einem Revisionskonflikt wird die gesamte Aktion abgebrochen. Archiv zeigt auch zurückgestellte, verworfene und erledigte Vorhaben; Jetzt nur aktive, nicht archivierte. Identischer URL-Wiederimport ändert keine Entscheidung.
+
+Neue additive versionierte Lebenszyklus-Tabellen; ältere v2-Bestände bleiben erhalten, ohne eine erfundene persönliche Sichtung. Backup-Werkzeug prüft auch diese Komponenten. Noch keine einheitliche Gesamtmigration oder automatische Vorab-Sicherung. Vorhandener Archiv-Haken in der Bearbeitungsmaske ist ein alter Weg und protokolliert nicht wie die neuen Entscheidungen; zum Reaktivieren nichtaktiver Vorhaben die explizite Entscheidung verwenden. Weiter nur Testdaten/Kopien verwenden.
+
+Tests: `python3 tools/test_lifecycle.py`.
+
 ## Datenschutz
 
 Dieses Repository ist öffentlich. Private Wunschlisten, Kontodaten, Cookies, Zugangsdaten, echte Kaufdaten und private Screenshots gehören ausschließlich in lokale Datenverzeichnisse und niemals in Git.
