@@ -1,0 +1,296 @@
+"""Local-only experimental web UI and URL/CSV import. No outbound requests."""
+import argparse
+import csv
+import html
+import io
+import re
+import secrets
+import sqlite3
+import threading
+from contextlib import closing
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit, urlencode
+
+from store_v2 import connect, update_wish
+from wish_store import add_wish
+
+INTENTS = {'must':'Muss ich kaufen','want':'Möchte ich kaufen','maybe':'Eventuell kaufen','observe':'Nur beobachten'}
+RESEARCH = {'idea':'Kaufidee','research':'Recherche offen','shortlist':'Engere Auswahl','decided':'Entschieden'}
+LIMIT = 100
+MAX_BODY = 262144
+
+
+def open_web_db(path):
+    # v2 remains intact; source import is a separately named additive table.
+    db = connect(path)
+    try:
+        with db:
+            db.execute('''CREATE TABLE IF NOT EXISTS imported_links (
+                url TEXT PRIMARY KEY, wish_id INTEGER NOT NULL REFERENCES wishes(id),
+                source TEXT NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
+        return db
+    except BaseException:
+        db.close()
+        raise
+
+
+def checked_url(raw):
+    raw = raw.strip()
+    if not raw or len(raw)>2048 or any(c.isspace() or ord(c)<32 or ord(c)==127 or c=='\\' for c in raw):
+        raise ValueError('Ungültige URL')
+    p = urlsplit(raw)
+    if p.scheme not in ('https','http') or not p.hostname or p.username is not None or p.password is not None:
+        raise ValueError('Nur HTTP(S)-Produktlinks ohne Zugangsdaten')
+    # No aggressive normalization: query, fragment, variant selectors may matter.
+    return raw
+
+
+def parse_import(raw, mode, source):
+    source = source.strip()
+    if not source or len(source)>100 or len(raw)>100000:
+        raise ValueError('Quelle fehlt oder Eingabe zu groß')
+    if mode=='csv':
+        reader = csv.DictReader(io.StringIO(raw.lstrip('\ufeff')), strict=True)
+        if not reader.fieldnames or set(reader.fieldnames) not in ({'url'},{'title','url'}) or len(reader.fieldnames)!=len(set(reader.fieldnames)):
+            raise ValueError('CSV benötigt Kopfzeile url oder title,url')
+        rows = []
+        for r in reader:
+            if None in r or r.get('url') is None:
+                raise ValueError('Ungültige CSV-Zeile')
+            rows.append((r['url'],r.get('title') or ''))
+    elif mode=='urls':
+        rows = [(line,'') for line in raw.splitlines() if line.strip()]
+    else:
+        raise ValueError('Unbekanntes Importformat')
+    if not 1<=len(rows)<=LIMIT:
+        raise ValueError('1 bis 100 Links pro Import')
+    result = []
+    seen = set()
+    for url,title in rows:
+        url = checked_url(url)
+        title = title.strip() or url
+        if len(title)>2048:
+            raise ValueError('Titel zu lang')
+        if url not in seen:
+            result.append((url,title,source))
+            seen.add(url)
+    return result
+
+
+def import_rows(db, rows):
+    new = skipped = 0
+    # Serialize competing imports; no partial writes on failure.
+    try:
+        db.execute('BEGIN IMMEDIATE')
+        for url,title,source in rows:
+            if db.execute('SELECT 1 FROM imported_links WHERE url=?',(url,)).fetchone():
+                skipped += 1
+                continue
+            wish_id = db.execute("INSERT INTO wishes(title,intent,research) VALUES (?,'maybe','idea')",(title,)).lastrowid
+            db.execute('INSERT INTO imported_links(url,wish_id,source) VALUES (?,?,?)',(url,wish_id,source))
+            new += 1
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+    return new,skipped
+
+
+def esc(x):
+    return html.escape(str(x),quote=True)
+
+
+def price_input(value):
+    value = value.strip().replace(',','.')
+    if not value:
+        return None
+    if not re.fullmatch(r'[0-9]{1,9}(?:\.[0-9]{1,2})?',value):
+        raise ValueError('Zielpreis als Eurobetrag eingeben, z. B. 499,99')
+    whole,_,fraction = value.partition('.')
+    return int(whole)*100+int((fraction+'00')[:2])
+
+
+def price_text(cents):
+    return '' if cents is None else f'{cents//100},{cents%100:02d}'
+
+
+def options(values, current):
+    return ''.join(f'<option value="{esc(k)}"'+(' selected' if k==current else '')+f'>{esc(v)}</option>' for k,v in values.items())
+
+
+def page(body):
+    return ('''<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bestpreis-Validator</title><style>
+:root{color-scheme:light dark;font:16px system-ui}body{max-width:65rem;margin:auto;padding:1rem}nav{display:flex;gap:1rem;flex-wrap:wrap}article,form.panel{border:1px solid #8886;border-radius:.6rem;padding:1rem;margin:1rem 0}label{display:block;margin:.6rem 0}input,select,textarea,button{font:inherit;max-width:100%;box-sizing:border-box;padding:.45rem}input[type=text],textarea{width:100%}textarea{min-height:5rem}button{cursor:pointer}small{opacity:.8}h2{font-size:1.2rem}a{overflow-wrap:anywhere}.line{display:flex;gap:.7rem;flex-wrap:wrap}.line>*{flex:1;min-width:9rem}p{overflow-wrap:anywhere}</style>
+<header><h1>Bestpreis-Validator</h1><nav><a href="/">Wunschliste</a><a href="/?archived=1">Archiv</a><a href="/import">Einlesen</a></nav><p><small>Lokaler Prototyp · Keine automatischen Preisabfragen</small></p></header>'''+body+'</html>').encode('utf-8')
+
+
+def wish_form(token,w=None):
+    w = w or {}
+    editing = 'id' in w
+    hidden = f'<input type="hidden" name="csrf" value="{token}">'
+    if editing:
+        hidden += f'<input type="hidden" name="id" value="{w["id"]}"><input type="hidden" name="revision" value="{w["revision"]}">'
+    return (f'<form class="panel" method="post" action="/{"edit" if editing else "add"}">{hidden}'
+        f'<label>Titel<input type="text" name="title" required maxlength="2048" value="{esc(w.get("title",""))}"></label>'
+        f'<div class="line"><label>Kaufabsicht<select name="intent">{options(INTENTS,w.get("intent","maybe"))}</select></label>'
+        f'<label>Recherche<select name="research">{options(RESEARCH,w.get("research","idea"))}</select></label>'
+        f'<label>Zielpreis (€)<input type="text" name="target" inputmode="decimal" value="{price_text(w.get("target_cents"))}"></label></div>'
+        f'<label>Notizen<textarea name="notes" maxlength="10000">{esc(w.get("notes",""))}</textarea></label>'
+        + (f'<label><input type="checkbox" name="archived" value="1" {"checked" if w["archived"] else ""}> Archiviert</label>' if editing else '')
+        + '<button>Speichern</button></form>')
+
+
+def make_server(path,port=0):
+    token = secrets.token_urlsafe(32)
+    previews = {}
+    lock = threading.Lock()
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self,*args):
+            pass  # URLs and private inputs are not logged.
+
+        def reply(self,body,status=200):
+            content=page(body)
+            self.send_response(status)
+            self.send_header('Content-Type','text/html; charset=utf-8')
+            self.send_header('Content-Length',str(len(content)))
+            self.send_header('Cache-Control','no-store')
+            self.send_header('X-Content-Type-Options','nosniff')
+            self.send_header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+            self.send_header('Referrer-Policy','no-referrer')
+            self.end_headers()
+            self.wfile.write(content)
+
+        def allowed(self):
+            port=self.server.server_port
+            return self.headers.get('Host') in (f'127.0.0.1:{port}',f'localhost:{port}')
+
+        def redirect(self,location):
+            self.send_response(303)
+            self.send_header('Location',location)
+            self.send_header('Cache-Control','no-store')
+            self.end_headers()
+
+        def do_GET(self):
+            if not self.allowed():
+                return self.reply('Ungültiger Host',403)
+            try:
+                p=urlsplit(self.path)
+                q=parse_qs(p.query)
+                with closing(open_web_db(path)) as db:
+                    if p.path=='/import':
+                        return self.reply(f'<h2>Links einlesen</h2><form class="panel" method="post" action="/preview"><input type="hidden" name="csrf" value="{token}"><label>Quelle<input type="text" name="source" value="Linksammlung" required></label><label>Format<select name="mode"><option value="urls">Eine URL pro Zeile</option><option value="csv">CSV: title,url</option></select></label><label>Daten<textarea name="raw" required></textarea></label><button>Vorschau</button></form><small>Keine Webseiten werden abgerufen. Identische URLs werden nicht erneut importiert.</small>')
+                    if p.path=='/wish':
+                        wid=int(q.get('id',['0'])[0])
+                        w=db.execute('SELECT * FROM wishes WHERE id=?',(wid,)).fetchone()
+                        if w is None:
+                            return self.reply('Kaufwunsch nicht gefunden',404)
+                        links=db.execute('SELECT url,source FROM imported_links WHERE wish_id=?',(wid,)).fetchall()
+                        body='<h2>Kaufwunsch bearbeiten</h2>'+wish_form(token,dict(w))
+                        for l in links:
+                            body+=f'<p>Quelle: {esc(l["source"])} · {esc(l["url"])}</p>'
+                        return self.reply(body)
+                    if p.path!='/':
+                        return self.reply('Nicht gefunden',404)
+                    archived=int(q.get('archived',['0'])[0])==1
+                    offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
+                    search=q.get('q',[''])[0][:200]
+                    intent=q.get('intent',[''])[0]
+                    if intent and intent not in INTENTS:
+                        raise ValueError('Ungültiger Filter')
+                    sql='SELECT * FROM wishes WHERE archived=? AND instr(lower(title),lower(?))>0'
+                    args=[int(archived),search]
+                    # SQLite instr('x','') = 1.
+                    if intent:
+                        sql+=' AND intent=?'
+                        args.append(intent)
+                    rows=db.execute(sql+' ORDER BY id DESC LIMIT 51 OFFSET ?',(*args,offset)).fetchall()
+                    body='<h2>'+('Archiv' if archived else 'Wunschliste')+'</h2>'
+                    body+=f'<form method="get"><input type="hidden" name="archived" value="{int(archived)}"><div class="line"><label>Suche<input type="text" name="q" value="{esc(search)}"></label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label></div><button>Filtern</button></form>'
+                    if not archived:
+                        body+='<details><summary>Neuen Kaufwunsch anlegen</summary>'+wish_form(token)+'</details>'
+                    for w in rows[:50]:
+                        body+=f'<article><a href="/wish?id={w["id"]}">{esc(w["title"])}</a><p>{INTENTS[w["intent"]]} · {RESEARCH[w["research"]]} · Ziel: {price_text(w["target_cents"]) or "–"} €</p><small>Aktueller Preis: nicht ermittelt</small></article>'
+                    if not rows:
+                        body+='<p>Keine Einträge.</p>'
+                    for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
+                        if (label=='Zurück' and offset>0) or (label=='Weiter' and len(rows)>50):
+                            body+=f'<a href="/?{esc(urlencode(dict(archived=int(archived),q=search,intent=intent,offset=off)))}">{label}</a> '
+                    return self.reply(body)
+            except (ValueError,sqlite3.Error):
+                return self.reply('Anfrage konnte nicht verarbeitet werden.',400)
+
+        def do_POST(self):
+            if not self.allowed():
+                return self.reply('Ungültiger Host',403)
+            try:
+                n=int(self.headers.get('Content-Length','0'))
+                if not 0<n<=MAX_BODY or self.headers.get_content_type()!='application/x-www-form-urlencoded':
+                    return self.reply('Ungültige Anfrage oder Größenlimit',400)
+                fields=parse_qs(self.rfile.read(n).decode('utf-8'),keep_blank_values=True,max_num_fields=20)
+                if any(len(v)!=1 for v in fields.values()):
+                    raise ValueError('Doppelte Formularfelder')
+                f={k:v[0] for k,v in fields.items()}
+                if not secrets.compare_digest(f.get('csrf',''),token):
+                    return self.reply('Ungültige Formularfreigabe',403)
+                with closing(open_web_db(path)) as db:
+                    if self.path in ('/add','/edit'):
+                        title=f['title'].strip()
+                        notes=f.get('notes','')
+                        if not title or len(title)>2048 or len(notes)>10000 or f['intent'] not in INTENTS or f['research'] not in RESEARCH:
+                            raise ValueError('Ungültiger Kaufwunsch')
+                        target=price_input(f.get('target',''))
+                        if self.path=='/add':
+                            with db:
+                                db.execute('INSERT INTO wishes(title,intent,research,notes,target_cents) VALUES (?,?,?,?,?)',(title,f['intent'],f['research'],notes,target))
+                        else:
+                            update_wish(db,int(f['id']),int(f['revision']),title=title,intent=f['intent'],research=f['research'],notes=notes,target_cents=target,archived=f.get('archived')=='1')
+                        return self.redirect('/?archived=1' if f.get('archived')=='1' else '/')
+                    if self.path=='/preview':
+                        rows=parse_import(f['raw'],f['mode'],f['source'])
+                        key=secrets.token_urlsafe(24)
+                        with lock:
+                            # Bound in-memory previews; no private raw data written to logs.
+                            if len(previews)>=10:
+                                previews.pop(next(iter(previews)))
+                            previews[key]=rows
+                        body='<h2>Importvorschau</h2>'
+                        for url,title,source in rows:
+                            exists=db.execute('SELECT 1 FROM imported_links WHERE url=?',(url,)).fetchone()
+                            body+=f'<article>{esc(title)}<p>{esc(url)}</p><small>{esc(source)} · {"Bereits importiert" if exists else "Neu"}</small></article>'
+                        body+=f'<form method="post" action="/commit"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="key" value="{key}"><button>Import bestätigen</button></form>'
+                        return self.reply(body)
+                    if self.path=='/commit':
+                        with lock:
+                            rows=previews.pop(f.get('key',''),None)
+                        if rows is None:
+                            return self.reply('Vorschau abgelaufen oder bereits verwendet',409)
+                        new,skipped=import_rows(db,rows)
+                        return self.reply(f'<h2>Import abgeschlossen</h2><p>{new} neu, {skipped} bereits vorhanden.</p><a href="/">Wunschliste öffnen</a>')
+                return self.reply('Nicht gefunden',404)
+            except (ValueError,KeyError,UnicodeError,csv.Error,sqlite3.Error):
+                return self.reply('Eingabe ungültig oder Bearbeitungskonflikt. Bitte erneut prüfen.',400)
+
+    return ThreadingHTTPServer(('127.0.0.1',port),Handler)
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--db',type=Path,default=Path('data/web-preview.sqlite'))
+    p.add_argument('--port',type=int,default=8788)
+    args=p.parse_args()
+    args.db.parent.mkdir(parents=True,exist_ok=True)
+    with closing(open_web_db(args.db)):
+        pass
+    with make_server(args.db,args.port) as server:
+        print(f'Bestpreis-Validator: http://127.0.0.1:{server.server_port}',flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__=='__main__':
+    main()
