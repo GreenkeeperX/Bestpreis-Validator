@@ -1,4 +1,5 @@
 """Versioned data-only packages, restored into separate trusted-schema databases."""
+import argparse
 import json
 import secrets
 import sqlite3
@@ -11,9 +12,10 @@ from pathlib import Path
 
 import managed_backups as backups
 from backup_db import inspect
-from web_schema import open_web_db, WEB_VERSION, COMPLETE
+from web_schema import open_web_db, WEB_VERSION, COMPLETE, check_layout, table_names
+from private_files import check_database
 from source_registry import validate_finished_check
-from import_journal import validate_stats
+from import_journal import validate_stats, transaction
 from source_links import checked_url
 from offer_validation import normalize_gtin
 from manual_prices import MAX_CENTS, PRICE_AUDIT_TABLES, validate_reason, OFFER_AUDIT_TABLES, OFFER_STATES, VARIANT_AUDIT_TABLES
@@ -85,6 +87,35 @@ def encode(data):
     return raw
 
 
+def package_rows(db,table,columns):
+    # Shared projection: do not read transient preview secrets.
+    projection=','.join('NULL' if table=='import_batches' and c in ('preview_key','preview_hashes') else c for c in columns)
+    query='SELECT '+projection+' FROM '+table
+    if table=='source_checks':
+        query+=" WHERE status!='running'"
+    return db.execute(query+' ORDER BY rowid')
+
+
+def check_row(table,columns,row,index):
+    try:
+        validate_row(table,columns,row)
+    except (ValueError,TypeError,RecursionError):
+        raise ValueError(f'invalid package row: {table} #{index}') from None
+
+
+def read_sequences(db):
+    result={}
+    for name,seq in db.execute('SELECT name,seq FROM sqlite_sequence'):
+        if name not in SEQUENCES:
+            continue
+        if name in result or not valid_int(seq):
+            raise ValueError('invalid package sequence: '+name)
+        if seq<db.execute('SELECT COALESCE(MAX(id),0) FROM '+name).fetchone()[0]:
+            raise ValueError('invalid package sequence floor: '+name)
+        result[name]=seq
+    return result
+
+
 def export(db,kind):
     schema_guard()
     tables=TABLES[kind]
@@ -95,14 +126,10 @@ def export(db,kind):
     db.execute('BEGIN')
     try:
         for table,columns in tables.items():
-            query='SELECT '+','.join(columns)+' FROM '+table
-            if table=='source_checks':
-                query+=" WHERE status!='running'"
-            if table=='import_batches':
-                query='SELECT '+','.join('NULL' if c in ('preview_key','preview_hashes') else c for c in columns)+' FROM '+table
             rows=[]
-            for row in db.execute(query):
+            for index,row in enumerate(package_rows(db,table,columns),1):
                 value=list(row)
+                check_row(table,columns,value,index)
                 count+=1
                 size+=len(encode(value))+1
                 if count>MAX_ROWS or size>MAX_BYTES:
@@ -110,12 +137,14 @@ def export(db,kind):
                 rows.append(value)
             data['tables'][table]=rows
         if kind=='personal':
-            data['sequences']={r[0]:r[1] for r in db.execute('SELECT name,seq FROM sqlite_sequence') if r[0] in SEQUENCES}
+            data['sequences']=read_sequences(db)
     finally:
         db.rollback()
     raw=encode(data)
-    # Reject unsupported legacy field types rather than emit an unusable package.
-    decode(raw,kind)
+    # Check the actual exported snapshot in a fresh schema, outside the live read lock.
+    validated=decode(raw,kind)
+    if kind=='personal':
+        preview_personal(validated)
     return raw
 
 
@@ -243,11 +272,7 @@ def decode(raw,kind):
         if count>MAX_ROWS:
             raise ValueError('row limit')
         for index,row in enumerate(rows,1):
-            try:
-                validate_row(table,columns,row)
-            except ValueError as exc:
-                # Report only trusted table name and row number, never private values.
-                raise ValueError(f'invalid package row: {table} #{index}') from exc
+            check_row(table,columns,row,index)
     if kind=='sync':
         rows=data['tables']['source_checks']
         if len({r[0] for r in rows})!=len(rows):
@@ -259,11 +284,24 @@ def decode(raw,kind):
     return data
 
 
+def checked_data(data,kind=None):
+    """Revalidate direct dict callers too; decoded data remains mutable."""
+    if not isinstance(data,dict) or not isinstance(data.get('kind'),str):
+        raise ValueError('invalid package')
+    return decode(encode(data),data['kind'] if kind is None else kind)
+
+
 def insert_personal(db,data):
     """Only into an empty database created from the application's own schema."""
-    if any(db.execute('SELECT 1 FROM '+table+' LIMIT 1').fetchone() for table in PERSONAL):
-        raise ValueError('personal restore requires empty database')
-    with db:
+    return insert_validated_personal(db,checked_data(data,'personal'))
+
+
+def insert_validated_personal(db,data):
+    if db.in_transaction:
+        raise ValueError('unexpected restore transaction')
+    with transaction(db):
+        if any(db.execute('SELECT 1 FROM '+table+' LIMIT 1').fetchone() for table in PERSONAL):
+            raise ValueError('personal restore requires empty database')
         for table,columns in PERSONAL.items():
             db.executemany('INSERT INTO '+table+'('+','.join(columns)+') VALUES ('+','.join('?' for _ in columns)+')',data['tables'][table])
         for table,value in data['sequences'].items():
@@ -279,14 +317,20 @@ def insert_personal(db,data):
         inspect(db)
 
 
+def preview_personal(data):
+    with tempfile.TemporaryDirectory(prefix='bpv-package-') as tmp:
+        with closing(open_web_db(Path(tmp)/'preview.sqlite')) as dest:
+            insert_validated_personal(dest,data)
+    return {'rows':sum(len(v) for v in data['tables'].values()),'existing':0,'conflicts':[]}
+
+
 def preview(db,data):
+    return preview_validated(db,checked_data(data))
+
+
+def preview_validated(db,data):
     if data['kind']=='personal':
-        # Validate all FK / CHECK constraints against trusted fresh schema, without
-        # modifying the live database. Use private temporary files only.
-        with tempfile.TemporaryDirectory(prefix='bpv-package-') as tmp:
-            with closing(open_web_db(Path(tmp)/'preview.sqlite')) as dest:
-                insert_personal(dest,data)
-        return {'rows':sum(len(v) for v in data['tables'].values()),'existing':0,'conflicts':[]}
+        return preview_personal(data)
     rows=data['tables']['source_checks']
     conflicts=sorted(r[0] for r in rows if db.execute('SELECT 1 FROM source_checks WHERE source_id=?',(r[0],)).fetchone() is not None)
     return {'rows':len(rows),'existing':len(conflicts),'conflicts':conflicts}
@@ -294,6 +338,7 @@ def preview(db,data):
 
 def restore(db_path,data,expected=None):
     """Create a separate copy. Never write the active database."""
+    data=checked_data(data)
     with backups.locked(db_path) as root:
         if len(backups.entries(root))>=backups.MAX_FILES:
             raise ValueError('backup directory full')
@@ -304,11 +349,11 @@ def restore(db_path,data,expected=None):
                 backups.copy_checked(db_path,work)
             with closing(open_web_db(work)) as db:
                 if data['kind']=='personal':
-                    insert_personal(db,data)
+                    insert_validated_personal(db,data)
                 else:
                     # Recheck against the exact copied snapshot, not merely a
                     # prior connection to the live database.
-                    if expected is not None and preview(db,data)!=expected:
+                    if expected is not None and preview_validated(db,data)!=expected:
                         raise ValueError('source conflicts changed')
                     with db:
                         cols=SYNC['source_checks']
@@ -319,3 +364,62 @@ def restore(db_path,data,expected=None):
                         inspect(db)
             backups.copy_checked(work,root/name)
         return name
+
+
+def diagnose(path,kind,*,timeout=30,max_examples=20):
+    """Read-only scalar compatibility scan, independent of JSON capacity.
+
+    Not a migration, repair, backup or proof of full restore compatibility.
+    Only counts, trusted table names and row ordinals are returned.
+    """
+    schema_guard()
+    if kind not in TABLES:
+        raise ValueError('invalid package kind')
+    deadline=time.monotonic()+timeout
+    path=check_database(path)
+    result={'kind':kind,'checked_rows':0,'invalid_rows':0,'examples':[],
+            'sequences_ok':True}
+    with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=5)) as db:
+        db.execute('PRAGMA trusted_schema=OFF')
+        db.execute('PRAGMA query_only=ON')
+        db.set_progress_handler(lambda:int(time.monotonic()>=deadline),1000)
+        db.execute('BEGIN')
+        check_layout(db,db.execute('PRAGMA user_version').fetchone()[0],table_names(db))
+        if db.execute('SELECT version FROM web_schema WHERE id=1').fetchone()!=(WEB_VERSION,):
+            raise ValueError('diagnosis requires current web schema')
+        for table,columns in TABLES[kind].items():
+            for index,row in enumerate(package_rows(db,table,columns),1):
+                if time.monotonic()>=deadline:
+                    raise TimeoutError('diagnosis time limit')
+                result['checked_rows']+=1
+                try:
+                    check_row(table,columns,list(row),index)
+                except ValueError:
+                    result['invalid_rows']+=1
+                    if len(result['examples'])<max_examples:
+                        result['examples'].append({'table':table,'row':index})
+        if kind=='personal':
+            try:
+                read_sequences(db)
+            except ValueError:
+                result['sequences_ok']=False
+        if time.monotonic()>=deadline:
+            raise TimeoutError('diagnosis time limit')
+    return result
+
+
+def main():
+    parser=argparse.ArgumentParser(description='Read-only package field diagnosis (current web schema)')
+    parser.add_argument('--check-db',required=True,type=Path)
+    parser.add_argument('--kind',required=True,choices=tuple(TABLES))
+    args=parser.parse_args()
+    try:
+        report=diagnose(args.check_db,args.kind)
+    except (OSError,ValueError,sqlite3.Error):
+        parser.exit(2,'Diagnosis incomplete: database, schema, access or time limit error.\n')
+    print(json.dumps(report,ensure_ascii=False))
+    return 1 if report['invalid_rows'] or not report['sequences_ok'] else 0
+
+
+if __name__=='__main__':
+    raise SystemExit(main())

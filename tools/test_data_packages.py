@@ -329,6 +329,61 @@ class Tests(unittest.TestCase):
             import_rows(db,rows,target=(wid,0))
             self.assertEqual(len(packages.decode(packages.export(db,'personal'),'personal')['tables']['source_evidence']),1)
 
+    def test_export_checks_restore_invariants(self):
+        from wish_store import add_wish
+        with closing(open_web_db(self.path)) as db:
+            add_wish(db,'Keep')
+            with db:
+                db.execute("""INSERT INTO import_batches(created_at,updated_at,status,source,total,duplicates,rejected,row_count)
+                              VALUES (100,100,'open','List',1,0,0,1)""")
+            before=list(db.iterdump())
+            with self.assertRaisesRegex(ValueError,'inconsistent import journal'):
+                packages.export(db,'personal')
+            self.assertEqual(list(db.iterdump()),before)
+
+    def test_direct_package_dict_revalidated(self):
+        self.add()
+        data=packages.decode(self.export('personal'),'personal')
+        data['tables']['wishes'][0][1]='x'*2049
+        with closing(open_web_db(self.path)) as db:
+            with self.assertRaisesRegex(ValueError,'wishes #1'):
+                packages.preview(db,data)
+        with self.assertRaisesRegex(ValueError,'wishes #1'):
+            packages.restore(self.path,data)
+        self.assertIsNone(backups.private_dir(self.path))
+        copy=self.path.with_name('direct.sqlite')
+        with closing(open_web_db(copy)) as db:
+            with self.assertRaisesRegex(ValueError,'wishes #1'):
+                packages.insert_personal(db,data)
+            self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],0)
+        sync=packages.decode(self.export('sync'),'sync')
+        sync['tables']['source_checks']=[['geizhals','fake',100,101,None,161,0,None]]
+        with self.assertRaises(ValueError):
+            packages.restore(self.path,sync)
+        self.assertIsNone(backups.private_dir(self.path))
+
+    def test_read_only_diagnosis_independent_of_capacity(self):
+        from wish_store import add_wish
+        from unittest.mock import patch
+        with closing(open_web_db(self.path)) as db:
+            add_wish(db,'SecretSyntheticTitle')
+            add_wish(db,'Valid')
+            with db:
+                db.execute('UPDATE wishes SET title=? WHERE id=1',('SecretSyntheticTitle'+'x'*2049,))
+            before=list(db.iterdump())
+        with patch.object(packages,'MAX_BYTES',10),patch.object(packages,'MAX_ROWS',1):
+            result=packages.diagnose(self.path,'personal')
+        self.assertEqual(result['checked_rows'],2)
+        self.assertEqual(result['invalid_rows'],1)
+        self.assertEqual(result['examples'],[{'table':'wishes','row':1}])
+        self.assertNotIn('SecretSyntheticTitle',json.dumps(result))
+        self.assertEqual(packages.diagnose(self.path,'sync')['checked_rows'],0)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(list(db.iterdump()),before)
+        name=backups.create_backup(self.path)
+        with closing(open_web_db(backups.private_dir(self.path)/name)) as db:
+            self.assertEqual(list(db.iterdump()),before)
+
     def test_invalid_diagnostic_and_types(self):
         data=json.loads(self.export('sync'))
         data['tables']['source_checks']=[['geizhals','running',100,None,None,160,None,None]]

@@ -192,3 +192,18 @@ Isoliertes SQLite-Experiment mit Schemaausschnitten bestätigt u. a. negative Jo
 | tools/import_journal.py | b160852 | gezielte Create-/Statistikpfade | R25 | Regression eingereicht; übrige Journalinvarianten offen |
 | tools/source_links.py, tools/list_import.py, tools/field_validation.py | b160852 | gezielte skalare Schreib- und Parsergrenzen | R21/R25 | CI ausstehend; Vollreview offen |
 | tools/data_packages.py, tools/test_data_packages.py | b160852 | gezielte Sync-/Journalvalidierung und Regressionen | R24/R25 | CI ausstehend; übrige Invarianten offen |
+
+27.9b.2 bestätigt: CI [46161413346](https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46161413346), beide Joblogs geprüft, 270 Python + 5 Node je Matrixlauf (550 Ausführungen). R24/R25 Teilkorrekturen bestätigt, Restaufgaben offen.
+
+## Etappe 27.9b.3 – R26
+
+| ID | Prio | Befund / Maßnahme |
+|---|---|---|
+| R26 | P1 | Export prüfte nur decode, nicht frisches Schema und fachliche inspect-Invarianten; direkte mutable Paketdicts konnten decode umgehen. Persönlicher Export prüft den tatsächlich erzeugten Datensnapshot in privater temporärer DB außerhalb der Live-Lesesperre; direkte Vorschau/Restore/Insert revalidieren, Sequenzduplikate und zu niedrige Floors abweisen. Keine Änderung des Formats. |
+| R15/R21 | P1 | Read-only CLI-Felddiagnose für aktuelles Web-Schema mit privater Dateiprüfung, Zeitlimit, Paketprojektion (keine Preview-Secrets), begrenzten anonymisierten Beispielen, unabhängig von JSON-Byte-/Zeilenlimits. Keine Reparatur, Migration oder Garantie vollständiger Restorefähigkeit. |
+
+Isoliertes SQLite-Experiment: überlanger Titel trotz integrity_check=ok; bool-ID/Revision bindbar (weiterer Schreibpfadbefund noch offen). Kein kompletter lokaler Projektlauf. Neue Tests für Restore-Invarianten vor Export, mutable Paketdicts, read-only Diagnose unabhängig von Kapazität und Erhalt der Vollsicherung. CI ausstehend. Mehraufwand der privaten Export-Probewiederherstellung in R05/R18 messen. R17/R19/R06 und Schema-/Snapshot-Prüfungen bleiben 27.9c.
+
+| Datei | Geprüfte Basis | Prüftiefe | Befunde | Status |
+|---|---|---|---|---|
+| tools/data_packages.py, tools/test_data_packages.py | 9f4a9be | Export-/Decode-/Restore-/Diagnosepfade, gezielte Regressionen | R26/R15/R21 | CI ausstehend; Vollreview offen |

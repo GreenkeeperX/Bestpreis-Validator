@@ -246,3 +246,7 @@ Etappe 27.9b.1: Übergabe-Head 09ed3e226d6fdabad2946dd533c404fb21470238, [CI 461
 27.9b.1 bestätigt: CI [46161140595](https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46161140595), beide Joblogs geprüft: je 267 Python + 5 Node, 544 Testausführungen. Keine gemessene reale Performance-/Browser-/Installationsabnahme.
 
 27.9b.2: drei zusätzliche Regressionen für Diagnose-Schreib-/Sync-Paket-/Restore-Parität, Importjournal-Zähler mit atomarer Ablehnung und Paket-/Restore-Rundreise sowie UTF-8-/Importziel-Grenzen. Isoliertes Schemaexperiment mit synthetischen Daten reproduziert die alten Zähler-/Diagnoseabweichungen; kein kompletter lokaler Repository-Lauf. Erwartet 270 Python + 5 Node je Matrixlauf, noch nicht bestätigt. Vollsicherungs-/Altbestandsdiagnose und reale Uhr-/Abgleichabnahme offen.
+
+27.9b.2 CI 46161413346 bestätigt, beide Joblogs: 270 Python + 5 Node je Matrixlauf, 550 Ausführungen.
+
+27.9b.3: drei neue Testmethoden für Export-Proberestore bei inkonsistentem Journal, revalidierte mutable Paketdicts und read-only Felddiagnose unabhängig von Paketkapazität mit erhaltener Vollsicherung. Isoliertes SQLite-Experiment: überlanger Titel bei integrity_check=ok. Erwartet 273 Python + 5 Node je Matrixlauf; CI ausstehend, keine vollständige lokale Ausführung, keine praktische Freigabe. Schema 15 / Basis 2 / Paket 12 unverändert.
