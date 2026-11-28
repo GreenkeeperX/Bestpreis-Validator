@@ -155,7 +155,7 @@ Unter **Vorhaben → Quellenlinks und Herkunft → Zuordnung korrigieren** einen
 
 Archivierung und Reaktivierung ausschließlich über **Entscheidung** (auch Massenaktionen), nicht über das Bearbeitungsformular. Bearbeitung ändert den Archivstatus nicht. Alte eigenständige CLI bleibt separat. Kein Undo kompletter Importe oder Lebenszyklusentscheidungen.
 
-Tests: `python3 tools/test_source_corrections.py`.
+Tests: `python3 tools/test_source_corrections.py`. CI 46094953744: 151 Python- und 5 Node-Tests je Matrixlauf erfolgreich.
 
 ## Datenschutz
 
