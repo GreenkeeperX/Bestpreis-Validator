@@ -34,8 +34,9 @@ def snapshot(source, destination):
     source, destination = Path(source).resolve(strict=True), Path(destination).absolute()
     if not source.is_file():
         raise ValueError('source is not a file')
-    if destination.exists() or destination.is_symlink():
-        raise FileExistsError('destination already exists')
+    for candidate in (destination, *(Path(str(destination)+suffix) for suffix in ('-wal','-shm','-journal'))):
+        if candidate.exists() or candidate.is_symlink():
+            raise FileExistsError('destination or SQLite sidecar already exists')
     # The directory must already exist and be trusted by the local operator.
     fd, name = tempfile.mkstemp(prefix='.bpv-',suffix='.sqlite',dir=destination.parent)
     os.close(fd)
