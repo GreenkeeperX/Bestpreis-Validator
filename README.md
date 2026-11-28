@@ -13,7 +13,11 @@ Persönlicher, selbst gehosteter Kauf- und Produktmanager: Kaufideen, Wunschlist
 
 ## Entwicklungsstand
 
-Phase 0: Vorlagen- und Quellenprüfung. Noch keine nutzbare Anwendung, keine bestätigten Live-Adapter. Die technische Basis wird erst nach dem Vergleich ausgewählt.
+Phase 0: Vorlagen- und Quellenprüfung. Erste Codebefunde und vorläufige Architekturentscheidung in [Projektvergleich](docs/PROJEKTVERGLEICH.md), Quellenstatus in [Quellenprüfung](docs/QUELLEN.md). Noch keine nutzbare Anwendung oder bestätigten Live-Adapter. Die endgültige technische Basis wird erst nach dem praktischen Vergleich ausgewählt.
+
+### Offline-Prototyp
+
+`python3 tools/price_probe.py --self-test` führt zehn synthetische Tests aus. `python3 tools/price_probe.py produktseite.html` extrahiert unbestätigte EUR-Angebotskandidaten aus lokalem UTF-8-HTML; keine Netzwerkverbindung, kein automatischer Bestpreis, keine zusätzlichen Pakete. Weitere Details: [Testbericht](docs/TESTBERICHT.md).
 
 ## Datenschutz
 
