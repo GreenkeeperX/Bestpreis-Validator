@@ -21,6 +21,10 @@ Stand: 28.11.2026. Arbeitstitel KaufKompass abgelöst; Ziel unverändert: ein lo
 
 Wie in den Geschwisterprojekten: Verbindungstest mit Quellen-/Extraktionsdiagnose, manueller und zeitgesteuerter Abgleich, persistenter Fortschritt und kopierbares Protokoll, einklappbare Einstellungen mit Status und Speicherplatz, persönliche Sicherung mit GUI-Download/Restore, gesonderter Export und Restore von Abgleichsdaten ohne Überschreiben persönlicher Daten, optional vollständiges Wiederherstellungspaket, lokal gecachte Produktbilder je Variante und einheitliche semantische Farbcodierung samt Legende. Diese Funktionen sind bis auf die bereits vorhandene CLI-Sicherung/Restore-Grundlage noch nicht implementiert; die Einzelaufgaben sind in ROADMAP.md priorisiert.
 
+### Tooltips und Hover-Karten
+
+Nach Vorbild des Pokédex (Artwork, Diagramm, kompakte Eigenschaften und vollständige Rechenwege) und VR-Navigators (Quellen, Preisurteile, Bewertungsdetails): kurze Tooltips für Begriffe/Symbole, erweiterte Tooltips für Berechnungen und Provenienz, reichhaltige Hover-Karten für Produkte, Varianten, Händler, Preise und Recherche. Die Hauptansichten bleiben kompakt. Karten nutzen lokale Bilder und Daten, konsistente semantische Farben, adaptive Positionierung, Tastaturfokus und Touch-Info-Knöpfe. Interaktive Karten sind Popover; wichtige Informationen bleiben auch ohne Hover zugänglich. Noch nicht implementiert; Umsetzung und UI-/Performance-Tests als P0 in ROADMAP.md.
+
 ## Parallelisierte Entwicklung und Freigabe
 
 1. Nutzbare Grundanwendung: Wunschliste und manueller Preismanager mit Jetzt-Ansicht sind als lokale Vorschau vorhanden. Weiter mit Preisregeln, Angebotskorrekturen, Variantenpflege, Importen, Recherche und Planung.
