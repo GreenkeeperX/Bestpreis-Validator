@@ -115,6 +115,8 @@ def add_variant(db, manufacturer, model, description, gtin=None):
 
 
 def link(db, wish_id, variant_id):
+    if not valid_int(wish_id,1) or not valid_int(variant_id,1):
+        raise ValueError('invalid selection')
     with write_transaction(db):
         db.execute('INSERT INTO alternatives VALUES (?,?) ON CONFLICT(wish_id,variant_id) DO NOTHING',
                    (wish_id, variant_id))

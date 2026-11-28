@@ -1,4 +1,5 @@
 """Personal categories, purchase projects and tags. No automatic classification."""
+from field_validation import valid_int
 from revision_guard import NEXT_REVISION
 import time
 import unicodedata
@@ -53,6 +54,8 @@ def create(db,kind,name):
 
 
 def rename(db,lid,revision,name):
+    if not valid_int(lid,1) or not valid_int(revision):
+        raise ValueError('invalid selection')
     name,key=normalized(name)
     with transaction(db):
         if db.execute(f'UPDATE organization_labels SET name=?,name_key=?,revision={NEXT_REVISION} WHERE id=? AND revision=?',(name,key,lid,revision)).rowcount!=1:
@@ -60,14 +63,14 @@ def rename(db,lid,revision,name):
 
 
 def assign(db,wid,revision,category,project,tags):
-    if any(type(x) is not int or x<=0 for x in [wid,*tags]) or type(revision) is not int or revision<0:
+    if any(not valid_int(x,1) for x in [wid,*tags]) or not valid_int(revision):
         raise ValueError('invalid IDs')
     if len(tags)>MAX_TAGS or len(set(tags))!=len(tags):
         raise ValueError('invalid tags')
     wanted={('tag',x) for x in tags}
     for kind,lid in [('category',category),('project',project)]:
         if lid is not None:
-            if type(lid) is not int or lid<=0:
+            if not valid_int(lid,1):
                 raise ValueError('invalid label')
             wanted.add((kind,lid))
     with transaction(db):
@@ -106,15 +109,15 @@ def _apply_assignment(db,wid,current,wanted,now):
 
 def _plan_bulk(db,selections,category,project,add_tags,remove_tags):
     """Called within one transaction. 'keep' leaves a single label unchanged."""
-    if not 1<=len(selections)<=50 or any(type(w) is not int or w<=0 or type(v) is not int or v<0 for w,v in selections):
+    if not 1<=len(selections)<=50 or any(not valid_int(w,1) or not valid_int(v) for w,v in selections):
         raise ValueError('invalid selection')
     if len({w for w,v in selections})!=len(selections):
         raise ValueError('duplicate wish')
     for value in (category,project):
-        if value!='keep' and value is not None and (type(value) is not int or value<=0):
+        if value!='keep' and value is not None and (not valid_int(value,1)):
             raise ValueError('invalid single label')
     for tags in (add_tags,remove_tags):
-        if len(tags)>MAX_LABELS or any(type(x) is not int or x<=0 for x in tags) or len(set(tags))!=len(tags):
+        if len(tags)>MAX_LABELS or any(not valid_int(x,1) for x in tags) or len(set(tags))!=len(tags):
             raise ValueError('invalid tags')
     if set(add_tags)&set(remove_tags):
         raise ValueError('contradictory tag operation')

@@ -44,7 +44,7 @@ Die nachstehenden Etappen konkretisieren die Freigabereihenfolge; die ursprüngl
 | 26 | Senior-Review, HTTP-/SQL-Grundstabilisierung | abgegrenzte Korrekturen CI-bestätigt |
 | 27.1–27.8b | Revisionen, Quellenkonflikte, Kauf-/Preis-/Angebots-/Varianten-Audits | Kernpfade CI-bestätigt; Restbefunde R16/R19 unten |
 | 27.9a | private DB-/Sidecar-/Snapshot-Dateipfade | CI-bestätigt; reale Installation offen |
-| 27.9b | R15/R21/R24–R26: Schreib-/Export-/Restore-Validierung, Altbestände, Grenzwerte | b.1/b.2 CI-bestätigt; b.3 read-only Feld-Diagnose und Export-Proberestore implementiert, CI ausstehend. Rest: exakte direkte IDs/Revisionen, weitere fachliche Invarianten, Backup-/Schema-Parität, Uhrsprünge und Ressourcenmessung |
+| 27.9b | R15/R21/R24–R27: Schreib-/Export-/Restore-Validierung, Altbestände, Grenzwerte | b.1/b.2 CI-bestätigt; b.3 read-only Feld-Diagnose, Export-Proberestore und direkte ID-/Revisionsgrenzen implementiert, CI ausstehend. Rest: direkte Grenzwerte in weiteren Pfaden, fachliche Invarianten, Backup-/Schema-Parität, Uhrsprünge und Ressourcenmessung |
 | 27.9c | R17/R19/R06: Schema-/Restore-Invarianten, veraltete Formulare nach Variantenstatuswechsel, Transaktionen und Fehlerfälle | offen |
 | 28.1–28.3 | R03/R11/R05: modulare Webgrenzen, bedarfsgerechte paginierte Details, reproduzierbare Benchmarks 100/1.000/5.000/10.000 | offen; Baseline vor Optimierung, fachliche Summen erhalten |
 | 29 | R06/R17: Installation, Update/Rollback, externe Sicherung, monatlicher automatisierter Restore-Test | offen |
@@ -276,3 +276,5 @@ Siehe docs/ZWISCHENREVIEW.md für Belege und Grenzen. Die ursprünglichen 0.1–
 - [ ] R25 (P1, 27.9b.2): Importjournal-Zähler vor Write und Paketannahme typ-/bereichs-/summengeprüft, Quellen-/Titel-/URL-Felder und Importzielrevision mit exakter skalarer Prüfung; neue Regressionen eingereicht. CI ausstehend; Altbestandsdiagnose, Snapshot- und weitere Journalinvarianten offen.
 
 - [ ] R26 (P1, 27.9b.3): persönliche Exporte vor Ausgabe gegen frisches Schema und inspect prüfen; direkte mutable Paketdicts vor Vorschau/Restore/Insert erneut validieren. Rein lesende skalare Altbestandsdiagnose unabhängig vom JSON-Limit, Vollsicherung für skalare Altbestandsprobleme erhalten. CI, Ressourcenmessung und weitergehende Schema-/Snapshot-Invarianten offen (27.9c).
+
+- [ ] R27 (P1, 27.9b.3): ausgewählte direkte Legacy-/Fach-Mutationspfade auf exakte positive SQLite-IDs und nichtnegative Revisionen begrenzt, optionale Preisrevisionen geprüft. Regression eingereicht; verbliebene indirekte Pfade und obere Grenzen weiterer bereits typgeprüfter Funktionen nachprüfen. CI ausstehend.

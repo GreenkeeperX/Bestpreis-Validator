@@ -207,3 +207,7 @@ Isoliertes SQLite-Experiment: überlanger Titel trotz integrity_check=ok; bool-I
 | Datei | Geprüfte Basis | Prüftiefe | Befunde | Status |
 |---|---|---|---|---|
 | tools/data_packages.py, tools/test_data_packages.py | 9f4a9be | Export-/Decode-/Restore-/Diagnosepfade, gezielte Regressionen | R26/R15/R21 | CI ausstehend; Vollreview offen |
+
+| R27 | P1 | Direkte Legacy-/Fach-IDs und Revisionen teils ohne exakte Typ-/Bereichsprüfung; isoliertes SQLite-Experiment bestätigt True/False als ID 1/Revision 0. Korrektur in wish_store, store_v2, wish_lifecycle, manual_prices, organization, saved_views, personal_budgets, source_corrections und import_journal mit gemeinsamem valid_int; optionale Preisrevisionen geprüft und nichttextuelle falsy GTIN nicht als unbekannt behandelt. Neue Regression mit unverändertem iterdump. CI und übrige Pfade offen. |
+
+R27: gezielte statische Prüfung der genannten Mutationspfade auf Basis 9f4a9be; keine vollständige Datei-/HTTP-/Praxisabnahme. Bereits typgeprüfte Kauf-/Planungs-/Wiedervorlagepfade auf obere ID-Grenzen separat nachprüfen. Keine Änderung der MAX_INT-Revisions-Rollbacksemantik.

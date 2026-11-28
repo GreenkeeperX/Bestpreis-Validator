@@ -49,7 +49,7 @@ def update_wish(db, wish_id, revision, *, title, intent, research, notes='', tar
     checked_text(notes,BASE_TEXT_LIMITS['notes'],allow_blank=True)
     if target_cents is not None and not valid_int(target_cents):
         raise ValueError('invalid target price')
-    if (archived is not None and type(archived) is not bool) or type(revision) is not int or revision < 0:
+    if (archived is not None and type(archived) is not bool) or not valid_int(revision) or not valid_int(wish_id,1):
         raise ValueError('invalid revision or archive flag')
     with write_transaction(db):
         cur = db.execute(f'''UPDATE wishes SET title=?,intent=?,research=?,notes=?,target_cents=?,archived=COALESCE(?,archived),revision={NEXT_REVISION}
@@ -60,6 +60,8 @@ def update_wish(db, wish_id, revision, *, title, intent, research, notes='', tar
 
 
 def add_existing_variant(db, product_id, description, gtin=None):
+    if not valid_int(product_id,1):
+        raise ValueError('invalid selection')
     description = stripped_text(description,BASE_TEXT_LIMITS['description'])
     normalized = normalize_gtin(gtin) if gtin is not None else None
     if gtin is not None and normalized is None:

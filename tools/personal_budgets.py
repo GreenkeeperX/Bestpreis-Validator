@@ -1,4 +1,5 @@
 """Explicit EUR limits: recorded spending plus outstanding plans, never bank transactions."""
+from field_validation import valid_int
 from revision_guard import NEXT_REVISION
 from datetime import date
 from import_journal import transaction
@@ -46,6 +47,8 @@ def create(db,kind,key,amount):
 
 
 def update(db,bid,revision,amount):
+    if not valid_int(bid,1) or not valid_int(revision):
+        raise ValueError('invalid selection')
     with transaction(db):
         row=db.execute('SELECT * FROM personal_budgets WHERE id=? AND revision=?',(bid,revision)).fetchone()
         if row is None:
@@ -56,6 +59,8 @@ def update(db,bid,revision,amount):
 
 
 def remove(db,bid,revision):
+    if not valid_int(bid,1) or not valid_int(revision):
+        raise ValueError('invalid selection')
     with transaction(db):
         if db.execute('DELETE FROM personal_budgets WHERE id=? AND revision=?',(bid,revision)).rowcount!=1:
             raise ValueError('stale budget')

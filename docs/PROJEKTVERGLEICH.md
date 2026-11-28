@@ -181,3 +181,5 @@ Etappe 27.9b.1: Gemeinsame skalare Feldgrenzen innerhalb eines Projekts (nicht z
 27.9b.2: Abgleich-/Importjournal-Zähler und Diagnosezeitpunkte vor SQLite- oder JSON-Write mit denselben Invarianten wie bei Export/Restore prüfen (exakte Integer, konsistente Summen und Zeitfenster, Status und Quellmodus). Besonders eShop-Kompass, VR-Navigator, Pokédex, Buch-Radar und Webpage Analyzer bei Abgleich- und Importprotokollen prüfen; kein pauschaler Austausch von Modulen. Uhrsprünge und alte Bestände separat testen.
 
 27.9b.3: Exportprobe im frischen Zielschema und rein lesende, kapazitätsunabhängige Altbestandsdiagnose sind für SQLite-Projekte Pokédex/Buch-Radar/Webpage Analyzer und analog JSON-Speicher eShop-Kompass/VR-Navigator geeignet. Aufwand und Laufzeit pro Projekt messen; keine automatische Reparatur und kein gemeinsamer Pflichtkern.
+
+R27: direkte IDs und erwartete Revisionen vor Mutation prüfen, auch wenn HTTP bereits validiert; bool/float/str können bei SQLite-Gleichheit gültige IDs treffen. Eigene projektbezogene Negativtests empfehlen, kein gemeinsamer Pflichtkern.

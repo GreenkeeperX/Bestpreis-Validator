@@ -51,7 +51,7 @@ def decide(db, selections, action, now=None):
     """Atomic explicit selection. One stale revision rolls back the entire batch."""
     if action not in ACTIONS or not 1<=len(selections)<=50:
         raise ValueError('invalid action or selection')
-    if any(type(w) is not int or type(r) is not int or w<=0 or r<0 for w,r in selections):
+    if any(not valid_int(w,1) or not valid_int(r) for w,r in selections):
         raise ValueError('invalid selection')
     if len({w for w,r in selections})!=len(selections):
         raise ValueError('duplicate selection')
@@ -88,6 +88,8 @@ def decide(db, selections, action, now=None):
 
 
 def set_priority(db,wid,rev,priority):
+    if not valid_int(wid,1) or not valid_int(rev):
+        raise ValueError('invalid selection')
     if priority is not None and (type(priority) is not int or priority not in PRIORITIES):
         raise ValueError('invalid priority')
     with db:

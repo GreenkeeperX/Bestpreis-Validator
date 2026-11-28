@@ -1,4 +1,5 @@
 """Bounded personal view presets. No executable or external URL state."""
+from field_validation import valid_int
 from revision_guard import NEXT_REVISION
 import json
 import unicodedata
@@ -105,6 +106,8 @@ def save(db,name,state):
 
 
 def update(db,vid,revision,name,state):
+    if not valid_int(vid,1) or not valid_int(revision):
+        raise ValueError('invalid selection')
     name,key=normalized_name(name)
     with transaction(db):
         raw=encode_state(state,db)
@@ -113,6 +116,8 @@ def update(db,vid,revision,name,state):
 
 
 def remove(db,vid,revision):
+    if not valid_int(vid,1) or not valid_int(revision):
+        raise ValueError('invalid selection')
     with transaction(db):
         if db.execute('DELETE FROM saved_views WHERE id=? AND revision=?',(vid,revision)).rowcount!=1:
             raise ValueError('stale view')

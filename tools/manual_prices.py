@@ -5,7 +5,7 @@ from offer_validation import normalize_gtin
 from revision_guard import MAX_REVISION, NEXT_REVISION
 from import_journal import transaction
 from source_links import checked_url
-from field_validation import BASE_TEXT_LIMITS, stripped_text
+from field_validation import BASE_TEXT_LIMITS, stripped_text, valid_int
 
 MAX_CENTS = 99_999_999_999
 MAX_AGE = 86400
@@ -41,6 +41,8 @@ def variant_revision(db,wid,vid):
 
 
 def require_active_variant(db,wid,vid,expected=None):
+    if expected is not None and not valid_int(expected):
+        raise ValueError('invalid selection')
     require_variant(db,wid,vid)
     # Pre-web migration fixtures do not yet have this component.
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='variant_changes'").fetchone():
@@ -58,7 +60,7 @@ def _variant_change(db,wid,vid,revision,excluded,reason,replacement=None):
 
 
 def change_variant(db,wid,vid,revision,excluded,reason):
-    if any(type(v) is not int or v<=0 for v in (wid,vid)) or type(revision) is not int or not 0<=revision<MAX_REVISION or type(excluded) is not bool:
+    if any(not valid_int(v,1) for v in (wid,vid)) or type(revision) is not int or not 0<=revision<MAX_REVISION or type(excluded) is not bool:
         raise ValueError('invalid variant correction')
     reason=validate_reason(reason)
     with transaction(db):
@@ -66,7 +68,7 @@ def change_variant(db,wid,vid,revision,excluded,reason):
 
 
 def replace_variant(db,wid,vid,revision,manufacturer,model,description,gtin,reason):
-    if any(type(v) is not int or v<=0 for v in (wid,vid)) or type(revision) is not int or not 0<=revision<MAX_REVISION:
+    if any(not valid_int(v,1) for v in (wid,vid)) or type(revision) is not int or not 0<=revision<MAX_REVISION:
         raise ValueError('invalid variant correction')
     reason=validate_reason(reason)
     fields,normalized=alternative_fields(manufacturer,model,description,gtin)
@@ -130,7 +132,7 @@ def offer_revision(db,oid):
 
 
 def _offer_for_change(db,wid,oid,revision):
-    if any(type(v) is not int or v<=0 for v in (wid,oid)) or type(revision) is not int or not 0<=revision<MAX_REVISION:
+    if any(not valid_int(v,1) for v in (wid,oid)) or type(revision) is not int or not 0<=revision<MAX_REVISION:
         raise ValueError('invalid offer revision')
     row=db.execute('SELECT * FROM manual_offers WHERE id=?',(oid,)).fetchone()
     if row is None:
@@ -222,7 +224,7 @@ def validate_reason(reason):
 
 
 def change_observation(db,wid,oid,revision,excluded,reason):
-    if any(type(v) is not int or v<=0 for v in (wid,oid)) or type(revision) is not int or not 0<=revision<MAX_REVISION or type(excluded) is not bool:
+    if any(not valid_int(v,1) for v in (wid,oid)) or type(revision) is not int or not 0<=revision<MAX_REVISION or type(excluded) is not bool:
         raise ValueError('invalid observation correction')
     reason=validate_reason(reason)
     with transaction(db):
@@ -301,8 +303,8 @@ def text_value(s, limit=BASE_TEXT_LIMITS['name']):
 def alternative_fields(manufacturer,model,description,gtin):
     fields=[text_value(value,BASE_TEXT_LIMITS[field]) for field,value in
             zip(('manufacturer','model','description'),(manufacturer,model,description))]
-    normalized=normalize_gtin(gtin) if gtin else None
-    if gtin and normalized is None:
+    normalized=normalize_gtin(gtin) if gtin is not None and gtin!='' else None
+    if gtin is not None and gtin!='' and normalized is None:
         raise ValueError('invalid GTIN')
     return fields,normalized
 
@@ -315,6 +317,8 @@ def _insert_alternative(db,wish_id,fields,normalized):
 
 
 def add_alternative(db,wish_id,manufacturer,model,description,gtin=None):
+    if not valid_int(wish_id,1):
+        raise ValueError('invalid selection')
     fields,normalized=alternative_fields(manufacturer,model,description,gtin)
     # No fuzzy matching or silently linking conflicting identifiers.
     with db:
@@ -322,6 +326,8 @@ def add_alternative(db,wish_id,manufacturer,model,description,gtin=None):
 
 
 def require_variant(db,wish_id,variant_id):
+    if not valid_int(wish_id,1) or not valid_int(variant_id,1):
+        raise ValueError('invalid selection')
     if db.execute('SELECT 1 FROM alternatives WHERE wish_id=? AND variant_id=?',(wish_id,variant_id)).fetchone() is None:
         raise ValueError('variant not linked to wish')
 
@@ -348,6 +354,8 @@ def add_offer(db,wish_id,variant_id,merchant,url,condition,*,expected_variant_re
 
 
 def record(db,wish_id,offer_id,price,shipping,availability,conditional,now=None,*,expected_revision=None,expected_variant_revision=None):
+    if not valid_int(wish_id,1) or not valid_int(offer_id,1) or (expected_revision is not None and not valid_int(expected_revision)):
+        raise ValueError('invalid selection')
     for amount in (price,shipping):
         if amount is not None and (type(amount) is not int or not 0<=amount<=MAX_CENTS):
             raise ValueError('invalid amount')

@@ -1,4 +1,5 @@
 """Explicit, audited removal and restoration of individual source evidence."""
+from field_validation import valid_int
 from revision_guard import NEXT_REVISION
 import time
 from import_journal import transaction
@@ -21,7 +22,7 @@ def init_corrections(db):
 
 
 def check_revision(db,wid,revision):
-    if type(wid) is not int or type(revision) is not int or wid<=0 or revision<0:
+    if not valid_int(wid,1) or not valid_int(revision):
         raise ValueError('invalid wish/revision')
     row=db.execute('SELECT revision FROM wishes WHERE id=?',(wid,)).fetchone()
     if row is None or row[0]!=revision:
@@ -57,6 +58,8 @@ def remove(db,wid,revision,url,source):
 
 def restore(db,wid,revision,event):
     """Restore the latest removed evidence, never move another wish's link."""
+    if not valid_int(event,1):
+        raise ValueError('invalid removal ID')
     with transaction(db):
         check_revision(db,wid,revision)
         row=db.execute("SELECT * FROM source_changes WHERE id=? AND wish_id=? AND action='remove'",(event,wid)).fetchone()

@@ -384,6 +384,60 @@ class Tests(unittest.TestCase):
         with closing(open_web_db(backups.private_dir(self.path)/name)) as db:
             self.assertEqual(list(db.iterdump()),before)
 
+    def test_direct_mutator_selection_types(self):
+        from wish_store import add_wish,link
+        from store_v2 import update_wish,add_existing_variant
+        from wish_lifecycle import set_priority
+        import organization as org
+        import saved_views as views
+        import personal_budgets as budgets
+        import import_journal as journal
+        from source_corrections import restore
+        with closing(open_web_db(self.path)) as db:
+            wid=add_wish(db,'Keep')
+            vid=add_alternative(db,wid,'Brand','Model','Blue')
+            oid=add_offer(db,wid,vid,'Shop','https://shop.example/a','new')
+            lid=org.create(db,'category','Home')
+            view=views.save(db,'Mine',views.DEFAULT)
+            bid=budgets.create(db,'month','2027-01',100)
+            for bad in (True,1.0,'1',2**63):
+                actions=(
+                    lambda: update_wish(db,bad,0,title='Changed',intent='want',research='idea'),
+                    lambda: link(db,bad,vid),
+                    lambda: add_existing_variant(db,bad,'Red'),
+                    lambda: set_priority(db,bad,0,2),
+                    lambda: add_alternative(db,bad,'B','M','D'),
+                    lambda: add_offer(db,wid,bad,'Shop','https://shop.example/b','new'),
+                    lambda: record(db,wid,bad,100,0,'in_stock',False,100),
+                    lambda: org.rename(db,bad,0,'Changed'),
+                    lambda: views.update(db,bad,0,'Changed',views.DEFAULT),
+                    lambda: views.remove(db,bad,0),
+                    lambda: budgets.update(db,bad,0,200),
+                    lambda: budgets.remove(db,bad,0),
+                    lambda: restore(db,wid,0,bad),
+                    lambda: journal.forget(db,bad))
+                before=list(db.iterdump())
+                for action in actions:
+                    with self.assertRaises(ValueError):
+                        action()
+                    self.assertEqual(list(db.iterdump()),before)
+            for bad in (False,0.0,'0',2**63):
+                before=list(db.iterdump())
+                for action in (
+                    lambda: set_priority(db,wid,bad,2),
+                    lambda: org.rename(db,lid,bad,'Changed'),
+                    lambda: views.update(db,view,bad,'Changed',views.DEFAULT),
+                    lambda: budgets.update(db,bid,bad,200),
+                    lambda: add_offer(db,wid,vid,'Shop','https://shop.example/b','new',expected_variant_revision=bad),
+                    lambda: record(db,wid,oid,100,0,'in_stock',False,100,expected_revision=bad)):
+                    with self.assertRaises(ValueError):
+                        action()
+                    self.assertEqual(list(db.iterdump()),before)
+            with self.assertRaises(ValueError):
+                add_alternative(db,wid,'B','M','D',gtin=False)
+            self.assertEqual(inspect(db),2)
+            self.assertEqual(len(packages.decode(packages.export(db,'personal'),'personal')['tables']['wishes']),1)
+
     def test_invalid_diagnostic_and_types(self):
         data=json.loads(self.export('sync'))
         data['tables']['source_checks']=[['geizhals','running',100,None,None,160,None,None]]

@@ -77,6 +77,8 @@ def create(db,rows,stats,target):
 
 
 def batch(db,bid):
+    if not valid_int(bid,1):
+        raise ValueError('invalid selection')
     row=db.execute('SELECT * FROM import_batches WHERE id=?',(bid,)).fetchone()
     if row is None:
         raise ValueError('unknown import')
@@ -183,5 +185,7 @@ def cancel(db,bid):
 
 
 def forget(db,bid):
+    if not valid_int(bid,1):
+        raise ValueError('invalid selection')
     if db.execute("DELETE FROM import_batches WHERE id=? AND status!='open'",(bid,)).rowcount!=1:
         raise ValueError('only finished imports may be removed')
