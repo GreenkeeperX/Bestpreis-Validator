@@ -95,6 +95,11 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 
 ## Projektübergreifende Betriebs- und Oberflächenstandards (P0)
 
+- [x] Verbindlichen UI/UX-Zielentwurf in docs/OBERFLAECHE.md dokumentieren (keine Implementierung).
+- [ ] Kompakte Vorhabentabelle als Standard, sinnvolle Spalten sortierbar (global vor Pagination, stabil, unbekannt zuletzt), optionale Spalten, responsive Listen-/Kartenansicht, filterbare Gruppen, sichtbare aktive Filter und gespeicherte Ansichten.
+- [ ] Sinnvolle Bereiche, Gruppen, Zeilen, Filter, Diagramme, Einstellungen und Protokolle einklappbar; alle auf/zu mit Limits, Klappzustände je Ansicht merken, Details bedarfsgerecht laden. Primäraktionen und wichtige Zustände sichtbar lassen.
+- [ ] UI-Abnahme nach docs/OBERFLAECHE.md: Desktop 1366×768 und 1920×1080, Mobil, Hell/Dunkel, Tastatur, sortierte Pagination, Klappzustände, Massenaktionen, keine unbeabsichtigten Zeilenaktionen und Performance.
+
 - [ ] Einstellungen mit einklappbaren Bereichen für Status, Abgleich, Quellen, Verbindungstest, Sicherung, Abgleichsdaten, Speicherplatz/Bilder und Protokoll; keine separate Gesundheitsseite.
 - [ ] Verbindungstest pro Quelle und für alle aktiven Quellen, auch geplante Quellen separat als solche markieren. HTTP/DNS/TLS, Dauer, Erreichbarkeit, tatsächliche Extraktionsqualität, Währung, Varianten-/Listenunterstützung, Sperre/Ruhezeit getrennt ausweisen; nur kleine zulässige Stichproben. Fortschritt bei Reiterwechsel erhalten; Protokoll kopierbar und datenschutzbereinigt herunterladbar; Test überschreibt keine Nutzdaten und umgeht keine Cool-downs.
 - [ ] Manueller Abgleich global, je Quelle, Wunsch/Variante und Angebot; gemeinsame persistente Warteschlange für manuelle/automatische Läufe, kein paralleler Doppellauf, respektierte Sperren, begrenzte Parallelität, Fortschritt, Pause/Abbruch/Wiederaufnahme, letzter Versuch/Erfolg, Zeitplan und kopierbares/downloadbares Protokoll.
