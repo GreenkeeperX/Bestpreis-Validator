@@ -85,7 +85,7 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 - [ ] Preisprognosen nur bei nachweislich ausreichender Datenbasis.
 
 ## Nächste konkrete Etappe
-- [x] Lokale Webvorschau mit paginierter Wunschliste, Bearbeitung/Archiv und sechs HTTP-/Importtests angelegt; Ergebnis des erweiterten CI-Laufs separat im Testbericht festhalten.
+- [x] Lokale Webvorschau mit paginierter Wunschliste, Bearbeitung/Archiv und sechs HTTP-/Importtests erfolgreich im CI unter Python 3.12/3.13 (46087667697).
 - [x] Importvorschau für CSV/URLs mit Provenienz und Schutz manueller Felder, exakte URL-Identität.
 - [ ] Browser-E2E-/Mobiltests, Backup/Wiederherstellung, Import-Dateiupload, Listenadapter und Variantenpflege.
 - [ ] Web- und Datenbank-Prototyp zu installierbarer, sicherer Anwendung konsolidieren (inkl. Authentifizierung für LAN-Betrieb und versionierter Migration der Importtabelle).
