@@ -42,6 +42,7 @@ def checked_url(raw):
     p = urlsplit(raw)
     if p.scheme not in ('https','http') or not p.hostname or p.username is not None or p.password is not None:
         raise ValueError('Nur HTTP(S)-Produktlinks ohne Zugangsdaten')
+    _ = p.port  # Reject invalid/out-of-range ports.
     # No aggressive normalization: query, fragment, variant selectors may matter.
     return raw
 
@@ -148,6 +149,10 @@ def make_server(path,port=0):
     lock = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
+        def setup(self):
+            super().setup()
+            self.connection.settimeout(10)
+
         def log_message(self,*args):
             pass  # URLs and private inputs are not logged.
 
@@ -165,7 +170,7 @@ def make_server(path,port=0):
 
         def allowed(self):
             port=self.server.server_port
-            return self.headers.get('Host') in (f'127.0.0.1:{port}',f'localhost:{port}')
+            return self.headers.get_all('Host') in ([f'127.0.0.1:{port}'],[f'localhost:{port}'])
 
         def redirect(self,location):
             self.send_response(303)
@@ -233,7 +238,7 @@ def make_server(path,port=0):
                 if any(len(v)!=1 for v in fields.values()):
                     raise ValueError('Doppelte Formularfelder')
                 f={k:v[0] for k,v in fields.items()}
-                if not secrets.compare_digest(f.get('csrf',''),token):
+                if not secrets.compare_digest(f.get('csrf','').encode('utf-8'),token.encode('ascii')):
                     return self.reply('Ungültige Formularfreigabe',403)
                 with closing(open_web_db(path)) as db:
                     if self.path in ('/add','/edit'):
