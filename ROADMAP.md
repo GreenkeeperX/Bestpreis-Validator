@@ -208,4 +208,5 @@ Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschrän
 - [ ] C3b.2 CI-Abnahme; anschließend C3b.3 Kaufhistorie und Plan-/Ist-Vergleich.
 
 - [x] C3b.3a: Kaufhistorie mit Teilkäufen, tatsächlichem Kaufdatum/Menge/bezahlt/Händler, optionalem bereits eingerechnetem Rabatt, ausschließlich realisiertem Cashback, historischem Stückpreis-Schätzsnapshot, revisionsgeschützter Korrektur/Storno/Wiederaufnahme. Keine automatische Lebenszyklusänderung. Schema 10, Paket v7 (v1–v6 lesbar); vier Tests, CI ausstehend.
-- [ ] C3b.3b: UI, HTTP-Tests und Abschluss der Regression; Ist-Budgetvergleich nach tatsächlichem Kaufmonat und organisatorischer Zuordnung separat.
+- [x] C3b.3b: Kaufhistorie am Vorhaben und separate sortierbare paginierte Gesamthistorie, Erfassung, Cashbackkorrektur, Storno/Wiederaufnahme, historische Vergleichssummen; HTTP-Test ergänzt, CI ausstehend.
+- [ ] C3b.3c: Ist-Budgetvergleich nach tatsächlichem Kaufmonat und organisatorischer Zuordnung; Teilkäufe und verbleibende Planmengen ohne Doppelzählung. Regression/Abnahme.

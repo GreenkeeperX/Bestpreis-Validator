@@ -84,5 +84,28 @@ class Tests(unittest.TestCase):
             with closing(sqlite3.connect(backup)) as db:
                 self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],9)
 
+    def test_history_http_record_correct_void(self):
+        self.add('Purchase test')
+        self.assertEqual(self.post('/purchase-plan',id=1,revision=0,start='',end='',quantity=3,urgency='',unit='10')[0],303)
+        fields=dict(id=1,revision=1,day='2020-01-01',quantity=2,paid='18',merchant='<Shop>',discount='2',cashback='1')
+        self.assertEqual(self.request('POST','/purchase-record',{'csrf':'bad'})[0],403)
+        self.assertEqual(self.post('/purchase-record',**fields)[0],303)
+        self.assertEqual(self.post('/purchase-record',**fields)[0],400)
+        status,_,body=self.request('GET','/purchase-history')
+        self.assertEqual(status,200)
+        self.assertIn('&lt;Shop&gt;',body)
+        self.assertIn('17,00',body)
+        self.assertIn('−3,00',body)
+        self.assertEqual(self.post('/purchase-cashback',id=1,revision=0,amount='2')[0],303)
+        self.assertEqual(self.post('/purchase-cashback',id=1,revision=0,amount='3')[0],400)
+        self.assertEqual(self.post('/purchase-void',id=1,revision=1,voided=1)[0],400)
+        self.assertEqual(self.post('/purchase-void',id=1,revision=1,voided=1,confirm=1)[0],303)
+        self.assertNotIn('Purchase test',self.request('GET','/purchase-history')[2])
+        self.assertIn('Storniert',self.request('GET','/purchase-history?voided=1')[2])
+        self.assertEqual(self.post('/purchase-void',id=1,revision=2,voided=0,confirm=1)[0],303)
+        self.assertIn('Purchase test',self.request('GET','/purchase-history')[2])
+        self.assertIn('Purchase test',self.request('GET','/planning')[2])
+        self.assertEqual(self.request('GET','/purchase-history?sort=bad')[0],400)
+
 if __name__=='__main__':
     unittest.main()

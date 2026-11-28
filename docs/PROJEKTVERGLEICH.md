@@ -145,3 +145,5 @@ C3a.1: optionale persönliche Zeit-/Mengenkostenschätzungen getrennt von Zielpr
 C3b.1: additive Kosten-/Mengenübersichten mit getrennten unbekannten Werten und nicht überlappenden Gruppen für eShop-Kompass (geplante Käufe), VR-Navigator (Hardwarebudget), Buch-Radar (Beschaffung/Verkauf getrennt) prüfen; Pokédex und Webpage Analyzer nur bei relevanten persönlichen Mengen-/Kostenübersichten. Keine Änderungen anderer Projekte.
 
 C3b.2: persönliche Budgetgrenzen mit unabhängigen Dimensionen, unbekannten Kosten und flexiblen Planungszeiträumen für eShop-Kompass besonders relevant; VR-Navigator für Hardware, Buch-Radar für Beschaffung, Pokédex und Webpage Analyzer bei persönlichen Beschaffungsbudgets optional. Keine Änderungen anderer Projekte.
+
+C3b.3: getrennte Plan-/Ist-Werte, realisierte Rückvergütungen, historische Schätzsnapshots und nachvollziehbare Stornierung für eShop-Kompass besonders relevant; VR-Navigator bei Käufen, Buch-Radar bei getrennten Beschaffungs-/Verkaufsvorgängen; Pokédex und Webpage Analyzer optional bei persönlichen Beschaffungsaufgaben. Keine Änderungen anderer Projekte.

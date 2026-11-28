@@ -34,6 +34,7 @@ import review_reminders as reminders
 import saved_views as views
 import purchase_planning as planning
 import personal_budgets as budgets
+import purchase_history as purchases
 from wish_lifecycle import list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
 from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
 
@@ -143,6 +144,64 @@ def source_link(url,label):
     return f'<a href="{esc(url)}" target="_blank" rel="noopener noreferrer">{esc(label)}</a>'
 
 
+def signed_money(value):
+    if value is None:
+        return money(None)
+    return ('−' if value<0 else '+' if value>0 else '')+money(abs(value))
+
+
+def purchase_record_table(rows,token,*,detail=False):
+    body='<div class="table-wrap"><table><thead><tr><th>Kaufdatum</th><th>Vorhaben / Händler</th><th>Menge</th><th>Bezahlt</th><th>Erhaltenes Cashback</th><th>Nettokosten</th><th>Schätzung gleicher Menge</th><th>Abweichung</th><th>Korrektur</th></tr></thead><tbody>'
+    for row in rows:
+        hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="id" value="{row["id"]}"><input type="hidden" name="revision" value="{row["revision"]}"><input type="hidden" name="detail" value="{int(detail)}">'
+        status=' · Storniert (nicht in Summen)' if row['voided'] else ''
+        body+=f'<tr><td>{esc(row["purchased_on"])}</td><td><a href="/wish?id={row["wish_id"]}">{esc(row["title"])}</a>{status}<p>{esc(row["merchant_text"] or "Händler unbekannt")}</p>'
+        if row['discount_cents'] is not None:
+            body+=f'<small>Enthaltener Rabatt: {money(row["discount_cents"])}</small>'
+        body+=f'</td><td>{row["quantity"]}</td><td>{money(row["paid_cents"])}</td><td>{money(row["cashback_cents"])}</td><td>{money(row["net_cents"])}</td><td>{money(row["estimate_cents"])}</td><td>{signed_money(row["delta_cents"])}</td><td><details><summary>Korrigieren</summary>'
+        body+=f'<form method="post" action="/purchase-cashback">{hidden}<label>Tatsächlich erhaltenes Cashback (EUR)<input type="text" name="amount" value="{price_text(row["cashback_cents"])}" required inputmode="decimal"></label><button>Cashback speichern</button></form>'
+        verb='Wieder aufnehmen' if row['voided'] else 'Stornieren'
+        body+=f'<form method="post" action="/purchase-void">{hidden}<input type="hidden" name="voided" value="{1-row["voided"]}"><label><input type="checkbox" name="confirm" value="1" required> {verb} ausdrücklich bestätigen</label><button>{verb}</button></form></details></td></tr>'
+    return body+'</tbody></table></div>'
+
+
+def purchase_history_panel(db,w,token,offset=0):
+    rows=purchases.rows(db,wid=w['id'],include_voided=True,offset=offset)
+    hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="id" value="{w["id"]}"><input type="hidden" name="revision" value="{w["revision"]}">'
+    body='<details><summary>Kaufhistorie / tatsächlichen Kauf erfassen</summary><p>Ein Kauf ändert weder den Lebenszyklus noch die Planung. Teilkäufe einzeln erfassen. Bezahlt ist der gesamte tatsächlich bezahlte Betrag inkl. Versand und abgezogener Rabatte. Nur bereits erhaltenes Cashback abziehen; Rabattangabe ist rein informativ.</p>'
+    body+=f'<form method="post" action="/purchase-record">{hidden}<div class="line"><label>Kaufdatum<input type="date" name="day" required></label><label>Stückzahl<input type="number" name="quantity" min="1" max="10000" required value="1"></label><label>Bezahlt gesamt (EUR)<input type="text" name="paid" inputmode="decimal" required></label><label>Händler (optional)<input type="text" name="merchant" maxlength="200"></label><label>Enthaltener Rabatt (optional, EUR)<input type="text" name="discount" inputmode="decimal"></label><label>Erhaltenes Cashback (EUR)<input type="text" name="cashback" value="0" inputmode="decimal" required></label></div><button>Kauf erfassen</button></form>'
+    body+='<p>Für andere Korrekturen fehlerhaften Eintrag stornieren und korrekt neu erfassen. Stornierte Einträge bleiben sichtbar.</p>'
+    if rows:
+        body+=purchase_record_table(rows[:50],token,detail=True)
+    else:
+        body+='<p>Noch keine Käufe erfasst.</p>'
+    for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
+        if (label=='Zurück' and offset>0) or (label=='Weiter' and len(rows)>50):
+            body+=f'<a href="/wish?id={w["id"]}&amp;purchase_offset={off}">{label}</a> '
+    return body+'</details>'
+
+
+def purchase_history_page(db,q,token):
+    include=q.get('voided',['0'])[0]=='1'
+    offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
+    sort=q.get('sort',['date'])[0]
+    direction=q.get('dir',['desc'])[0]
+    rows=purchases.rows(db,include_voided=include,offset=offset,sort=sort,direction=direction)
+    totals=purchases.totals(db)
+    params=dict(voided=int(include),sort=sort,dir=direction)
+    body='<h2>Kaufhistorie</h2><p><a href="/planning">Kaufplanung</a> · <a href="/budgets">Persönliche Budgets</a></p><p>Alle ausdrücklich erfassten Käufe einschließlich archivierter Vorhaben. Stornierte Einträge werden nie summiert. Der Plan-Ist-Vergleich verwendet den bei Erfassung hinterlegten geschätzten Stückpreis für die tatsächlich gekaufte Menge; er ist kein Vergleich mit dem gesamten ursprünglichen Budget.</p>'
+    body+=f'<article><h3>Gesamter nicht stornierter Bestand</h3><p>{totals["count"]} Kaufbuchungen · Bezahlt: {money(totals["paid"])} · Erhaltenes Cashback: {money(totals["cashback"])} · Nettokosten: <strong>{money(totals["net"])}</strong></p><p>Vergleichbare Buchungen: {totals["comparable"]} von {totals["count"]} · Abweichung der vergleichbaren Buchungen: {signed_money(totals["delta"])}</p></article>'
+    body+=f'<form method="get" action="/purchase-history"><label>Sortieren nach<select name="sort">{options({"date":"Kaufdatum","title":"Vorhaben","quantity":"Menge","paid":"Bezahlt","net":"Nettokosten"},sort)}</select></label><label>Richtung<select name="dir">{options({"asc":"Aufsteigend","desc":"Absteigend"},direction)}</select></label><label><input type="checkbox" name="voided" value="1" {"checked" if include else ""}> Stornierte anzeigen</label><button>Anzeigen</button></form>'
+    if rows:
+        body+=purchase_record_table(rows[:50],token)
+    else:
+        body+='<p>Keine Kaufbuchungen auf dieser Seite. Käufe am jeweiligen Vorhaben erfassen.</p>'
+    for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
+        if (label=='Zurück' and offset>0) or (label=='Weiter' and len(rows)>50):
+            body+=f'<a href="/purchase-history?{esc(urlencode(params|{"offset":off}))}">{label}</a> '
+    return body
+
+
 def planning_panel(db,w,token):
     row=db.execute('SELECT * FROM purchase_plans WHERE wish_id=?',(w['id'],)).fetchone()
     def value(key):
@@ -167,7 +226,7 @@ def planning_page(db,q):
     rows=planning.planned_rows(db,include_deferred=include,offset=offset,sort=sort,direction=direction,period_start=start,period_end=end,intent=intent)
     params=dict(deferred=int(include),start=start or '',end=end or '',sort=sort,dir=direction,intent=intent)
     body='<h2>Kaufplanung</h2><p>Persönliche Kostenschätzungen, keine Live-Preise. Ein Vorhaben zählt einmal, unabhängig von Alternativen. Unbekannte Kosten sind nicht null. Erledigte, verworfene und archivierte Vorhaben sind ausgeschlossen.</p>'
-    body+=f'<p><a href="/planning-summary?{esc(urlencode({k:params[k] for k in ("deferred","start","end","intent")}))}">Kostenübersichten nach Monat, Kategorie und Kaufprojekt</a> · <a href="/budgets">Persönliche Budgets</a></p>'
+    body+=f'<p><a href="/planning-summary?{esc(urlencode({k:params[k] for k in ("deferred","start","end","intent")}))}">Kostenübersichten nach Monat, Kategorie und Kaufprojekt</a> · <a href="/budgets">Persönliche Budgets</a> · <a href="/purchase-history">Kaufhistorie</a></p>'
     body+=f'<form method="get" action="/planning"><input type="hidden" name="sort" value="{esc(sort)}"><input type="hidden" name="dir" value="{esc(direction)}"><label>Zeitraum ab<input type="date" name="start" value="{esc(start or "")}"></label><label>Zeitraum bis<input type="date" name="end" value="{esc(end or "")}"></label><label><input type="checkbox" name="deferred" value="1" {"checked" if include else ""}> Zurückgestellte einbeziehen</label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label><button>Filtern</button></form>'
     body+='<div class="table-wrap"><table><thead><tr>'
     for key,label in [('title','Vorhaben'),('date','Kaufzeitraum'),('quantity','Stückzahl'),('urgency','Dringlichkeit'),('estimate','Geschätzte Gesamtkosten')]:
@@ -751,6 +810,8 @@ def make_server(path,port=0):
                         return self.reply(organization_manager(db,token))
                     if p.path=='/settings':
                         return self.reply(settings_panel(db,token,path))
+                    if p.path=='/purchase-history':
+                        return self.reply(purchase_history_page(db,q,token))
                     if p.path=='/budgets':
                         return self.reply(budget_page(db,q,token))
                     if p.path=='/planning-summary':
@@ -782,7 +843,7 @@ def make_server(path,port=0):
                             return self.reply('Kaufwunsch nicht gefunden',404)
                         link_offset=max(0,min(1000000,int(q.get('link_offset',['0'])[0])))
                         links=db.execute('SELECT url,source,imported_at FROM source_evidence WHERE wish_id=? ORDER BY url,source LIMIT 51 OFFSET ?',(wid,link_offset)).fetchall()
-                        body='<h2>Kaufwunsch bearbeiten</h2>'+wish_form(token,dict(w))+organization_panel(db,w,token)+planning_panel(db,w,token)
+                        body='<h2>Kaufwunsch bearbeiten</h2>'+wish_form(token,dict(w))+organization_panel(db,w,token)+planning_panel(db,w,token)+purchase_history_panel(db,w,token,max(0,min(1000000,int(q.get('purchase_offset',['0'])[0]))))
                         body+='<details><summary>Quellenlinks und Herkunft</summary>'
                         for l in links[:50]:
                             body+=f'<p>Quelle: {esc(l["source"])} · {source_link(l["url"],l["url"])} · {esc(l["imported_at"])} UTC</p>'
@@ -1021,6 +1082,22 @@ def make_server(path,port=0):
                             else:
                                 budgets.update(db,bid,revision,price_input(f['amount']))
                         return self.redirect('/budgets?'+urlencode(dict(kind=kind,deferred=int(f.get('deferred')=='1'))))
+                    if self.path=='/purchase-record':
+                        wid=int(f['id'])
+                        purchases.record(db,wid,int(f['revision']),f['day'],int(f['quantity']),price_input(f['paid']),f['merchant'],price_input(f['discount']),price_input(f['cashback']))
+                        return self.redirect(f'/wish?id={wid}')
+                    if self.path in ('/purchase-cashback','/purchase-void'):
+                        pid,revision=int(f['id']),int(f['revision'])
+                        if self.path=='/purchase-void':
+                            if f.get('confirm')!='1':
+                                raise ValueError('explicit confirmation required')
+                            wid=purchases.correct(db,pid,revision,voided=int(f['voided']))
+                        else:
+                            amount=price_input(f['amount'])
+                            if amount is None:
+                                raise ValueError('cashback amount required')
+                            wid=purchases.correct(db,pid,revision,cashback=amount)
+                        return self.redirect(f'/wish?id={wid}' if f.get('detail')=='1' else '/purchase-history')
                     if self.path=='/purchase-plan':
                         wid=int(f['id'])
                         planning.set_plan(db,wid,int(f['revision']),f['start'] or None,f['end'] or None,int(f['quantity']) if f['quantity'] else None,int(f['urgency']) if f['urgency'] else None,price_input(f['unit']))

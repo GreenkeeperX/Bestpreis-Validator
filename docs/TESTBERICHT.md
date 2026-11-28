@@ -187,3 +187,5 @@ C3b.1 CI 46101470900 erfolgreich, beide Joblogs geprüft (212 Python + 5 Node je
 C3b.2b: zusätzlicher HTTP-Test für Budgetanlage/CSRF, ungültigen und doppelten Betrag/Scope, Überschreitung, Revisionskonflikt, explizite Löschung und Erhalt des Vorhabens. Insgesamt fünf neue Testmethoden, CI ausstehend.
 
 C3b.3a: vier Tests für Teilkäufe, historischen Schätzsnapshot, Cashback/Storno/Wiederaufnahme, Revision, ungültige Werte, unbekannte Schätzungen, Paket v6/v7, Migration 9→10 und Rollback. CI ausstehend.
+
+C3b.3b: zusätzlicher HTTP-Test für Kaufanlage, CSRF, Escaping, Revisionskonflikt, Cashbackkorrektur, ausdrückliches Storno und Wiederaufnahme, Planungserhalt und ungültige Sortierung. Fünf neue Testmethoden insgesamt; CI ausstehend.

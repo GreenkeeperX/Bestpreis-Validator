@@ -79,3 +79,5 @@ C3a.1: einklappbare Kaufplanung am Vorhaben und separate sortierbare Planungslis
 C3b.1: Kostenübersicht aus Kaufplanung verlinkt, kompakte Gesamtsumme als bekannte Teilsumme mit Anzahl bekannter/unbekannter Kostenschätzungen. Auswahl Monat/Kategorie/Kaufprojekt, Filter Zeitraum/Kaufabsicht/Zurückstellung, Tabelle mit 50 Gruppen je Seite. Keine Addition der alternativen Gruppierungsansichten. Reale Browserabnahme offen.
 
 C3b.2: Budgetseite über Kaufplanung und Kostenübersichten, Art auswählen, zurückgestellte Pläne optional, einklappbare Formulare zum Anlegen/Ändern/Entfernen. Bekannte Plankosten und rechnerischer Rest, offene Kosten und mögliche Belastung als Text, keine grüne Freigabe bei Unsicherheit. Reale Abnahme offen.
+
+C3b.3: einklappbare Kaufhistorie im Vorhabendetail, tatsächlicher Kauf separat von Planung/Entscheidung. Globale Historie über Kaufplanung, sortierbare paginierte Liste, bezahlte Beträge/Cashback/Nettokosten, ursprüngliche Schätzung für gleiche Menge, Abweichung und Vergleichbarkeitsanzahl. Korrekturformulare einklappbar; Storno mit expliziter Bestätigung, sichtbar auf Wunsch. Reale Abnahme offen.
