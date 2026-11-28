@@ -315,3 +315,5 @@ Prüftiefe: source_registry, source_corrections, backup_db, web_preview und betr
 | managed_backups.py, source_registry.py, test_managed_backups.py, test_web_preview.py | 5c86da1 | temporäre Artefaktnamen, konsistenter Diagnose-Read, Regressionen | R37/R35 eingereicht |
 
 Weitere Fachrenderer und HTTP-Handler getrennt auslagern, Baseline vor Optimierungen, keine pauschale Performancezusage. Keine Schema-/Paketänderung, kein realer Browser-/Crash-Test, keine lokale Vollausführung.
+
+R36-Testkorrektur (Basis e866fdf): beide CI-Läufe 46167377013/46167469798 rot, da die bestehende FK-Definition source_evidence.url REFERENCES imported_links(url) den simulierten Defekt schon beim DELETE verhindert. Der zusätzliche Reverse-Anker-Inspect ist somit eine gezielte Fehlermeldung für beschädigte/extern bearbeitete Dateien, kein bislang fehlender Schutz bei normalen FK-aktiven Schreibzugriffen. Test prüft erst reguläre FK-Ablehnung und danach Inspect unter transaktional aufgeschobenen FK-Prüfungen, mit Rollback. Produktionscode unverändert.

@@ -207,8 +207,14 @@ class Tests(unittest.TestCase):
     def test_anchor_and_superseded_restore_inspection(self):
         with closing(open_web_db(self.path)) as db:
             import_rows(db,[(A,'First','List')])
+            # Normal writes are already protected by the foreign key.
+            with self.assertRaises(sqlite3.IntegrityError),db:
+                db.execute('DELETE FROM imported_links')
             db.execute('BEGIN')
             try:
+                # Simulate a damaged legacy snapshot inside a rolled-back
+                # transaction; never disable FK enforcement for normal writes.
+                db.execute('PRAGMA defer_foreign_keys=ON')
                 db.execute('DELETE FROM imported_links')
                 with self.assertRaisesRegex(ValueError,'missing original source anchor'):
                     inspect(db)
