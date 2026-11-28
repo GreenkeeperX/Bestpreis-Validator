@@ -252,3 +252,7 @@ Etappe 27.9b.1: Übergabe-Head 09ed3e226d6fdabad2946dd533c404fb21470238, [CI 461
 27.9b.3: drei neue Testmethoden für Export-Proberestore bei inkonsistentem Journal, revalidierte mutable Paketdicts und read-only Felddiagnose unabhängig von Paketkapazität mit erhaltener Vollsicherung. Isoliertes SQLite-Experiment: überlanger Titel bei integrity_check=ok. Erwartet 273 Python + 5 Node je Matrixlauf; CI ausstehend, keine vollständige lokale Ausführung, keine praktische Freigabe. Schema 15 / Basis 2 / Paket 12 unverändert.
 
 27.9b.3 R27: zusätzliche Regression für direkte bool/float/str/überlange ID- und Revisionsparameter in ausgewählten Fachfunktionen; nach jeder Ablehnung vollständiger iterdump unverändert. Erwartet 274 Python + 5 Node je Matrixlauf; CI noch nicht bestätigt. Isoliertes SQLite-Experiment bestätigt Bool-Bindung, kein vollständiger lokaler Projektlauf.
+
+27.9b.3 CI bestätigt: 46161869558 (273 Python + 5 Node je Matrixlauf), 46161945200 (274 + 5, 558 Ausführungen), beide Versionen jeweils erfolgreich; Logs geprüft.
+
+27.9c.1: drei neue Testmethoden: HTTP-Korrekturen bei ausgeschlossener, wieder aufgenommener und geteilter Variante; fehlende/veraltete Zuordnungsrevision ohne Teiländerung; zwei Verbindungen mit kontrollierter BEGIN-IMMEDIATE-Wartephase für alle drei Korrekturpfade; direkte obere ID-/Revision-Grenzen für Kaufhistorie, Planung, Wiedervorlage. Erwartet 277 Python + 5 Node je Matrixlauf; CI ausstehend. Keine lokale Vollausführung/Praxisabnahme.

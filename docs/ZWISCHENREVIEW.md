@@ -211,3 +211,19 @@ Isoliertes SQLite-Experiment: überlanger Titel trotz integrity_check=ok; bool-I
 | R27 | P1 | Direkte Legacy-/Fach-IDs und Revisionen teils ohne exakte Typ-/Bereichsprüfung; isoliertes SQLite-Experiment bestätigt True/False als ID 1/Revision 0. Korrektur in wish_store, store_v2, wish_lifecycle, manual_prices, organization, saved_views, personal_budgets, source_corrections und import_journal mit gemeinsamem valid_int; optionale Preisrevisionen geprüft und nichttextuelle falsy GTIN nicht als unbekannt behandelt. Neue Regression mit unverändertem iterdump. CI und übrige Pfade offen. |
 
 R27: gezielte statische Prüfung der genannten Mutationspfade auf Basis 9f4a9be; keine vollständige Datei-/HTTP-/Praxisabnahme. Bereits typgeprüfte Kauf-/Planungs-/Wiedervorlagepfade auf obere ID-Grenzen separat nachprüfen. Keine Änderung der MAX_INT-Revisions-Rollbacksemantik.
+
+27.9b.3 bestätigt: CI 46161869558 (273 Python + 5 Node je Matrixlauf) und 46161945200 (274 + 5 je Matrixlauf, 558 Ausführungen), alle vier Joblogs ohne Fehler geprüft. R26/R27 Teilkorrekturen bestätigt, Restaufgaben bleiben offen.
+
+## 27.9c.1 – R28 und R27-Rest
+
+| ID | Prio | Befund und Korrektur |
+|---|---|---|
+| R28 | P1 | Angebots-/Beobachtungskorrekturen prüften nur Objekt-Revision und aktuelle aktive Variante; nach Ausschluss/Wiederaufnahme blieb alte Formularrevision wirksam. GET bindet nun die vorhabenspezifische Zuordnungsrevision aus derselben Lesetransaktion; POST verlangt sie ausdrücklich; Fachfunktionen prüfen sie unter BEGIN IMMEDIATE vor jeder Änderung. Geteilte Variante: andere Zuordnung bleibt unabhängig; Angebots-/Beobachtungsänderungen wirken weiterhin global. Direkte nichtinteraktive Altaufrufer behalten optionalen Parameter. |
+| R27 | P1 | Kaufhistorie (record/correct/replace), Kaufplanung und Wiedervorlage prüften Typ, aber nicht stets SQLite-Obergrenze. Gemeinsames valid_int vor Mutation; MAX_REVISION für lesbare/no-op Revision und bisherige atomare Überlaufsemantik erhalten. |
+
+| Datei | Basis | Prüftiefe | Befunde | Status |
+|---|---|---|---|---|
+| manual_prices, web_preview, test_manual_prices | 2ec2669 | gezielte Korrekturformulare, Zuordnungsrevision, Writer-Lock und HTTP-/Zweiverbindungsregression | R28/R19 | eingereicht, CI offen; Gesamtdateireview offen |
+| purchase_history, purchase_planning, review_reminders, test_revision_guard | 2ec2669 | obere ID-/Revision-Grenzen in Mutationspfaden | R27 | eingereicht, CI offen |
+
+Keine Schemaänderung. Keine vollständige lokale Testausführung. Schema-/Indexprüfung, Sicherungs-/Restoreinvarianten und praktische Browserabnahme bleiben offen.

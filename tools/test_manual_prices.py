@@ -185,7 +185,7 @@ class Tests(unittest.TestCase):
         self.post('/alternative',wish_id=1,manufacturer='Brand',model='SSD',description='2 TB',gtin='')
         self.post('/offer',wish_id=1,variant_id=1,merchant='Shop',url='https://shop.example/item',condition='new')
         self.post('/observation',wish_id=1,offer_id=1,price='1',shipping='0',availability='in_stock',conditional='0')
-        fields=dict(wish_id=1,id=1,revision=0,excluded=1,reason='<wrong>')
+        fields=dict(wish_id=1,id=1,revision=0,variant_revision=0,excluded=1,reason='<wrong>')
         self.assertEqual(self.request('POST','/observation-change',{'csrf':'bad'})[0],403)
         self.assertEqual(self.post('/observation-change',**fields)[0],400)
         self.assertEqual(self.post('/observation-change',**fields,confirm=1)[0],303)
@@ -199,7 +199,7 @@ class Tests(unittest.TestCase):
         self.assertNotIn('<wrong>',body)
         self.assertIn('Wieder aufnehmen',body)
         self.assertIn('&lt;wrong&gt;',self.request('GET','/observation-changes?wish_id=1&id=1')[2])
-        self.assertEqual(self.post('/observation-change',wish_id=1,id=1,revision=1,excluded=0,reason='Verified',confirm=1)[0],303)
+        self.assertEqual(self.post('/observation-change',wish_id=1,id=1,revision=1,variant_revision=0,excluded=0,reason='Verified',confirm=1)[0],303)
         self.assertIn('Manueller Bestpreis: 1,00',self.request('GET','/wish?id=1')[2])
 
     def test_offer_pause_replace_restore_and_price_isolation(self):
@@ -301,7 +301,7 @@ class Tests(unittest.TestCase):
         self.post('/alternative',wish_id=1,manufacturer='Brand',model='SSD',description='2 TB',gtin='')
         self.post('/offer',wish_id=1,variant_id=1,merchant='Shop',url='https://shop.example/item',condition='new')
         self.post('/observation',wish_id=1,offer_id=1,price='1',shipping='0',availability='in_stock',conditional='0')
-        fields=dict(wish_id=1,id=1,revision=0,state='paused',reason='<pause>')
+        fields=dict(wish_id=1,id=1,revision=0,variant_revision=0,state='paused',reason='<pause>')
         self.assertEqual(self.request('POST','/offer-state',{'csrf':'bad'})[0],403)
         self.assertEqual(self.post('/offer-state',**fields)[0],400)
         self.assertEqual(self.post('/offer-state',**fields,confirm=1)[0],303)
@@ -311,7 +311,7 @@ class Tests(unittest.TestCase):
         self.assertIn('Manueller Bestpreis: unbekannt',body)
         self.assertIn('Historisches Tief: 1,00',body)
         self.assertIn('&lt;pause&gt;',self.request('GET','/offer-manage?wish_id=1&offer_id=1')[2])
-        self.assertEqual(self.post('/offer-replace',wish_id=1,id=1,revision=1,merchant='Correct',url='https://shop.example/correct',condition='new',reason='Wrong URL',confirm=1)[0],303)
+        self.assertEqual(self.post('/offer-replace',wish_id=1,id=1,revision=1,variant_revision=0,merchant='Correct',url='https://shop.example/correct',condition='new',reason='Wrong URL',confirm=1)[0],303)
         body=self.request('GET','/wish?id=1')[2]
         self.assertIn('Historisches Tief: unbekannt',body)
         self.assertIn('Fehlerhaft ersetzt',body)
@@ -397,6 +397,108 @@ class Tests(unittest.TestCase):
         with closing(open_web_db(self.path)) as db:
             self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],15)
             self.assertEqual(variant_revision(db,1,v),(0,0))
+
+    def test_http_corrections_require_fresh_association_revision(self):
+        with closing(open_web_db(self.path)) as db:
+            v,w,a,b,c=self.setup_prices(db)
+            obs=record(db,1,a,100,0,'in_stock',False,100000)
+            with db:
+                db.execute("INSERT INTO wishes(title,intent,research) VALUES ('Shared','want','idea')")
+                db.execute('INSERT INTO alternatives VALUES (2,?)',(v,))
+        def fields(wid,rev):
+            return dict(wish_id=wid,id=a,revision=0,variant_revision=rev,reason='Verified',confirm=1)
+        def forms(wid,rev):
+            offer=self.request('GET',f'/offer-manage?wish_id={wid}&offer_id={a}')[2]
+            history_page=self.request('GET',f'/price-history?wish_id={wid}&offer_id={a}')[2]
+            marker=f'name="variant_revision" value="{rev}"'
+            self.assertIn(marker,offer)
+            self.assertIn(marker,history_page)
+        def actions(wid,rev):
+            base=fields(wid,rev)
+            return [
+                ('/offer-state',dict(base,state='paused')),
+                ('/offer-replace',dict(base,merchant='New shop',url='https://shop.example/new',condition='new')),
+                ('/observation-change',dict(base,id=obs,excluded=1))]
+        forms(1,0)
+        self.assertEqual(self.post('/variant-state',wish_id=1,id=v,revision=0,excluded=1,reason='Exclude',confirm=1)[0],303)
+        with closing(open_web_db(self.path)) as db:
+            before=list(db.iterdump())
+        for url,values in actions(1,0):
+            self.assertEqual(self.post(url,**values)[0],400)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(list(db.iterdump()),before)
+        self.assertEqual(self.post('/variant-state',wish_id=1,id=v,revision=1,excluded=0,reason='Include',confirm=1)[0],303)
+        forms(1,2)
+        forms(2,0)
+        with closing(open_web_db(self.path)) as db:
+            before=list(db.iterdump())
+        for url,values in actions(1,0):
+            self.assertEqual(self.post(url,**values)[0],400)
+            values.pop('variant_revision')
+            self.assertEqual(self.post(url,**values)[0],400)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(list(db.iterdump()),before)
+        # Association of the other wish is independent, even though offers are shared.
+        url,values=actions(2,0)[0]
+        self.assertEqual(self.post(url,**values)[0],303)
+        url,values=actions(1,2)[2]
+        self.assertEqual(self.post(url,**values)[0],303)
+        url,values=actions(1,2)[1]
+        values['revision']=1
+        self.assertEqual(self.post(url,**values)[0],303)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(variant_revision(db,1,v),(2,0))
+            self.assertEqual(variant_revision(db,2,v),(0,0))
+            self.assertEqual(offer_revision(db,a),(2,'invalid'))
+            self.assertEqual(inspect(db),2)
+            packages.export(db,'personal')
+
+    def test_correction_revision_checked_after_writer_lock(self):
+        import threading
+        from manual_prices import _variant_change
+        with closing(open_web_db(self.path)) as db:
+            v,w,a,b,c=self.setup_prices(db)
+            obs=record(db,1,a,100,0,'in_stock',False,100000)
+            for action in (
+                lambda other,rev: change_offer_state(other,1,a,0,'paused','Check',expected_variant_revision=rev),
+                lambda other,rev: replace_offer(other,1,a,0,'New shop','https://shop.example/new','new','Check',expected_variant_revision=rev),
+                lambda other,rev: change_observation(other,1,obs,0,True,'Check',expected_variant_revision=rev)):
+                ready=threading.Event()
+                start=threading.Event()
+                waiting=threading.Event()
+                errors=[]
+                rev=variant_revision(db,1,v)[0]
+                def worker():
+                    try:
+                        with closing(open_web_db(self.path)) as other:
+                            other.set_trace_callback(lambda sql: waiting.set() if sql=='BEGIN IMMEDIATE' else None)
+                            ready.set()
+                            if not start.wait(5):
+                                raise RuntimeError('start timeout')
+                            action(other,rev)
+                    except Exception as exc:
+                        errors.append(exc)
+                thread=threading.Thread(target=worker,daemon=True)
+                thread.start()
+                try:
+                    self.assertTrue(ready.wait(5))
+                    db.execute('BEGIN IMMEDIATE')
+                    _variant_change(db,1,v,rev,True,'Exclude')
+                    _variant_change(db,1,v,rev+1,False,'Include')
+                    before=list(db.iterdump())
+                    start.set()
+                    self.assertTrue(waiting.wait(5))
+                    db.commit()
+                finally:
+                    db.rollback()
+                    start.set()
+                    thread.join(12)
+                self.assertFalse(thread.is_alive())
+                self.assertEqual(len(errors),1)
+                self.assertIsInstance(errors[0],ValueError)
+                self.assertIn('stale variant association',str(errors[0]))
+                self.assertEqual(list(db.iterdump()),before)
+            self.assertEqual(inspect(db),2)
 
     def test_http_variant_correction(self):
         self.add()

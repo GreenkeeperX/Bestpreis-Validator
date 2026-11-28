@@ -183,3 +183,5 @@ Etappe 27.9b.1: Gemeinsame skalare Feldgrenzen innerhalb eines Projekts (nicht z
 27.9b.3: Exportprobe im frischen Zielschema und rein lesende, kapazitätsunabhängige Altbestandsdiagnose sind für SQLite-Projekte Pokédex/Buch-Radar/Webpage Analyzer und analog JSON-Speicher eShop-Kompass/VR-Navigator geeignet. Aufwand und Laufzeit pro Projekt messen; keine automatische Reparatur und kein gemeinsamer Pflichtkern.
 
 R27: direkte IDs und erwartete Revisionen vor Mutation prüfen, auch wenn HTTP bereits validiert; bool/float/str können bei SQLite-Gleichheit gültige IDs treffen. Eigene projektbezogene Negativtests empfehlen, kein gemeinsamer Pflichtkern.
+
+27.9c.1 R28: bei interaktiven Korrekturen nicht nur Objektversion, sondern relevante Zuordnungs-/Kontextversion binden und im selben Writer-Lock prüfen (ABA-Problem). Für Pokédex, eShop-Kompass, VR-Navigator und Buch-Radar je nach eigener Zuordnungs-/Archivlogik prüfen; keine verpflichtende gemeinsame Implementierung.

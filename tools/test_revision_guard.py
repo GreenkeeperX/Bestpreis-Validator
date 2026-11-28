@@ -88,6 +88,23 @@ class Tests(unittest.TestCase):
         self.rev('wishes',1,MAX_REVISION)
         self.unchanged(lambda: restore(db,1,MAX_REVISION,event))
 
+    def test_remaining_mutator_id_and_revision_bounds(self):
+        import review_reminders as reminders
+        db=self.db
+        pid=history.record(db,1,0,'2020-01-01',1,100)
+        for ident,rev in ((2**63,0),(1,2**63),(True,0),(1,False)):
+            before=list(db.iterdump())
+            for action in (
+                lambda: history.record(db,ident,rev,'2020-01-01',1,100),
+                lambda: history.correct(db,ident,rev,cashback=1),
+                lambda: history.replace_purchase(db,ident,rev,'2020-01-01',1,101,'',None,0,'Correction'),
+                lambda: planning.set_plan(db,ident,rev,quantity=1),
+                lambda: reminders.set_reminder(db,ident,rev,'2027-01-01')):
+                with self.assertRaises(ValueError):
+                    action()
+                self.assertEqual(list(db.iterdump()),before)
+        self.assertEqual(pid,1)
+
     def test_preexisting_invalid_revision_fails_inspection(self):
         self.rev('wishes',1,MAX_REVISION)
         with self.db:

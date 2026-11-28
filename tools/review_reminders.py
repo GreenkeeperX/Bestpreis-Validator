@@ -1,4 +1,5 @@
 """Calendar rules for personal review reminders (no persistence or side effects)."""
+from field_validation import valid_int
 from revision_guard import NEXT_REVISION
 from datetime import date, datetime
 import unittest
@@ -76,7 +77,7 @@ def set_review_days(db, days):
 
 def set_reminder(db, wid, revision, value, *, now=None):
     import time
-    if type(wid) is not int or wid <= 0 or type(revision) is not int or revision < 0:
+    if not valid_int(wid,1) or not valid_int(revision):
         raise ValueError('invalid wish selection')
     parsed = parse_date(value)
     new = parsed.isoformat() if parsed else None

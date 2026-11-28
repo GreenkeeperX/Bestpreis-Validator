@@ -1,4 +1,5 @@
 """Explicit purchases, historical estimate snapshots and reversible corrections."""
+from field_validation import valid_int
 from revision_guard import NEXT_REVISION, MAX_REVISION
 from manual_prices import validate_reason
 from datetime import date
@@ -86,7 +87,7 @@ def related_purchases(db,pid):
 
 
 def replace_purchase(db,pid,revision,purchased_on,quantity,paid,merchant,discount,cashback,reason):
-    if type(pid) is not int or pid<=0 or type(revision) is not int or not 0<=revision<MAX_REVISION:
+    if not valid_int(pid,1) or not valid_int(revision,0,MAX_REVISION-1):
         raise ValueError('invalid purchase selection')
     validate(purchased_on,quantity,paid,merchant,discount,cashback,None,0)
     reason=validate_reason(reason)
@@ -142,7 +143,7 @@ def inspect_purchase_replacements(db):
 
 
 def record(db,wid,revision,purchased_on,quantity,paid,merchant='',discount=None,cashback=0):
-    if type(wid) is not int or wid<=0 or type(revision) is not int or revision<0:
+    if not valid_int(wid,1) or not valid_int(revision):
         raise ValueError('invalid wish selection')
     validate(purchased_on,quantity,paid,merchant,discount,cashback,None,0)
     if purchased_on>date.today().isoformat():
@@ -160,7 +161,7 @@ def record(db,wid,revision,purchased_on,quantity,paid,merchant='',discount=None,
 
 
 def correct(db,pid,revision,cashback=None,voided=None):
-    if type(pid) is not int or pid<=0 or type(revision) is not int or revision<0:
+    if not valid_int(pid,1) or not valid_int(revision):
         raise ValueError('invalid purchase selection')
     with transaction(db):
         row=db.execute('SELECT * FROM purchase_history WHERE id=? AND revision=?',(pid,revision)).fetchone()

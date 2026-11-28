@@ -1,4 +1,5 @@
 """Personal purchase estimates, independent of target price and review dates."""
+from field_validation import valid_int
 from revision_guard import NEXT_REVISION
 from itertools import groupby
 from review_reminders import parse_date
@@ -38,7 +39,7 @@ def init_planning(db):
 
 def set_plan(db,wid,revision,start=None,end=None,quantity=None,urgency=None,unit=None):
     wanted=validate(start,end,quantity,urgency,unit)
-    if type(wid) is not int or wid<=0 or type(revision) is not int or revision<0:
+    if not valid_int(wid,1) or not valid_int(revision):
         raise ValueError('invalid wish selection')
     with transaction(db):
         row=db.execute('SELECT revision FROM wishes WHERE id=?',(wid,)).fetchone()

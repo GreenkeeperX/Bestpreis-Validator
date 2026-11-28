@@ -131,13 +131,13 @@ def offer_revision(db,oid):
     return tuple(row) if row else (0,'active')
 
 
-def _offer_for_change(db,wid,oid,revision):
+def _offer_for_change(db,wid,oid,revision,expected_variant_revision):
     if any(not valid_int(v,1) for v in (wid,oid)) or type(revision) is not int or not 0<=revision<MAX_REVISION:
         raise ValueError('invalid offer revision')
     row=db.execute('SELECT * FROM manual_offers WHERE id=?',(oid,)).fetchone()
     if row is None:
         raise ValueError('unknown offer')
-    require_active_variant(db,wid,row['variant_id'])
+    require_active_variant(db,wid,row['variant_id'],expected_variant_revision)
     current,state=offer_revision(db,oid)
     if revision!=current:
         raise ValueError('stale offer')
@@ -149,23 +149,23 @@ def _offer_event(db,oid,revision,state,replacement,reason,variant):
     db.execute(f'UPDATE wishes SET revision={NEXT_REVISION} WHERE id IN (SELECT wish_id FROM alternatives WHERE variant_id=?)',(variant,))
 
 
-def change_offer_state(db,wid,oid,revision,state,reason):
+def change_offer_state(db,wid,oid,revision,state,reason,*,expected_variant_revision=None):
     if state not in ('active','paused'):
         raise ValueError('invalid offer state')
     reason=validate_reason(reason)
     with transaction(db):
-        row,old=_offer_for_change(db,wid,oid,revision)
+        row,old=_offer_for_change(db,wid,oid,revision,expected_variant_revision)
         if old==state or (old=='invalid' and state=='paused'):
             raise ValueError('invalid or unchanged transition')
         _offer_event(db,oid,revision,state,None,reason,row['variant_id'])
 
 
-def replace_offer(db,wid,oid,revision,merchant,url,condition,reason):
+def replace_offer(db,wid,oid,revision,merchant,url,condition,reason,*,expected_variant_revision=None):
     """Correct an identity by creating a new offer, never reassign observations."""
     reason=validate_reason(reason)
     merchant,url,condition=offer_fields(merchant,url,condition)
     with transaction(db):
-        row,old=_offer_for_change(db,wid,oid,revision)
+        row,old=_offer_for_change(db,wid,oid,revision,expected_variant_revision)
         if old=='invalid':
             raise ValueError('offer already replaced')
         new_id=_insert_offer(db,row['variant_id'],merchant,url,condition)
@@ -223,7 +223,7 @@ def validate_reason(reason):
     return reason.strip()
 
 
-def change_observation(db,wid,oid,revision,excluded,reason):
+def change_observation(db,wid,oid,revision,excluded,reason,*,expected_variant_revision=None):
     if any(not valid_int(v,1) for v in (wid,oid)) or type(revision) is not int or not 0<=revision<MAX_REVISION or type(excluded) is not bool:
         raise ValueError('invalid observation correction')
     reason=validate_reason(reason)
@@ -232,7 +232,7 @@ def change_observation(db,wid,oid,revision,excluded,reason):
             JOIN manual_offers o ON o.id=p.offer_id WHERE p.id=?""",(oid,)).fetchone()
         if row is None:
             raise ValueError('unknown observation')
-        require_active_variant(db,wid,row[1])
+        require_active_variant(db,wid,row[1],expected_variant_revision)
         last=db.execute("""SELECT revision_after,excluded FROM observation_changes WHERE observation_id=?
             ORDER BY revision_after DESC LIMIT 1""",(oid,)).fetchone()
         current_rev,current=tuple(last) if last else (0,0)

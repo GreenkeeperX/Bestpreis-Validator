@@ -180,11 +180,11 @@ def offer_manage_page(db,q,token):
     offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
     row,events=offer_changes(db,wid,oid,offset)
     revision,state=offer_revision(db,oid)
-    _,variant_excluded=variant_revision(db,wid,row['variant_id'])
+    association_revision,variant_excluded=variant_revision(db,wid,row['variant_id'])
     merchant=db.execute('SELECT name FROM merchants WHERE id=?',(row['merchant_id'],)).fetchone()[0]
     body=f'<h2>Angebot #{oid} verwalten</h2><p><a href="/wish?id={wid}">Zurück zum Vorhaben</a> · <a href="/price-history?wish_id={wid}&amp;offer_id={oid}">Originale Preisbeobachtungen</a></p><p>{esc(merchant)} · {CONDITIONS[row["condition"]]} · {OFFER_STATES[state]} · {source_link(row["url"],row["url"])}</p>'
     body+='<p>Eine Pause betrifft nur aktuelle Vergleiche; historische gültige Preise bleiben erhalten. Bei einer sachlichen Korrektur entsteht ein neues Angebot ohne übertragene Preisbelege. Das ersetzte Angebot wird auch aus historischen Vergleichen entfernt. Alle mit der Variante verknüpften Vorhaben sind betroffen.</p>'
-    hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="wish_id" value="{wid}"><input type="hidden" name="id" value="{oid}"><input type="hidden" name="revision" value="{revision}">'
+    hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="wish_id" value="{wid}"><input type="hidden" name="id" value="{oid}"><input type="hidden" name="revision" value="{revision}"><input type="hidden" name="variant_revision" value="{association_revision}">'
     confirmation='<label>Begründung<input name="reason" required maxlength="500"></label><label><input type="checkbox" name="confirm" value="1" required> Änderung ausdrücklich bestätigen</label>'
     target='paused' if state=='active' else 'active'
     verb='Pausieren' if state=='active' else 'Wieder aufnehmen'
@@ -217,7 +217,7 @@ def price_history_page(db,q,token):
     offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
     rows=history(db,wid,oid,offset,51)
     vid=db.execute('SELECT variant_id FROM manual_offers WHERE id=?',(oid,)).fetchone()[0]
-    _,variant_excluded=variant_revision(db,wid,vid)
+    association_revision,variant_excluded=variant_revision(db,wid,vid)
     body=f'<h2>Preisverlauf – Angebot #{oid}</h2><p><a href="/wish?id={wid}">Zurück zum Vorhaben</a></p><p>Fehlerhafte Beobachtungen können ausdrücklich ausgeschlossen oder wieder aufgenommen werden. Originalwerte bleiben erhalten. Nur nicht ausgeschlossene Beobachtungen zählen; ein älterer gültiger Preis ist nur innerhalb der üblichen Frist aktuell.</p>'
     for h in rows[:50]:
         stamp=datetime.fromtimestamp(h['observed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
@@ -228,7 +228,7 @@ def price_history_page(db,q,token):
             body+=f'<p>Letzter Korrekturgrund: {esc(h["reason"])}</p>'
         body+=f'<a href="/observation-changes?wish_id={wid}&amp;id={h["id"]}">Änderungshistorie</a>'
         if not variant_excluded:
-            body+=f'<details><summary>{verb}</summary><form method="post" action="/observation-change"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="wish_id" value="{wid}"><input type="hidden" name="id" value="{h["id"]}"><input type="hidden" name="revision" value="{h["correction_revision"]}"><input type="hidden" name="excluded" value="{1-h["excluded"]}"><label>Begründung<input name="reason" maxlength="500" required></label><label><input type="checkbox" name="confirm" value="1" required> {verb} ausdrücklich bestätigen</label><button>{verb}</button></form></details>'
+            body+=f'<details><summary>{verb}</summary><form method="post" action="/observation-change"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="wish_id" value="{wid}"><input type="hidden" name="id" value="{h["id"]}"><input type="hidden" name="revision" value="{h["correction_revision"]}"><input type="hidden" name="variant_revision" value="{association_revision}"><input type="hidden" name="excluded" value="{1-h["excluded"]}"><label>Begründung<input name="reason" maxlength="500" required></label><label><input type="checkbox" name="confirm" value="1" required> {verb} ausdrücklich bestätigen</label><button>{verb}</button></form></details>'
         body+='</article>'
     for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
         if (label=='Zurück' and offset>0) or (label=='Weiter' and len(rows)>50):
@@ -1038,8 +1038,10 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
                     if p.path=='/variant-manage':
                         return self.reply(variant_manage_page(db,q,token))
                     if p.path=='/offer-manage':
+                        db.execute('BEGIN')
                         return self.reply(offer_manage_page(db,q,token))
                     if p.path=='/price-history':
+                        db.execute('BEGIN')
                         return self.reply(price_history_page(db,q,token))
                     if p.path=='/observation-changes':
                         return self.reply(observation_changes_page(db,q))
@@ -1448,16 +1450,16 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
                         if f.get('confirm')!='1':
                             raise ValueError('explicit offer confirmation required')
                         if self.path=='/offer-state':
-                            change_offer_state(db,wid,oid,revision,f['state'],f['reason'])
+                            change_offer_state(db,wid,oid,revision,f['state'],f['reason'],expected_variant_revision=int(f['variant_revision']))
                         else:
-                            replace_offer(db,wid,oid,revision,f['merchant'],f['url'],f['condition'],f['reason'])
+                            replace_offer(db,wid,oid,revision,f['merchant'],f['url'],f['condition'],f['reason'],expected_variant_revision=int(f['variant_revision']))
                         return self.redirect(f'/offer-manage?wish_id={wid}&offer_id={oid}')
                     if self.path=='/observation-change':
                         wid=int(f['wish_id'])
                         oid=int(f['id'])
                         if f.get('confirm')!='1' or f['excluded'] not in ('0','1'):
                             raise ValueError('explicit correction confirmation required')
-                        change_observation(db,wid,oid,int(f['revision']),f['excluded']=='1',f['reason'])
+                        change_observation(db,wid,oid,int(f['revision']),f['excluded']=='1',f['reason'],expected_variant_revision=int(f['variant_revision']))
                         row=db.execute('SELECT offer_id FROM price_observations WHERE id=?',(oid,)).fetchone()
                         return self.redirect(f'/price-history?wish_id={wid}&offer_id={row[0]}')
                     if self.path in ('/alternative','/offer','/observation'):
