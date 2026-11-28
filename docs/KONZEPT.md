@@ -29,6 +29,8 @@ Bei ohnehin stattfindenden zulässigen Quellenabrufen auch verfügbare Produktbi
 
 ## Gemeinsame Bedienstandards
 
+Der verbindliche UI/UX-Zielentwurf steht in [OBERFLAECHE.md](OBERFLAECHE.md). Kompakte sortierbare Vorhabentabellen sind der Standard; sinnvolle Bereiche, Gruppen und Zeilen sind ein-/ausklappbar, Filter/Sortierung/Klappzustände bleiben pro Ansicht erhalten. Kartenansicht optional, responsive Mobilansicht. Umsetzung noch offen.
+
 Wie in den Geschwisterprojekten: Verbindungstest mit Quellen-/Extraktionsdiagnose, manueller und zeitgesteuerter Abgleich, persistenter Fortschritt und kopierbares Protokoll, einklappbare Einstellungen mit Status und Speicherplatz, persönliche Sicherung mit GUI-Download/Restore, gesonderter Export und Restore von Abgleichsdaten ohne Überschreiben persönlicher Daten, optional vollständiges Wiederherstellungspaket, lokal gecachte Produktbilder je Variante und einheitliche semantische Farbcodierung samt Legende. Diese Funktionen sind bis auf die bereits vorhandene CLI-Sicherung/Restore-Grundlage noch nicht implementiert; die Einzelaufgaben sind in ROADMAP.md priorisiert.
 
 ### Tooltips und Hover-Karten
