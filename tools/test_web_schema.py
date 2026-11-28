@@ -11,7 +11,7 @@ from unittest.mock import patch
 from backup_db import inspect, snapshot
 from manual_prices import init_prices, add_alternative, add_offer, record
 from source_links import init_sources, import_rows
-from store_v2 import connect
+from store_v2 import connect, update_wish, add_existing_variant
 from web_schema import open_web_db
 from wish_lifecycle import init_lifecycle, decide
 from wish_store import open_db, add_wish, add_variant, link
@@ -166,6 +166,31 @@ class Tests(unittest.TestCase):
                 self.assertEqual(reader.execute('PRAGMA trusted_schema').fetchone()[0],0)
             writer.rollback()
         self.assertEqual(self.backups(),[])
+
+    def test_already_open_legacy_connections_cannot_write_after_migration(self):
+        self.legacy_v1()
+        with closing(open_db(self.path)) as v1, closing(connect(self.path)) as v2:
+            # The v2 connection is still usable before web migration.
+            update_wish(v2,1,0,title='Before migration',intent='must',research='idea')
+            with closing(open_web_db(self.path)) as web:
+                before=list(web.iterdump())
+                for action in (
+                    lambda: add_wish(v1,'Blocked'),
+                    lambda: add_variant(v1,'Brand','Blocked','Blue'),
+                    lambda: link(v1,1,1),
+                    lambda: add_wish(v2,'Blocked'),
+                    lambda: update_wish(v2,1,1,title='Blocked',intent='must',research='idea'),
+                    lambda: add_existing_variant(v2,1,'Blocked'),
+                ):
+                    with self.subTest(action=action):
+                        with self.assertRaisesRegex(ValueError,'web database'):
+                            action()
+                        self.assertFalse(v1.in_transaction)
+                        self.assertFalse(v2.in_transaction)
+                        self.assertEqual(list(web.iterdump()),before)
+                # The ordinary web connection can still use the shared helper.
+                update_wish(web,1,1,title='Web edit',intent='must',research='idea')
+                self.assertEqual(web.execute('SELECT title,revision FROM wishes').fetchone()[:],('Web edit',2))
 
     def test_legacy_cli_refuses_web_database(self):
         with closing(open_web_db(self.path)) as db, db:

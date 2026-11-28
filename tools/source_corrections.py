@@ -46,12 +46,12 @@ def remove(db,wid,revision,url,source):
         if tuple(anchor)==(wid,source):
             replacement=db.execute('SELECT wish_id,source,imported_at FROM source_evidence WHERE url=? ORDER BY imported_at,wish_id,source LIMIT 1',(url,)).fetchone()
             if replacement:
-                db.execute(f'UPDATE imported_links SET wish_id=?,source=?,imported_at=? WHERE url=?',(*replacement,url))
+                db.execute('UPDATE imported_links SET wish_id=?,source=?,imported_at=? WHERE url=?',(*replacement,url))
             else:
                 db.execute('DELETE FROM imported_links WHERE url=?',(url,))
         event=db.execute("""INSERT INTO source_changes(wish_id,url,source,imported_at,action,changed_at)
             VALUES (?,?,?,?,'remove',?)""",(wid,url,source,stamp,int(time.time()))).lastrowid
-        db.execute('UPDATE wishes SET revision={NEXT_REVISION} WHERE id=?',(wid,))
+        db.execute(f'UPDATE wishes SET revision={NEXT_REVISION} WHERE id=?',(wid,))
         return event
 
 

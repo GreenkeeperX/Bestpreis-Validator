@@ -8,12 +8,12 @@ import unittest
 from pathlib import Path
 from contextlib import closing
 
-from wish_store import open_db, add_wish, add_variant, link, wishes
+from wish_store import open_db, add_wish, add_variant, link, wishes, LegacyConnection, write_transaction
 from offer_validation import normalize_gtin
 
 
 def connect(path):
-    db = sqlite3.connect(path)
+    db = sqlite3.connect(path, factory=LegacyConnection)
     db.row_factory = sqlite3.Row
     db.execute('PRAGMA foreign_keys=ON')
     try:
@@ -48,7 +48,7 @@ def update_wish(db, wish_id, revision, *, title, intent, research, notes='', tar
         raise ValueError('invalid target price')
     if (archived is not None and type(archived) is not bool) or type(revision) is not int or revision < 0:
         raise ValueError('invalid revision or archive flag')
-    with db:
+    with write_transaction(db):
         cur = db.execute(f'''UPDATE wishes SET title=?,intent=?,research=?,notes=?,target_cents=?,archived=COALESCE(?,archived),revision={NEXT_REVISION}
                             WHERE id=? AND revision=?''', (title.strip(), intent, research, notes, target_cents, None if archived is None else int(archived), wish_id, revision))
         if cur.rowcount != 1:
@@ -62,7 +62,7 @@ def add_existing_variant(db, product_id, description, gtin=None):
     normalized = normalize_gtin(gtin) if gtin is not None else None
     if gtin is not None and normalized is None:
         raise ValueError('invalid GTIN')
-    with db:
+    with write_transaction(db):
         return db.execute('INSERT INTO variants(product_id,description,gtin) VALUES (?,?,?)',
                           (product_id, description.strip(), normalized)).lastrowid
 

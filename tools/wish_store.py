@@ -5,6 +5,7 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from contextlib import contextmanager
 
 from offer_validation import normalize_gtin
 
@@ -31,8 +32,32 @@ PRAGMA user_version=1;
 """
 
 
+class LegacyConnection(sqlite3.Connection):
+    """Marks connections owned by the experimental legacy CLI."""
+
+
+@contextmanager
+def write_transaction(db):
+    """Serialize legacy writes with web migration and check the marker under lock.
+
+    The web application reuses some helpers with its ordinary connections.
+    Its existing transaction behavior remains unchanged.
+    """
+    if not isinstance(db, LegacyConnection):
+        with db:
+            yield
+        return
+    if db.in_transaction:
+        raise ValueError('unexpected legacy transaction')
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_schema'").fetchone():
+            raise ValueError('web database: use the web application, not the legacy CLI')
+        yield
+
+
 def open_db(path):
-    db = sqlite3.connect(path)
+    db = sqlite3.connect(path, factory=LegacyConnection)
     try:
         db.row_factory = sqlite3.Row
         db.execute('PRAGMA foreign_keys=ON')
@@ -52,7 +77,7 @@ def open_db(path):
 def add_wish(db, title, intent='maybe', research='idea', target_cents=None):
     if target_cents is not None and (type(target_cents) is not int or target_cents < 0):
         raise ValueError('invalid target price')
-    with db:
+    with write_transaction(db):
         return db.execute('INSERT INTO wishes(title,intent,research,target_cents) VALUES (?,?,?,?)',
                           (title.strip(), intent, research, target_cents)).lastrowid
 
@@ -63,7 +88,7 @@ def add_variant(db, manufacturer, model, description, gtin=None):
         raise ValueError('invalid GTIN')
     if not all(isinstance(v, str) and v.strip() for v in (manufacturer, model, description)):
         raise ValueError('missing product fields')
-    with db:
+    with write_transaction(db):
         product_id = db.execute('INSERT INTO products(manufacturer,model) VALUES (?,?)',
                                 (manufacturer, model)).lastrowid
         return db.execute('INSERT INTO variants(product_id,description,gtin) VALUES (?,?,?)',
@@ -71,7 +96,7 @@ def add_variant(db, manufacturer, model, description, gtin=None):
 
 
 def link(db, wish_id, variant_id):
-    with db:
+    with write_transaction(db):
         db.execute('INSERT INTO alternatives VALUES (?,?) ON CONFLICT(wish_id,variant_id) DO NOTHING',
                    (wish_id, variant_id))
 

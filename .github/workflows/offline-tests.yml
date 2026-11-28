@@ -54,3 +54,4 @@ jobs:
       - run: python tools/test_personal_budgets.py
 
       - run: python tools/test_purchase_history.py
+      - run: python tools/test_revision_guard.py
