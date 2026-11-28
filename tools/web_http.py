@@ -1,6 +1,7 @@
 """Local HTTP transport and bounded form decoding; no domain mutation."""
 import re
 import secrets
+import ssl
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
@@ -23,15 +24,18 @@ class FormRequestError(ValueError):
 
 class BoundedHTTPServer(ThreadingHTTPServer):
     """Bound concurrent connection handlers, including slow local clients."""
-    def __init__(self,address,handler,*,max_connections=MAX_CONNECTIONS):
+    def __init__(self,address,handler,*,max_connections=MAX_CONNECTIONS,tls_context=None):
         if type(max_connections) is not int or not 1<=max_connections<=128:
             raise ValueError('invalid connection limit')
         self.slots=threading.BoundedSemaphore(max_connections)
+        self.tls_context=tls_context
         super().__init__(address,handler)
 
     def process_request(self,request,client_address):
         if not self.slots.acquire(blocking=False):
             try:
+                if self.tls_context is not None:
+                    return  # Do not send plaintext HTTP on a TLS listener.
                 request.settimeout(0.2)
                 request.sendall(b'HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\nRetry-After: 1\r\nConnection: close\r\n\r\n')
             except OSError:
@@ -47,6 +51,13 @@ class BoundedHTTPServer(ThreadingHTTPServer):
 
     def process_request_thread(self,request,client_address):
         try:
+            if self.tls_context is not None:
+                request.settimeout(10)
+                try:
+                    request=self.tls_context.wrap_socket(request,server_side=True)
+                except (OSError,ValueError):
+                    self.shutdown_request(request)
+                    return
             super().process_request_thread(request,client_address)
         finally:
             self.slots.release()
@@ -116,7 +127,8 @@ class LocalHTTPHandler(BaseHTTPRequestHandler):
         if len(lengths)!=1 or len(types)!=1:
             raise FormRequestError('Ungültige Anfrage',400)
         host=self.headers['Host']
-        expected='http://'+host
+        scheme='https' if self.server.tls_context is not None else 'http'
+        expected=scheme+'://'+host
         origins=self.headers.get_all('Origin',[])
         referers=self.headers.get_all('Referer',[])
         sites=self.headers.get_all('Sec-Fetch-Site',[])
@@ -127,7 +139,7 @@ class LocalHTTPHandler(BaseHTTPRequestHandler):
         if referers:
             try:
                 ref=urlsplit(referers[0])
-                if ref.scheme!='http' or ref.netloc!=host:
+                if ref.scheme!=scheme or ref.netloc!=host:
                     raise ValueError('foreign origin')
             except ValueError:
                 raise FormRequestError('Fremder Anfrageursprung',403) from None

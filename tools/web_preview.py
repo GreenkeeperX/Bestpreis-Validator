@@ -4,6 +4,7 @@ import csv
 import re
 import secrets
 import sqlite3
+import ssl
 import shutil
 import threading
 import time
@@ -57,7 +58,10 @@ def parse_import(raw, mode, source):
     return parse_list(raw,mode,source)[0]
 
 
-def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS,verifier=None):
+def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS,verifier=None,tls_context=None):
+    if tls_context is not None and verifier is None:
+        raise ValueError('TLS mode requires authentication')
+    secure=tls_context is not None
     auth=Auth(path,verifier) if verifier is not None else None
     state=ServerState(path) if auth is None else None
 
@@ -78,7 +82,7 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS,verifier=None):
         def auth_dispatch(self):
             if self.command=='GET' and self.path=='/healthz':
                 return handle_get(self,path,'')
-            key=cookie_token(self.headers)
+            key=cookie_token(self.headers,secure=secure)
             current=auth.session(key)
             if self.command=='GET' and self.path=='/login':
                 if current is not None:
@@ -87,7 +91,7 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS,verifier=None):
                     key,csrf=auth.challenge(key)
                 except AuthError:
                     return self.reply('Anmeldung vorübergehend nicht verfügbar.',429)
-                self.auth_cookie=cookie_header(key)
+                self.auth_cookie=cookie_header(key,secure=secure)
                 return self.reply('<h2>Anmelden</h2><form method="post" action="/login"><input type="hidden" name="csrf" value="'+csrf+'"><label>Passwort<input type="password" name="password" required autocomplete="current-password"></label><button>Anmelden</button></form>')
             if self.command=='POST' and self.path=='/login':
                 if current is not None:
@@ -103,10 +107,10 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS,verifier=None):
                 except FormRequestError as error:
                     return self.reply(str(error),error.status)
                 except (ValueError,UnicodeError) as error:
-                    self.auth_cookie=cookie_header()
+                    self.auth_cookie=cookie_header(secure=secure)
                     status=error.status if isinstance(error,AuthError) else 400
                     return self.reply('Anmeldung fehlgeschlagen. <a href="/login">Erneut versuchen</a>',status)
-                self.auth_cookie=cookie_header(token)
+                self.auth_cookie=cookie_header(token,secure=secure)
                 return self.redirect('/')
             if current is None:
                 if self.command=='GET':
@@ -122,7 +126,7 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS,verifier=None):
                 except (ValueError,UnicodeError):
                     return self.reply('Ungültige Abmeldung',400)
                 auth.logout(key)
-                self.auth_cookie=cookie_header()
+                self.auth_cookie=cookie_header(secure=secure)
                 return self.redirect('/login')
             self.auth_state=current
             if self.command=='GET':
@@ -143,7 +147,18 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS,verifier=None):
         def do_POST(self):
             return self.guarded(lambda: handle_post(self,state))
 
-    return BoundedHTTPServer(('127.0.0.1',port),Handler,max_connections=max_connections)
+    return BoundedHTTPServer(('127.0.0.1',port),Handler,max_connections=max_connections,tls_context=tls_context)
+
+
+def make_tls_context(cert,key):
+    from private_files import private_parent, private_file
+    # Local operator-controlled certificate/key directory, never an HTTP input.
+    private_parent(key)
+    private_file(key)
+    context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version=ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(cert,key)
+    return context
 
 
 def main():
@@ -151,16 +166,22 @@ def main():
     p.add_argument('--db',type=Path,default=Path('data/web-preview.sqlite'))
     p.add_argument('--port',type=int,default=8788)
     p.add_argument('--auth-file',type=Path,help='private verifier file; loopback mode only')
+    p.add_argument('--tls-cert',type=Path,help='local certificate chain; requires --auth-file and --tls-key')
+    p.add_argument('--tls-key',type=Path,help='private TLS key file')
     args=p.parse_args()
     try:
+        if (args.tls_cert is None)!=(args.tls_key is None) or (args.tls_cert is not None and args.auth_file is None):
+            raise ValueError('TLS requires certificate, key and authentication')
         verifier=load_verifier(args.auth_file) if args.auth_file is not None else None
+        tls_context=make_tls_context(args.tls_cert,args.tls_key) if args.tls_cert is not None else None
     except (OSError,ValueError,TypeError):
-        p.exit(1,'Ungültige private Authentifizierungskonfiguration.\n')
+        p.exit(1,'Ungültige private Authentifizierungs-/TLS-Konfiguration.\n')
     args.db.parent.mkdir(parents=True,exist_ok=True)
     with closing(open_web_db(args.db)):
         pass
-    with make_server(args.db,args.port,verifier=verifier) as server:
-        print(f'Bestpreis-Validator: http://127.0.0.1:{server.server_port}',flush=True)
+    with make_server(args.db,args.port,verifier=verifier,tls_context=tls_context) as server:
+        scheme='https' if tls_context is not None else 'http'
+        print(f'Bestpreis-Validator: {scheme}://127.0.0.1:{server.server_port}',flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

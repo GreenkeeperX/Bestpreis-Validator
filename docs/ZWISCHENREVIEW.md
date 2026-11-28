@@ -469,3 +469,18 @@ Referenzstand 62afc5c: PR-CI 46182036026 erfolgreich (Jobs 141093533277/14109353
 | tools/test_web_auth.py, tools/test_web_preview.py, .github/workflows/offline-tests.yml | a527553 + Änderung | sechs neue Auth-Regressionsgruppen und korrigierte HTTP-Fixture | R41–R43 | CI offen |
 
 Übertragbarkeit: bei Web-Geschwisterprojekten pro Sitzung isolierte Vorschauzustände, private Verifier und begrenzte Authentifizierungsarbeit prüfen; keine automatische Übernahme oder Änderungen anderer Projekte. Kein vollständiges Security-Audit.
+
+29.3a/b: Commit 1f022fe, PR-CI 46190786004/46190786055 erfolgreich, alle drei Logs geprüft (321 Python + 5 Node pro Matrixlauf). R41 im Offline-Umfang bestätigt, R42/R43 teilweise behoben, Netzwerkabnahme offen.
+
+## 29.3c.1 – TLS-Transport
+| ID | Priorität | Befund/Maßnahme |
+|---|---|---|
+| R44 | P0 | Bisher nur HTTP, kein Secure-Cookie und keine TLS-spezifische Origin-Bindung. Authentifizierungspflichtiger TLS-Loopback-Modus, getrenntes __Host-Cookie und TLS-Handshake innerhalb begrenzter Worker eingereicht. Keine Proxy-/Netzwerkfreigabe; CI offen. |
+| R45 | P1 | Passwortinitialisierung könnte bei fehlendem Terminal auf sichtbare Eingabe zurückfallen; interaktives Terminal verlangt. Verifier-Dateilesung zusätzlich auf tatsächliche Bytezahl begrenzt. Rest: atomare Verifier-Publikation, Wiederherstellung/Passwortwechsel und Prüfung auf Ressourcenengpässe. |
+
+| Datei | Basis | Prüftiefe | Befunde | Status |
+|---|---|---|---|---|
+| tools/web_http.py, tools/web_preview.py, tools/web_auth.py | 1f022fe + Änderung | gezielte statische Prüfung TLS-Worker, Cookie-Trennung, Startkonfiguration und Origin | R41–R45 | CI offen |
+| tools/test_web_tls.py, .github/workflows/offline-tests.yml | 1f022fe + Änderung | drei synthetische TLS-Regressionen mit Zertifikatsprüfung | R44 | CI offen |
+
+Übertragbarkeit: HTTPS-Pflicht bei Netzwerkbetrieb, getrennte Secure-Cookies und begrenzte Handshake-Arbeit für Geschwisterprojekte mit Weboberfläche prüfen. Keine Änderung anderer Projekte.

@@ -61,7 +61,10 @@ def load_verifier(path):
         s=os.fstat(stream.fileno())
         if not stat.S_ISREG(s.st_mode) or s.st_uid!=os.geteuid() or stat.S_IMODE(s.st_mode)!=0o600 or s.st_nlink!=1 or not 0<s.st_size<=1024:
             raise ValueError('invalid private verifier file')
-        obj=json.loads(stream.read(1025))
+        raw=stream.read(1025)
+        if len(raw)>1024:
+            raise ValueError('invalid private verifier file')
+        obj=json.loads(raw)
     if (not isinstance(obj,dict) or set(obj)!={'version','salt','digest'}
             or type(obj['version']) is not int or obj['version']!=1
             or not isinstance(obj['salt'],str) or not re.fullmatch(r'[0-9a-f]{32}',obj['salt'])
@@ -80,19 +83,20 @@ def write_verifier(path,verifier):
         os.fsync(stream.fileno())
 
 
-def cookie_token(headers):
+def cookie_token(headers,*,secure=False):
+    expected='__Host-'+COOKIE if secure else COOKIE
     values=[]
     for line in headers.get_all('Cookie',[]):
         for part in line.split(';'):
             name,sep,value=part.strip().partition('=')
-            if name==COOKIE:
+            if name==expected:
                 values.append(value if sep else '')
     return values[0] if len(values)==1 and TOKEN.fullmatch(values[0]) else None
 
 
-def cookie_header(token=None):
-    # Local HTTP prototype only. Secure and HTTPS are mandatory for ingress.
-    return COOKIE+'='+(token or '')+'; Path=/; HttpOnly; SameSite=Strict'+('' if token else '; Max-Age=0')
+def cookie_header(token=None,*,secure=False):
+    name='__Host-'+COOKIE if secure else COOKIE
+    return name+'='+(token or '')+'; Path=/; HttpOnly; SameSite=Strict'+('; Secure' if secure else '')+('' if token else '; Max-Age=0')
 
 
 class AuthError(ValueError):
@@ -185,6 +189,9 @@ def main():
     p.add_argument('file',type=Path)
     args=p.parse_args()
     try:
+        import sys
+        if not sys.stdin.isatty():
+            raise ValueError('interactive terminal required')
         password=getpass.getpass('New password: ')
         if password!=getpass.getpass('Repeat password: '):
             raise ValueError('password mismatch')
