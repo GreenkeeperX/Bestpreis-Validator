@@ -4,7 +4,7 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 
 ## Produktfokus und nächste Freigabe (P0)
 
-Stand Etappe 29.3a/b (Offline-Abnahme 46190786004/46190786055; 321 Python + 5 Node je Matrixlauf; nächster Schwerpunkt 29.3c): nächster arbeitsfähiger Meilenstein ist die manuelle Kaufzentrale auf einer abgesicherten lokalen Testkopie. Import-Grundpfad (inkl. Browserexport/Journal) vorhanden; reversible Herkunftsbelege und protokollierte Web-Archivaktionen umgesetzt; GUI-Vollsicherung/Restore in neue Datei als Prototyp umgesetzt; getrennte JSON-Datenpakete mit Restore in separate Kopie als Prototyp umgesetzt; Kategorien/Tags/Kaufprojekte mit Filtern und Gruppenübersicht umgesetzt; nächste Reihenfolge: Zwischenreview und lokale Installations-/Sicherungsabnahme, Sammelverbindungstest/Protokoll; echte Portalproben und Abgleichqueue parallel, danach automatisierte Preise und Deal-/Sparvorteile. Keine produktive Freigabe vor realer Abnahme. Bestehende Detailaufgaben unten bleiben maßgeblich; erledigte Teilschritte von offenen Resten trennen.
+Stand Etappe 29.3c.1 (Offline-Abnahme 46191822304/46191822299; 324 Python + 5 Node je Matrixlauf; nächster Schwerpunkt 29.3c.2): nächster arbeitsfähiger Meilenstein ist die manuelle Kaufzentrale auf einer abgesicherten lokalen Testkopie. Import-Grundpfad (inkl. Browserexport/Journal) vorhanden; reversible Herkunftsbelege und protokollierte Web-Archivaktionen umgesetzt; GUI-Vollsicherung/Restore in neue Datei als Prototyp umgesetzt; getrennte JSON-Datenpakete mit Restore in separate Kopie als Prototyp umgesetzt; Kategorien/Tags/Kaufprojekte mit Filtern und Gruppenübersicht umgesetzt; nächste Reihenfolge: Zwischenreview und lokale Installations-/Sicherungsabnahme, Sammelverbindungstest/Protokoll; echte Portalproben und Abgleichqueue parallel, danach automatisierte Preise und Deal-/Sparvorteile. Keine produktive Freigabe vor realer Abnahme. Bestehende Detailaufgaben unten bleiben maßgeblich; erledigte Teilschritte von offenen Resten trennen.
 
 Aktualisierte Freigabereihenfolge (verbindliche Priorisierung; Einzelaufgaben in den ursprünglichen Abschnitten und R-Befunden unten):
 1. P0/P1: Etappen 27–28.3 abgegrenzte Revisions-/Integritäts-/Korrekturgrenzen, Web-Modularisierung, Navigation, Detailpagination und kontrollierte Listen-/Planungsmessungen CI-bestätigt. Offline-Performancephase abgeschlossen (96/96 Parität); Zielhardware- und Browserabnahme offen. 29.1a/b.1 isolierter Compose-Stack und versionierter Image-Export/Reload CI-bestätigt. Keine unbefristete Vorab-Optimierung.
@@ -328,8 +328,10 @@ Benchmark 46170222040 erfolgreich, 4 Größen/14 Routen, Rohdaten docs/performan
   - [x] 29.3a HTTP-Grenzprüfung (Host, Anfrageziel, Header/Framing, Origin/Referer/Fetch-Metadata, keine implizite Proxy-Vertrauensstellung): Offline-CI 46190786004 bestätigt; reale Ingress-Abnahme separat.
   - [ ] 29.3b Authentifizierung, sichere Sitzungen, sitzungsgebundene CSRF/temporäre Vorschauen, Anmeldegrenzen und Logout; private Betreiberkonfiguration. Opt-in Loopback-Prototyp und sechs Regressionen CI-bestätigt; persistente Importvorschauen, Ressourcen-/Browserprüfung und Produktionsvertrag offen.
   - [ ] 29.3c Expliziter HTTPS-/Reverse-Proxy-Vertrag, keine direkte Umgehung, Host-/Origin-Allowlist, keine ungeprüften Forwarded-Header, sichere Cookie-Attribute und Negativtests.
-    - [ ] 29.3c.1 Authentifizierungspflichtiger direkter TLS-Loopback-Modus, sichere Cookies, private TLS-Konfiguration und drei Regressionen eingereicht; CI offen.
+    - [x] 29.3c.1 Authentifizierungspflichtiger direkter TLS-Loopback-Modus, sichere Cookies, private TLS-Konfiguration; Offline-CI 46191822304 bestätigt.
     - [ ] 29.3c.2 Konkreter Proxy-/Container-Transport, explizite externe Origin, isolierter Backend-Zugang, Zertifikatsbereitstellung, Negativtests. Keine ungeprüfte Freigabe.
+      - [ ] 29.3c.2a Privater Unix-Socket-Backendmodus, verpflichtende HTTPS-Origin und Authentifizierung, Secure-Cookies, drei Regressionen eingereicht; CI offen.
+      - [ ] 29.3c.2b Optionaler isolierter Compose-Backendstack und konkreter Proxy mit TLS-Terminierung, Zertifikatsprüfung, Header-/Body-/Timeout-Vertrag, synthetischer End-to-End-Test und direkter Umgehungsschutz. Kein öffentlicher Port.
   - [ ] 29.3d Isolierte Container-/Browser-/LAN-/VPN-Abnahme; keine automatische Internetfreigabe.
 - [ ] 29.4 Update/Rollback, Migrationsbackup, SIGTERM/Abbruchtest, Neustartpolitik, Readiness vs. Liveness.
 - [ ] 29.5 Automatisierter monatlicher Restore-Test, kompakter Einstellungsstatus und externe Sicherung.
@@ -355,7 +357,7 @@ Benchmark 46170222040 erfolgreich, 4 Größen/14 Routen, Rohdaten docs/performan
 
 Referenzstand 62afc5c: PR-CI 46182036026 erfolgreich (Jobs 141093533277/141093533559, je 307 Python + 5 Node, 624 Ausführungen); PR-Container 46182036014 erfolgreich (Job 141093533457, Compose-Parität/Export/Reload/Persistenz); alle drei Joblogs geprüft. PR-Container baut den synthetischen Merge-Commit 319baffe58eef0985ced5416f11ed48dccb63f22; herunterladbares Push-Artefakt bleibt separat am Image-Commit 46deb073eca5fc68f4e25b26f04f13acdaa80bdd. Kein Release, main unverändert.
 
-Nächster Implementierungsschritt: CI-Nachweis für 29.3c.1, danach 29.3c.2 und Restprüfung R42/R43. Private Übergaben außerhalb des Repositorys; ROADMAP.md bleibt einzige normative Aufgabenliste. Historische CI-offen-Vermerke in früheren Berichten sind Zeitpunktaufnahmen, maßgeblich sind jüngste Nachweise. Keine automatische Freigabe.
+Nächster Implementierungsschritt: CI-Nachweis für 29.3c.2a, danach 29.3c.2b und Restprüfung R42/R43. Private Übergaben außerhalb des Repositorys; ROADMAP.md bleibt einzige normative Aufgabenliste. Historische CI-offen-Vermerke in früheren Berichten sind Zeitpunktaufnahmen, maßgeblich sind jüngste Nachweise. Keine automatische Freigabe.
 
 
 ### Repository-Hygiene (separate Freigabe)

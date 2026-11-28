@@ -30,6 +30,7 @@ jobs:
       - run: python tools/test_web_preview.py
       - run: python tools/test_web_auth.py
       - run: python tools/test_web_tls.py
+      - run: python tools/test_web_proxy.py
       - run: python tools/test_manual_prices.py
       - run: python tools/test_backup_now.py
       - run: python tools/test_lifecycle.py

@@ -1,5 +1,10 @@
 """Local HTTP transport and bounded form decoding; no domain mutation."""
+import os
 import re
+import socket
+import socketserver
+import stat
+from pathlib import Path
 import secrets
 import ssl
 import threading
@@ -29,6 +34,7 @@ class BoundedHTTPServer(ThreadingHTTPServer):
             raise ValueError('invalid connection limit')
         self.slots=threading.BoundedSemaphore(max_connections)
         self.tls_context=tls_context
+        self.public_origin=None
         super().__init__(address,handler)
 
     def process_request(self,request,client_address):
@@ -69,6 +75,67 @@ class BoundedHTTPServer(ThreadingHTTPServer):
         print('Bestpreis-Validator: interner HTTP-Verbindungsfehler.',file=sys.stderr)
 
 
+def validate_public_origin(origin):
+    """One canonical HTTPS origin; no URL paths, credentials or wildcards."""
+    if not isinstance(origin,str) or len(origin)>270:
+        raise ValueError('invalid HTTPS origin')
+    match=re.fullmatch(r'https://([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?::([1-9][0-9]{0,4}))?',origin)
+    if not match:
+        raise ValueError('invalid HTTPS origin')
+    host,port=match.groups()
+    if (len(host)>253 or any(not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?',label)
+                            for label in host.split('.'))
+            or (port is not None and (int(port)>65535 or int(port)==443))):
+        raise ValueError('invalid HTTPS origin')
+    return origin
+
+
+class PrivateUnixHTTPServer(BoundedHTTPServer):
+    """HTTP over a private filesystem socket; no application TCP listener."""
+    address_family=socket.AF_UNIX
+
+    def __init__(self,path,handler,*,public_origin,max_connections=MAX_CONNECTIONS):
+        self.socket_path=Path(path)
+        self.socket_identity=None
+        origin=validate_public_origin(public_origin)
+        parent=self.socket_path.parent
+        if (not self.socket_path.is_absolute()
+                or parent.resolve(strict=True)!=parent
+                or self.socket_path.name in ('','.','..')
+                or len(os.fsencode(self.socket_path))>107):
+            raise ValueError('invalid private socket path')
+        info=parent.lstat()
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid!=os.geteuid()
+                or stat.S_IMODE(info.st_mode)!=0o700):
+            raise ValueError('socket directory must be owned and mode 0700')
+        # Never unlink a stale socket, ordinary file or symlink automatically.
+        if os.path.lexists(self.socket_path):
+            raise FileExistsError('socket path already exists')
+        super().__init__(str(self.socket_path),handler,max_connections=max_connections)
+        self.public_origin=origin
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        info=self.socket_path.lstat()
+        self.socket_identity=(info.st_dev,info.st_ino)
+        os.chmod(self.socket_path,0o600)
+        self.server_name='private-unix'
+        self.server_port=0
+
+    def server_close(self):
+        try:
+            super().server_close()
+        finally:
+            if self.socket_identity is not None:
+                try:
+                    info=self.socket_path.lstat()
+                    if stat.S_ISSOCK(info.st_mode) and (info.st_dev,info.st_ino)==self.socket_identity:
+                        self.socket_path.unlink()
+                except FileNotFoundError:
+                    pass
+                self.socket_identity=None
+
+
 class LocalHTTPHandler(BaseHTTPRequestHandler):
     def setup(self):
         super().setup()
@@ -90,6 +157,8 @@ class LocalHTTPHandler(BaseHTTPRequestHandler):
         self.wfile.write(content)
 
     def allowed(self):
+        if self.server.public_origin is not None:
+            return self.headers.get_all('Host')==[self.server.public_origin.removeprefix('https://')]
         port=self.server.server_port
         return self.headers.get_all('Host') in ([f'127.0.0.1:{port}'],[f'localhost:{port}'])
 
@@ -112,7 +181,7 @@ class LocalHTTPHandler(BaseHTTPRequestHandler):
             raise FormRequestError('Ungültiges Anfrageziel',400)
         if any(k.lower()=='forwarded' or k.lower().startswith('x-forwarded-')
                for k in self.headers.keys()):
-            raise FormRequestError('Proxy-Modus nicht aktiviert',403)
+            raise FormRequestError('Unzulässige Proxy-Header',403)
         if self.headers.get_all('Transfer-Encoding') or self.headers.get_all('Expect'):
             raise FormRequestError('Ungültige Anfrage',400)
         lengths=self.headers.get_all('Content-Length',[])
@@ -127,7 +196,7 @@ class LocalHTTPHandler(BaseHTTPRequestHandler):
         if len(lengths)!=1 or len(types)!=1:
             raise FormRequestError('Ungültige Anfrage',400)
         host=self.headers['Host']
-        scheme='https' if self.server.tls_context is not None else 'http'
+        scheme='https' if self.server.tls_context is not None or self.server.public_origin is not None else 'http'
         expected=scheme+'://'+host
         origins=self.headers.get_all('Origin',[])
         referers=self.headers.get_all('Referer',[])

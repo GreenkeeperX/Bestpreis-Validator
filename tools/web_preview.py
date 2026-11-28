@@ -10,7 +10,7 @@ import threading
 import time
 from contextlib import closing
 from datetime import datetime, timezone
-from web_http import BoundedHTTPServer, LocalHTTPHandler, FormRequestError, MAX_BODY, MAX_QUERY_FIELDS, MAX_CONNECTIONS, MAX_IMPORT_BODY
+from web_http import BoundedHTTPServer, PrivateUnixHTTPServer, validate_public_origin, LocalHTTPHandler, FormRequestError, MAX_BODY, MAX_QUERY_FIELDS, MAX_CONNECTIONS, MAX_IMPORT_BODY
 from pathlib import Path
 from web_get import handle_get
 from web_post import handle_post, IMPORT_PAGE
@@ -58,10 +58,14 @@ def parse_import(raw, mode, source):
     return parse_list(raw,mode,source)[0]
 
 
-def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS,verifier=None,tls_context=None):
-    if tls_context is not None and verifier is None:
-        raise ValueError('TLS mode requires authentication')
-    secure=tls_context is not None
+def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS,verifier=None,tls_context=None,proxy_socket=None,public_origin=None):
+    if (proxy_socket is None)!=(public_origin is None):
+        raise ValueError('proxy mode requires socket and HTTPS origin')
+    if proxy_socket is not None and tls_context is not None:
+        raise ValueError('proxy socket and direct TLS are mutually exclusive')
+    if (tls_context is not None or proxy_socket is not None) and verifier is None:
+        raise ValueError('secure mode requires authentication')
+    secure=tls_context is not None or proxy_socket is not None
     auth=Auth(path,verifier) if verifier is not None else None
     state=ServerState(path) if auth is None else None
 
@@ -147,6 +151,8 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS,verifier=None,tls_
         def do_POST(self):
             return self.guarded(lambda: handle_post(self,state))
 
+    if proxy_socket is not None:
+        return PrivateUnixHTTPServer(proxy_socket,Handler,public_origin=public_origin,max_connections=max_connections)
     return BoundedHTTPServer(('127.0.0.1',port),Handler,max_connections=max_connections,tls_context=tls_context)
 
 
@@ -168,8 +174,14 @@ def main():
     p.add_argument('--auth-file',type=Path,help='private verifier file; loopback mode only')
     p.add_argument('--tls-cert',type=Path,help='local certificate chain; requires --auth-file and --tls-key')
     p.add_argument('--tls-key',type=Path,help='private TLS key file')
+    p.add_argument('--proxy-socket',type=Path,help='private Unix socket, no TCP listener')
+    p.add_argument('--public-origin',help='exact canonical HTTPS origin for trusted local proxy')
     args=p.parse_args()
     try:
+        if (args.proxy_socket is None)!=(args.public_origin is None) or (args.proxy_socket is not None and (args.auth_file is None or args.tls_cert is not None or args.tls_key is not None)):
+            raise ValueError('invalid proxy configuration')
+        if args.public_origin is not None:
+            validate_public_origin(args.public_origin)
         if (args.tls_cert is None)!=(args.tls_key is None) or (args.tls_cert is not None and args.auth_file is None):
             raise ValueError('TLS requires certificate, key and authentication')
         verifier=load_verifier(args.auth_file) if args.auth_file is not None else None
@@ -179,9 +191,12 @@ def main():
     args.db.parent.mkdir(parents=True,exist_ok=True)
     with closing(open_web_db(args.db)):
         pass
-    with make_server(args.db,args.port,verifier=verifier,tls_context=tls_context) as server:
-        scheme='https' if tls_context is not None else 'http'
-        print(f'Bestpreis-Validator: {scheme}://127.0.0.1:{server.server_port}',flush=True)
+    with make_server(args.db,args.port,verifier=verifier,tls_context=tls_context,proxy_socket=args.proxy_socket,public_origin=args.public_origin) as server:
+        if args.proxy_socket is not None:
+            print('Bestpreis-Validator: privater Proxy-Socket aktiv',flush=True)
+        else:
+            scheme='https' if tls_context is not None else 'http'
+            print(f'Bestpreis-Validator: {scheme}://127.0.0.1:{server.server_port}',flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

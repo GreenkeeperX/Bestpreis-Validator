@@ -484,3 +484,18 @@ Referenzstand 62afc5c: PR-CI 46182036026 erfolgreich (Jobs 141093533277/14109353
 | tools/test_web_tls.py, .github/workflows/offline-tests.yml | 1f022fe + Änderung | drei synthetische TLS-Regressionen mit Zertifikatsprüfung | R44 | CI offen |
 
 Übertragbarkeit: HTTPS-Pflicht bei Netzwerkbetrieb, getrennte Secure-Cookies und begrenzte Handshake-Arbeit für Geschwisterprojekte mit Weboberfläche prüfen. Keine Änderung anderer Projekte.
+
+29.3c.1: bc44cd9, PR-Offline 46191822304, PR-Container 46191822299, Push 46191817751/46191817740 und Benchmark 46191817818 erfolgreich. Drei PR-Logs geprüft; R44 direkter TLS-Modus offline bestätigt, Proxy/Realabnahme offen.
+
+## 29.3c.2a – privater IPC-Transport
+| ID | Priorität | Befund/Maßnahme |
+|---|---|---|
+| R46 | P0 | Netzwerkbackend darf nicht direkt am LAN oder einem gemeinsam genutzten TCP-Port erreichbar sein. Optionaler Unix-Socket-Modus mit 0700-Verzeichnis/0600-Socket, exklusivem Pfad, Auth-Pflicht und ohne TCP eingereicht. Konkreter Proxy/Compose/End-to-End-Abnahme offen. |
+| R47 | P0 | Externe Origin darf nicht aus Forwarded-Headern abgeleitet werden. Kanonischer HTTPS-Origin verpflichtend konfiguriert, exakte Host- und POST-Origin-Prüfung, Secure-Cookies im Proxy-Modus; Forwarded-Header abgelehnt. Vertrauenswürdige TLS-Terminierung und Proxy-Vertrag bleiben zwingend. |
+
+| Datei | Basis | Prüftiefe | Befunde | Status |
+|---|---|---|---|---|
+| tools/web_http.py, tools/web_preview.py | bc44cd9 + Änderung | gezielte statische Prüfung Socket-Lebenszyklus, Host-/Origin-Bindung, Auth-Pflicht und TCP-Trennung | R44/R46/R47 | CI offen |
+| tools/test_web_proxy.py, .github/workflows/offline-tests.yml | bc44cd9 + Änderung | drei Unix-Socket-Regressionsgruppen | R46/R47 | CI offen |
+
+Übertragbarkeit: private IPC-Backends sind bei Web-Geschwisterprojekten eine mögliche Alternative zu intern veröffentlichten TCP-Ports. Eignung separat prüfen; keine Änderungen anderer Projekte.
