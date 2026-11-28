@@ -1,0 +1,108 @@
+"""Purchase planning data, lifecycle, migration and local HTTP tests."""
+import sqlite3
+import unittest
+from contextlib import closing
+from unittest.mock import patch
+import test_web_preview
+import purchase_planning as planning
+import data_packages as packages
+from web_schema import open_web_db
+from backup_db import inspect
+from wish_lifecycle import decide
+
+class Tests(unittest.TestCase):
+    setUp=test_web_preview.Tests.setUp
+    request=test_web_preview.Tests.request
+    post=test_web_preview.Tests.post
+    add=test_web_preview.Tests.add
+
+    def test_plans_unknown_and_revision(self):
+        self.add()
+        with closing(open_web_db(self.path)) as db:
+            planning.set_plan(db,1,0,'2027-01-01','2027-01-31',3,2,1234)
+            planning.set_plan(db,1,1,'2027-01-01','2027-01-31',3,2,1234)
+            self.assertEqual(planning.planned_rows(db)[0]['total_cents'],3702)
+            self.assertEqual(db.execute('SELECT revision,target_cents FROM wishes').fetchone()[0],1)
+            with self.assertRaises(ValueError):
+                planning.set_plan(db,1,0)
+            planning.set_plan(db,1,1,quantity=2)
+            self.assertIsNone(planning.planned_rows(db)[0]['total_cents'])
+            planning.set_plan(db,1,2,quantity=2,unit=0)
+            self.assertEqual(planning.planned_rows(db)[0]['total_cents'],0)
+            planning.set_plan(db,1,3)
+            self.assertEqual(planning.planned_rows(db),[])
+
+    def test_period_validation_and_lifecycle(self):
+        for args in [('2027-02-29',None,None,None,None),(None,'2027-01-01',None,None,None),
+                     ('2027-02-01','2027-01-01',None,None,None),(None,None,0,None,None),
+                     (None,None,True,None,None),(None,None,None,4,None),(None,None,None,None,-1)]:
+            with self.assertRaises(ValueError):
+                planning.validate(*args)
+        self.add('One')
+        self.add('Two')
+        self.add('Three')
+        self.add('Four')
+        with closing(open_web_db(self.path)) as db:
+            for wid in range(1,5):
+                planning.set_plan(db,wid,0,'2027-01-01','2027-02-01',1,2,100)
+            decide(db,[(2,1)],'defer')
+            decide(db,[(3,1)],'done')
+            decide(db,[(4,1)],'archive')
+            self.assertEqual([r['id'] for r in planning.planned_rows(db)],[1])
+            self.assertEqual({r['id'] for r in planning.planned_rows(db,include_deferred=True)},{1,2})
+            self.assertEqual(len(planning.planned_rows(db,period_start='2027-02-01',period_end='2027-02-01')),1)
+            self.assertEqual(planning.planned_rows(db,period_start='2027-02-02'),[])
+
+    def test_pagination_unknown_and_package(self):
+        with closing(open_web_db(self.path)) as db:
+            with db:
+                db.executemany("INSERT INTO wishes(title,intent,research) VALUES (?,'want','idea')",[(str(i),) for i in range(60)])
+            for wid in range(1,61):
+                planning.set_plan(db,wid,0,quantity=1,unit=wid if wid!=1 else None)
+            for direction in ('asc','desc'):
+                page=planning.planned_rows(db,sort='estimate',direction=direction,offset=50)
+                self.assertIsNone(page[-1]['total_cents'])
+            data=packages.decode(packages.export(db,'personal'),'personal')
+            self.assertNotIn('purchase_plans',packages.decode(packages.export(db,'sync'),'sync')['tables'])
+        with closing(open_web_db(self.path.with_name('copy.sqlite'))) as db:
+            packages.insert_personal(db,data)
+            self.assertEqual(db.execute('SELECT count(*) FROM purchase_plans').fetchone()[0],60)
+        data.update(version=4,web_schema=7)
+        del data['tables']['purchase_plans']
+        self.assertEqual(packages.decode(packages.encode(data),'personal')['tables']['purchase_plans'],[])
+
+    def test_migration_and_rollback(self):
+        with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE purchase_plans')
+            db.execute('UPDATE web_schema SET version=7')
+        with patch('web_schema.init_planning',side_effect=RuntimeError('test')):
+            with self.assertRaises(RuntimeError):
+                open_web_db(self.path)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(inspect(db),2)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],7)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],8)
+        for backup in self.path.parent.glob('*.pre-migration-*.sqlite'):
+            with closing(sqlite3.connect(backup)) as db:
+                self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],7)
+
+    def test_http_and_no_alternative_double_count(self):
+        self.add('Planned purchase')
+        fields=dict(id=1,revision=0,start='2027-01-01',end='2027-01-31',quantity=2,urgency=3,unit='10,50')
+        self.assertEqual(self.request('POST','/purchase-plan',{'csrf':'bad'})[0],403)
+        self.assertEqual(self.post('/purchase-plan',**(fields|{'quantity':0}))[0],400)
+        self.assertEqual(self.post('/purchase-plan',**fields)[0],303)
+        self.assertEqual(self.post('/purchase-plan',**fields)[0],400)
+        self.assertEqual(self.post('/alternative',wish_id=1,manufacturer='A',model='A',description='A')[0],303)
+        self.assertEqual(self.post('/alternative',wish_id=1,manufacturer='B',model='B',description='B')[0],303)
+        status,_,body=self.request('GET','/planning')
+        self.assertEqual(status,200)
+        self.assertEqual(body.count('Planned purchase'),1)
+        self.assertIn('21,00',body)
+        self.assertIn('Dringend',body)
+        self.assertIn('2027-01-31',body)
+        self.assertEqual(self.request('GET','/planning?sort=bad')[0],400)
+
+if __name__=='__main__':
+    unittest.main()

@@ -62,6 +62,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT name FROM saved_views').fetchone()[0],'Mine')
         data.update(version=3,web_schema=6)
         del data['tables']['saved_views']
+        del data['tables']['purchase_plans']
         data['sequences'].pop('saved_views',None)
         self.assertEqual(packages.decode(packages.encode(data),'personal')['tables']['saved_views'],[])
 
@@ -69,6 +70,7 @@ class Tests(unittest.TestCase):
         with closing(open_web_db(self.path)):
             pass
         with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE purchase_plans')
             db.execute('DROP TABLE saved_views')
             db.execute('UPDATE web_schema SET version=6')
         with patch('web_schema.init_views',side_effect=RuntimeError('test')):
@@ -78,7 +80,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],6)
             self.assertEqual(inspect(db),2)
         with closing(open_web_db(self.path)) as db:
-            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],7)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],8)
             self.assertEqual(db.execute('SELECT count(*) FROM saved_views').fetchone()[0],0)
         for backup in self.path.parent.glob('*.pre-migration-*.sqlite'):
             with closing(sqlite3.connect(backup)) as db:

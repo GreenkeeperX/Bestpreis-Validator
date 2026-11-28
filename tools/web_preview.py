@@ -32,6 +32,7 @@ import data_packages as packages
 import organization as org
 import review_reminders as reminders
 import saved_views as views
+import purchase_planning as planning
 from wish_lifecycle import list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
 from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
 
@@ -74,7 +75,7 @@ def page(body):
     return ('''<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bestpreis-Validator</title><style>
 :root{color-scheme:light dark;font:16px system-ui}body{max-width:65rem;margin:auto;padding:1rem}nav{display:flex;gap:1rem;flex-wrap:wrap}article,form.panel{border:1px solid #8886;border-radius:.6rem;padding:1rem;margin:1rem 0}label{display:block;margin:.6rem 0}input,select,textarea,button{font:inherit;max-width:100%;box-sizing:border-box;padding:.45rem}input[type=text],textarea{width:100%}textarea{min-height:5rem}button{cursor:pointer}small{opacity:.8}h2{font-size:1.2rem}a{overflow-wrap:anywhere}.line{display:flex;gap:.7rem;flex-wrap:wrap}.line>*{flex:1;min-width:9rem}p{overflow-wrap:anywhere}summary{cursor:pointer}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{padding:.5rem;text-align:left;border-bottom:1px solid #8884;vertical-align:top}th{white-space:nowrap}td.price{white-space:nowrap}.positive{color:#147c47}.negative{color:#b82e38}.review{color:#7950a5}.muted{opacity:.8}@media(prefers-color-scheme:dark){.positive{color:#79d6a1}.negative{color:#ff9299}.review{color:#c4a5ef}}.table-wrap details{min-width:12rem}.compact{font-size:.85rem} </style>
-<header><h1>Bestpreis-Validator</h1><nav><a href="/now">Jetzt</a><a href="/">Vorhaben</a><a href="/?review=1">Zu erledigen</a><a href="/?archived=1">Archiv</a><a href="/import">Einlesen</a><a href="/settings">Einstellungen</a></nav><p><small>Lokaler Prototyp · Keine automatischen Preisabfragen</small></p></header>'''+body+'</html>').encode('utf-8')
+<header><h1>Bestpreis-Validator</h1><nav><a href="/now">Jetzt</a><a href="/planning">Kaufplanung</a><a href="/">Vorhaben</a><a href="/?review=1">Zu erledigen</a><a href="/?archived=1">Archiv</a><a href="/import">Einlesen</a><a href="/settings">Einstellungen</a></nav><p><small>Lokaler Prototyp · Keine automatischen Preisabfragen</small></p></header>'''+body+'</html>').encode('utf-8')
 
 
 def wish_form(token,w=None):
@@ -139,6 +140,50 @@ def source_link(url,label):
     except ValueError:
         return esc(label)
     return f'<a href="{esc(url)}" target="_blank" rel="noopener noreferrer">{esc(label)}</a>'
+
+
+def planning_panel(db,w,token):
+    row=db.execute('SELECT * FROM purchase_plans WHERE wish_id=?',(w['id'],)).fetchone()
+    def value(key):
+        return '' if row is None or row[key] is None else str(row[key])
+    unit=price_text(row['unit_estimate_cents']) if row else ''
+    body='<details><summary>Kaufplanung</summary><p>Geplanter Kauf, nicht Wiedervorlage oder Zielpreis. Leere Felder sind unbekannt. Ohne Enddatum gilt der Start als einzelner Tag; für einen Monat ersten und letzten Tag eintragen.</p>'
+    body+=f'<form method="post" action="/purchase-plan"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="id" value="{w["id"]}"><input type="hidden" name="revision" value="{w["revision"]}">'
+    body+=f'<div class="line"><label>Geplant ab / am<input type="date" name="start" value="{esc(value("planned_start"))}"></label><label>Geplant bis (optional)<input type="date" name="end" value="{esc(value("planned_end"))}"></label><label>Stückzahl<input type="number" name="quantity" min="1" max="10000" value="{esc(value("quantity"))}"></label><label>Dringlichkeit<select name="urgency">{options({"":"Unbekannt",**{str(k):v for k,v in planning.URGENCY.items()}},value("urgency"))}</select></label><label>Geschätzter Stückpreis (EUR)<input type="text" name="unit" inputmode="decimal" value="{esc(unit)}"></label></div>'
+    total=row['quantity']*row['unit_estimate_cents'] if row and row['quantity'] is not None and row['unit_estimate_cents'] is not None else None
+    body+=f'<p>Geschätzte Gesamtkosten: {money(total)}. Alternativen werden nicht zusätzlich gezählt.</p><button>Planung speichern</button></form><p>Alle Felder leeren und speichern entfernt die Planung.</p></details>'
+    return body
+
+
+def planning_page(db,q):
+    include=q.get('deferred',['0'])[0]=='1'
+    start=q.get('start',[''])[0] or None
+    end=q.get('end',[''])[0] or None
+    sort=q.get('sort',['date'])[0]
+    direction=q.get('dir',['asc'])[0]
+    offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
+    rows=planning.planned_rows(db,include_deferred=include,offset=offset,sort=sort,direction=direction,period_start=start,period_end=end)
+    params=dict(deferred=int(include),start=start or '',end=end or '',sort=sort,dir=direction)
+    body='<h2>Kaufplanung</h2><p>Persönliche Kostenschätzungen, keine Live-Preise. Ein Vorhaben zählt einmal, unabhängig von Alternativen. Unbekannte Kosten sind nicht null. Erledigte, verworfene und archivierte Vorhaben sind ausgeschlossen.</p>'
+    body+=f'<form method="get" action="/planning"><input type="hidden" name="sort" value="{esc(sort)}"><input type="hidden" name="dir" value="{esc(direction)}"><label>Zeitraum ab<input type="date" name="start" value="{esc(start or "")}"></label><label>Zeitraum bis<input type="date" name="end" value="{esc(end or "")}"></label><label><input type="checkbox" name="deferred" value="1" {"checked" if include else ""}> Zurückgestellte einbeziehen</label><button>Filtern</button></form>'
+    body+='<div class="table-wrap"><table><thead><tr>'
+    for key,label in [('title','Vorhaben'),('date','Kaufzeitraum'),('quantity','Stückzahl'),('urgency','Dringlichkeit'),('estimate','Geschätzte Gesamtkosten')]:
+        url='/planning?'+urlencode(params|{'sort':key,'dir':'desc' if sort==key and direction=='asc' else 'asc'})
+        body+=f'<th scope="col"><a href="{esc(url)}">{label}</a></th>'
+    body+='</tr></thead><tbody>'
+    for row in rows[:50]:
+        period=row['planned_start'] or '–'
+        if row['planned_end'] and row['planned_end']!=row['planned_start']:
+            period+=' bis '+row['planned_end']
+        status=' · Zurückgestellt' if row['lifecycle']=='deferred' else ''
+        body+=f'<tr><td><a href="/wish?id={row["id"]}">{esc(row["title"])}</a>{status}</td><td>{esc(period)}</td><td>{row["quantity"] if row["quantity"] is not None else "–"}</td><td>{planning.URGENCY.get(row["urgency"],"–")}</td><td>{money(row["total_cents"])}</td></tr>'
+    body+='</tbody></table></div>'
+    if not rows:
+        body+='<p>Keine geplanten Vorhaben in dieser Ansicht. Kaufplanung am Vorhaben hinterlegen.</p>'
+    for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
+        if (label=='Zurück' and offset>0) or (label=='Weiter' and len(rows)>50):
+            body+=f'<a href="/planning?{esc(urlencode(params|{"offset":off}))}">{label}</a> '
+    return body
 
 
 def decision_panel(db,w,token):
@@ -632,6 +677,8 @@ def make_server(path,port=0):
                         return self.reply(organization_manager(db,token))
                     if p.path=='/settings':
                         return self.reply(settings_panel(db,token,path))
+                    if p.path=='/planning':
+                        return self.reply(planning_page(db,q))
                     if p.path=='/now':
                         offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
                         intent=q.get('intent',[''])[0]
@@ -657,7 +704,7 @@ def make_server(path,port=0):
                             return self.reply('Kaufwunsch nicht gefunden',404)
                         link_offset=max(0,min(1000000,int(q.get('link_offset',['0'])[0])))
                         links=db.execute('SELECT url,source,imported_at FROM source_evidence WHERE wish_id=? ORDER BY url,source LIMIT 51 OFFSET ?',(wid,link_offset)).fetchall()
-                        body='<h2>Kaufwunsch bearbeiten</h2>'+wish_form(token,dict(w))+organization_panel(db,w,token)
+                        body='<h2>Kaufwunsch bearbeiten</h2>'+wish_form(token,dict(w))+organization_panel(db,w,token)+planning_panel(db,w,token)
                         body+='<details><summary>Quellenlinks und Herkunft</summary>'
                         for l in links[:50]:
                             body+=f'<p>Quelle: {esc(l["source"])} · {source_link(l["url"],l["url"])} · {esc(l["imported_at"])} UTC</p>'
@@ -881,6 +928,10 @@ def make_server(path,port=0):
                                 raise ValueError('stale view')
                             views.update(db,vid,revision,f['name'].strip() or row[0],state)
                         return self.redirect('/?'+urlencode(state))
+                    if self.path=='/purchase-plan':
+                        wid=int(f['id'])
+                        planning.set_plan(db,wid,int(f['revision']),f['start'] or None,f['end'] or None,int(f['quantity']) if f['quantity'] else None,int(f['urgency']) if f['urgency'] else None,price_input(f['unit']))
+                        return self.redirect(f'/wish?id={wid}')
                     if self.path=='/reminder':
                         wid=int(f['id'])
                         reminders.set_reminder(db,wid,int(f['revision']),f['due_date'])

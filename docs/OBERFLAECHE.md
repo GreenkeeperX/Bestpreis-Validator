@@ -73,3 +73,5 @@ C2c.1: optional nach Kategorie oder Kaufprojekt gruppieren, mit nativen einklapp
 C2c.2a: native einklappbare Spaltenwahl, einzelne Checkboxen, explizites Übernehmen und Alle Spalten anzeigen. Auswahl und Vorhaben stets sichtbar. Gleiche Spalten in jeder Gruppe. Filter, Gruppierung, Sortierung und Seitenlinks erhalten Spaltenzustand. Keine lokale JavaScript-Abhängigkeit; dauerhafte Speicherung und visuelle Abnahme offen.
 
 C2c.2b: einklappbarer Bereich Gespeicherte Ansichten mit Name, Speichern, Öffnen, Aktualisieren (Bestätigung) und Entfernen (Bestätigung). Gruppen bieten zusätzlich zu nativen temporären Details-Toggles explizite Links für Standard-Klappzustände. Standard-Link lädt neu, Markierungen gehen verloren; Hinweis sichtbar. Keine automatische Speicherung, keine Produktivabnahme.
+
+C3a.1: einklappbare Kaufplanung am Vorhaben und separate sortierbare Planungsliste im Menü, Zeitfilter und explizites Einbeziehen zurückgestellter Vorhaben. Keine automatisch errechneten Schätzwerte aus Zielpreisen oder Alternativen. Unbekannt als Strich; Kosten als persönliche Schätzung kennzeichnen. Reale Browserabnahme offen.

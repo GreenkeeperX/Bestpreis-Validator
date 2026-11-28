@@ -139,3 +139,5 @@ C2c.1: gruppierte, paginierte persönliche Listen mit gefilterten Gruppenzahlen 
 C2c.2a: validierte Spaltenauswahl mit fest sichtbaren Identifikations-/Aktionsspalten und URL-Zustand für alle fünf Geschwisterprojekte bei großen Tabellen prüfen; verborgene Sortierkriterien sichtbar erklären. Keine Änderungen anderer Projekte.
 
 C2c.2b: benannte persönliche Ansichten mit validiertem, versioniert gesichertem Filter-/Spalten-/Sortierzustand und stabilen Gruppen-IDs für eShop-Kompass, VR-Navigator, Pokédex, Buch-Radar und Webpage Analyzer prüfen. Explizite Speicherung statt unerwarteter Überschreibung; kein gemeinsamer Kern, keine Änderungen anderer Repositories.
+
+C3a.1: optionale persönliche Zeit-/Mengenkostenschätzungen getrennt von Zielpreis und Wiedervorlage insbesondere für eShop-Kompass prüfen; VR-Navigator bei Hardwareanschaffungen, Buch-Radar bei persönlichen Beschaffungsvorhaben, Pokédex und Webpage Analyzer nur bei entsprechenden persönlichen Planungsaufgaben. Keine Änderungen anderer Projekte.

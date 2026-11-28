@@ -211,3 +211,6 @@ Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschrän
 - [x] C2c.2b.1: persistente benannte Ansichten, validierte Filter-/Sortier-/Spalten-/Gruppierungs- und Klappdaten, Revision/Löschung, max. 50, Schema 7 mit Vorab-Sicherung und persönliche Pakete v4 (v1–v3 lesbar); vier Tests, CI ausstehend.
 - [x] C2c.2b.2: UI zum Speichern, Öffnen, Aktualisieren und Löschen sowie explizite Standard-Klappzustände und zwei HTTP-Tests; CI ausstehend.
 - [ ] C2c Abschluss: Regression und reale Browser-/Mobil-/Tastatur-/Ressourcenabnahme. Danach C3a Kaufplanung, anschließend C3b Budget/Kaufhistorie.
+
+- [x] C3a.1: Kaufplanung pro Vorhaben (Tag/Zeitraum, optionale Stückzahl, unabhängige Dringlichkeit, geschätzter Stückpreis), revisionsgeschützte Änderung, separate paginierte Planungsliste mit Zeitfilter und optional zurückgestellten Vorhaben. Schema 8, persönliche Pakete v5 (v1–v4 lesbar); fünf Tests, CI ausstehend.
+- [ ] C3a.2/C3b: Monats-/Projekt-/Kategorieübersichten und Budgets, tatsächliche Käufe/Kaufhistorie, Plan-/Ist-Abgleich. Keine ungesicherten Kostenannahmen.

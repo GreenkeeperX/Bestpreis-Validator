@@ -48,3 +48,5 @@ jobs:
       - run: python tools/test_reminder_store.py
 
       - run: python tools/test_saved_views.py
+
+      - run: python tools/test_purchase_planning.py
