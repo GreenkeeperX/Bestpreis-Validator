@@ -5,6 +5,7 @@ on:
     paths:
       - tools/benchmark_web.py
       - tools/benchmark_list.py
+      - tools/benchmark_planning.py
       - tools/web_*.py
       - tools/manual_prices.py
       - tools/wish_lifecycle.py
@@ -30,3 +31,8 @@ jobs:
         run: |
           git show 3aa13d42725e451a17cceeff81c20466363b9dc9:tools/wish_lifecycle.py > "$RUNNER_TEMP/reference_lifecycle.py"
           python tools/benchmark_list.py --reference "$RUNNER_TEMP/reference_lifecycle.py"
+      - name: Compare planning and budget SQL against fixed reference
+        run: |
+          git show dc2191ddf3878c8e2856b250888bafa18a3e1fee:tools/purchase_planning.py > "$RUNNER_TEMP/reference_planning.py"
+          git show dc2191ddf3878c8e2856b250888bafa18a3e1fee:tools/personal_budgets.py > "$RUNNER_TEMP/reference_budgets.py"
+          python tools/benchmark_planning.py --reference-planning "$RUNNER_TEMP/reference_planning.py" --reference-budgets "$RUNNER_TEMP/reference_budgets.py"

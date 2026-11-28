@@ -92,20 +92,55 @@ REMAINING_SQL=f"MAX(0,p.quantity-{BOUGHT_SQL})"
 REST_COST_SQL=f"({REMAINING_SQL})*p.unit_estimate_cents"
 
 
+def remaining_scope(where):
+    """One remaining quantity per scoped wish, reused by totals and budgets."""
+    return f"""remaining AS MATERIALIZED (
+        SELECT p.*,{REMAINING_SQL} AS remaining_quantity
+        FROM purchase_plans p JOIN wishes w ON w.id=p.wish_id
+        LEFT JOIN wish_lifecycle l ON l.wish_id=w.id WHERE {where})"""
+
+
 def planned_rows(db,*,include_deferred=False,offset=0,sort='date',direction='asc',period_start=None,period_end=None,intent=''):
     if type(offset) is not int or offset<0 or direction not in ('asc','desc'):
         raise ValueError('invalid planning query')
-    sorts={'date':'p.planned_start','title':'w.title COLLATE NOCASE','quantity':'p.quantity','urgency':'p.urgency',
-           'estimate':f'CASE WHEN {REMAINING_SQL}=0 THEN 0 ELSE {REST_COST_SQL} END','remaining':REMAINING_SQL,'bought':BOUGHT_SQL}
-    if sort not in sorts:
+    simple={'date':'p.planned_start','title':'w.title COLLATE NOCASE','quantity':'p.quantity','urgency':'p.urgency'}
+    calculated={'estimate':'CASE WHEN remaining_quantity=0 THEN 0 ELSE remaining_quantity*unit_estimate_cents END',
+                'remaining':'remaining_quantity','bought':'bought_quantity'}
+    if sort not in simple and sort not in calculated:
         raise ValueError('invalid planning sort')
     where,args=_scope(include_deferred,period_start,period_end,intent)
-    expr=sorts[sort]
-    return db.execute(f"""SELECT w.id,w.title,COALESCE(l.state,'active') AS lifecycle,p.*,
-        p.quantity*p.unit_estimate_cents AS total_cents,{BOUGHT_SQL} AS bought_quantity,
-        {REMAINING_SQL} AS remaining_quantity,CASE WHEN {REMAINING_SQL}=0 THEN 0 ELSE {REST_COST_SQL} END AS remaining_cents FROM purchase_plans p
-        JOIN wishes w ON w.id=p.wish_id LEFT JOIN wish_lifecycle l ON l.wish_id=w.id
-        WHERE {where} ORDER BY ({expr} IS NULL),{expr} {direction},w.id DESC LIMIT 51 OFFSET ?""",(*args,offset)).fetchall()
+    source=f"""FROM purchase_plans p JOIN wishes w ON w.id=p.wish_id
+        LEFT JOIN wish_lifecycle l ON l.wish_id=w.id WHERE {where}"""
+    # Use the same ordering at selection and presentation; preserve NOCASE.
+    collation=' COLLATE NOCASE' if sort=='title' else ''
+    order=f'(sort_value IS NULL),sort_value{collation} {direction},page_id DESC'
+    if sort in simple:
+        cte=f"""selected AS MATERIALIZED (
+            SELECT w.id AS page_id,{simple[sort]} AS sort_value {source}
+            ORDER BY {order} LIMIT 51 OFFSET ?
+        ), bought AS MATERIALIZED (
+            SELECT s.*,{BOUGHT_SQL} AS bought_quantity
+            FROM selected s JOIN wishes w ON w.id=s.page_id
+        ), page AS (
+            SELECT b.*,MAX(0,p.quantity-b.bought_quantity) AS remaining_quantity
+            FROM bought b JOIN purchase_plans p ON p.wish_id=b.page_id
+        )"""
+    else:
+        cte=f"""bought AS MATERIALIZED (
+            SELECT w.id AS page_id,p.quantity,p.unit_estimate_cents,{BOUGHT_SQL} AS bought_quantity {source}
+        ), rest AS MATERIALIZED (
+            SELECT *,MAX(0,quantity-bought_quantity) AS remaining_quantity FROM bought
+        ), page AS MATERIALIZED (
+            SELECT *,{calculated[sort]} AS sort_value FROM rest
+            ORDER BY {order} LIMIT 51 OFFSET ?
+        )"""
+    return db.execute(f"""WITH {cte}
+        SELECT w.id,w.title,COALESCE(l.state,'active') AS lifecycle,p.*,
+        p.quantity*p.unit_estimate_cents AS total_cents,c.bought_quantity,c.remaining_quantity,
+        CASE WHEN c.remaining_quantity=0 THEN 0 ELSE c.remaining_quantity*p.unit_estimate_cents END AS remaining_cents
+        FROM page c JOIN wishes w ON w.id=c.page_id JOIN purchase_plans p ON p.wish_id=c.page_id
+        LEFT JOIN wish_lifecycle l ON l.wish_id=w.id ORDER BY {order}""",(*args,offset)).fetchall()
+
 
 def cost_summary(db,*,group='month',include_deferred=False,period_start=None,period_end=None,intent='',offset=0):
     """One row per wish; streaming exact integer totals, never prorate uncertain dates.
@@ -126,13 +161,12 @@ def cost_summary(db,*,group='month',include_deferred=False,period_start=None,per
     else:
         key="COALESCE(CAST(o.id AS TEXT),'none')"
         name="COALESCE(o.name,'Ohne Zuordnung')"
-        join=f" LEFT JOIN wish_labels x ON x.wish_id=w.id AND x.kind='{group}' LEFT JOIN organization_labels o ON o.id=x.label_id"
+        join=f" LEFT JOIN wish_labels x ON x.wish_id=p.wish_id AND x.kind='{group}' LEFT JOIN organization_labels o ON o.id=x.label_id"
         order="(o.id IS NULL),o.name_key,o.id"
-    where+=f' AND (p.quantity IS NULL OR {REMAINING_SQL}>0)'
-    rows=db.execute(f"""SELECT {key} AS bucket,{name} AS label,{REST_COST_SQL} AS cost
-        FROM purchase_plans p JOIN wishes w ON w.id=p.wish_id
-        LEFT JOIN wish_lifecycle l ON l.wish_id=w.id{join} WHERE {where}
-        ORDER BY {order},w.id""",args)
+    rows=db.execute(f"""WITH {remaining_scope(where)}
+        SELECT {key} AS bucket,{name} AS label,p.remaining_quantity*p.unit_estimate_cents AS cost
+        FROM remaining p{join} WHERE (p.quantity IS NULL OR p.remaining_quantity>0)
+        ORDER BY {order},p.wish_id""",args)
     result={'groups':[],'group_count':0,'count':0,'known':0,'unknown':0,'known_cents':None}
     subtotal=0
     for (bucket,label),items in groupby(rows,key=lambda r:(r[0],r[1])):

@@ -223,3 +223,5 @@ R35/R36: historische Diagnosewerte vor Anzeige und Cool-down-Entscheidung prüfe
 28.3a: schmale SQL-Seitenauswahl vor teurer Anzeige-Aggregation, Preis-Sortierung dagegen über vollständigen gefilterten Bestand; kontrollierte Paritäts-/VM-Schritt-/Abfrageplanmessung gegen fixierte Referenz. Für Geschwisterprojekte nach Messung eigenständig bewerten.
 
 28.3a Messnachweis: kontrollierter Vergleich 32/32 gleiche Ergebnisse, insbesondere Nicht-Preis-ID-Sortierung reduziert VM-Aufwand stark. Titel-/Suchzeiten leicht schlechter, daher keine pauschale Übertragung ohne eigene Messung. SQL-/HTTP-Rohdaten in docs/performance.
+
+28.3b: wiederholte korrelierte Mengensummen je Entität einmal berechnen, Sortierung vor Pagination und Gesamtbudgets unverändert halten. Materialisierungsmehrkosten durch kontrollierten Vergleich prüfen, nicht pauschal übertragen.

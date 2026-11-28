@@ -182,6 +182,40 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.request('GET','/planning-summary?group=evil')[0],400)
         self.assertEqual(self.request('GET','/planning-summary?start=2027-02-02&end=2027-02-01')[0],400)
 
+    def test_page_selection_and_remaining_metrics_for_all_sorts(self):
+        with closing(open_web_db(self.path)) as db:
+            with db:
+                db.executemany("INSERT INTO wishes(title,intent,research) VALUES (?,'want','idea')",
+                               [(('a' if i%2 else 'B')+f'{i:02}',) for i in range(62)])
+            expected={}
+            for wid in range(1,63):
+                qty=None if wid%7==0 else 3
+                unit=None if wid%5==0 else 100+wid
+                planning.set_plan(db,wid,0,quantity=qty,unit=unit,urgency=2)
+                count=wid%5
+                if count:
+                    pid=history.record(db,wid,1,'2020-01-01',count,100)
+                    if wid%3==0:
+                        history.correct(db,pid,0,voided=1)
+                        count=0
+                remaining=None if qty is None else max(0,qty-count)
+                expected[wid]=(count,remaining,0 if remaining==0 else None if remaining is None or unit is None else remaining*unit)
+            before=list(db.iterdump())
+            for sort in ('date','title','quantity','urgency','estimate','remaining','bought'):
+                for direction in ('asc','desc'):
+                    kwargs=dict(sort=sort,direction=direction)
+                    first=planning.planned_rows(db,**kwargs)
+                    second=planning.planned_rows(db,**kwargs,offset=50)
+                    rows=first[:50]+second
+                    self.assertEqual(len({r['id'] for r in rows}),62)
+                    self.assertTrue(all((r['bought_quantity'],r['remaining_quantity'],r['remaining_cents'])==expected[r['id']] for r in rows))
+                    field={'date':'planned_start','title':'title','quantity':'quantity','urgency':'urgency','estimate':'remaining_cents','remaining':'remaining_quantity','bought':'bought_quantity'}[sort]
+                    ids=sorted(rows,key=lambda r:r['id'],reverse=True)
+                    known=[r for r in ids if r[field] is not None]
+                    known.sort(key=lambda r:r[field].lower() if sort=='title' else r[field],reverse=direction=='desc')
+                    self.assertEqual([r['id'] for r in rows],[r['id'] for r in known+[r for r in ids if r[field] is None]])
+            self.assertEqual(list(db.iterdump()),before)
+
     def test_remaining_cost_summary_and_sort(self):
         self.add('Partial')
         self.add('Fulfilled')

@@ -4,7 +4,7 @@ from revision_guard import NEXT_REVISION
 from datetime import date
 from import_journal import transaction
 from saved_views import label_id
-from purchase_planning import MAX_UNIT_CENTS, _scope, REMAINING_SQL, REST_COST_SQL
+from purchase_planning import MAX_UNIT_CENTS, _scope, remaining_scope
 
 TABLES={'personal_budgets'}
 KINDS=('month','category','project')
@@ -105,10 +105,10 @@ def _comparison(db,kind,include_deferred,offset):
     where,args=_scope(include_deferred,None,None)
     join='' if kind=='month' else f" LEFT JOIN wish_labels x ON x.wish_id=w.id AND x.kind='{kind}'"
     key='NULL' if kind=='month' else 'x.label_id'
-    for start,end,lid,cost in db.execute(f"""SELECT p.planned_start,p.planned_end,{key},
-        {REST_COST_SQL} FROM purchase_plans p JOIN wishes w ON w.id=p.wish_id
-        LEFT JOIN wish_lifecycle l ON l.wish_id=w.id{join} WHERE {where}
-        AND (p.quantity IS NULL OR {REMAINING_SQL}>0)""",args):
+    plan_join='' if kind=='month' else f" LEFT JOIN wish_labels x ON x.wish_id=p.wish_id AND x.kind='{kind}'"
+    for start,end,lid,cost in db.execute(f"""WITH {remaining_scope(where)}
+        SELECT p.planned_start,p.planned_end,{key},p.remaining_quantity*p.unit_estimate_cents
+        FROM remaining p{plan_join} WHERE (p.quantity IS NULL OR p.remaining_quantity>0)""",args):
         if kind=='month':
             if start is None:
                 undated['count']+=1
