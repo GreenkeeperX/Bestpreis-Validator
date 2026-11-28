@@ -1,0 +1,10 @@
+# Optional override; pre-provision a separate private operator-controlled directory.
+# Use with either compose.yaml or compose.image.yaml, never by itself.
+services:
+  bestpreis:
+    volumes:
+      - type: bind
+        source: "${BPV_EXTERNAL_BACKUP_DIR:?Set an existing private external backup directory}"
+        target: /backup
+        bind:
+          create_host_path: false

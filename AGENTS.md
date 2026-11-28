@@ -3,7 +3,7 @@
 - Bestpreis-Validator bleibt eigenständig; kein verpflichtender gemeinsamer Kern mit Geschwisterprojekten.
 - Prüfe vorhandene Lösungen vor Eigenentwicklung. Lizenz, Herkunft und Version übernommener Komponenten dokumentieren; keine fremde Lizenz stillschweigend ändern.
 - Vorlagenwahl erst nach dokumentierten Praxis- und Codeprüfungen. Keine produktiven Adapter behaupten, bevor sie getestet sind.
-- Keine privaten Daten, Cookies, Zugangsdaten, echten Wunschlisten oder Screenshots in Git, Logs oder CI-Artefakten.
+- Keine privaten Daten, Cookies, Zugangsdaten, echten Wunschlisten oder Screenshots in Git, Logs oder CI-Artefakten. Vor jedem Commit auch neue Dokumentinhalte und Commitnachrichten auf persönliche Infrastruktur, Gerätenamen, lokale Pfade, Netzwerkdaten und private Gesprächsinhalte prüfen. Private Übergaben und konkrete Datenschutzfundstellen bleiben außerhalb des Repositorys.
 - Keine Sperrumgehung; offizielle oder zulässige Abrufwege bevorzugen, Limits und Cool-downs respektieren.
 - Geld in Integer-Cent bzw. Decimal; Währung, Zeitpunkt, Quelle, Zustand, Versand und Rabattbedingungen erhalten. Unbekannt ist nicht null Euro.
 - Veraltete Daten markieren; fehlgeschlagene Abrufe überschreiben keine gültige Beobachtung. Keine falschen Varianten zusammenführen.
@@ -27,4 +27,4 @@
 
 - Senior-Review fortlaufend parallel: vollständiges Inventar und dateibezogene Abdeckungsmatrix in docs/ZWISCHENREVIEW.md (Commit, Prüftiefe, Befunde, Status). Inventar, CI, unabhängige Tests und praktische Abnahme nicht gleichsetzen. R01–R37 erhalten, neue IDs fortlaufend ab R38; Teilbefunde bei Bedarf. ROADMAP.md bleibt einzige Aufgabenliste. Nach Änderungen betroffene Reviewzeilen erneut prüfen. Sämtliche Altmodule, Tests, eingebettetes HTML/CSS/SQL, Konfiguration, Schnittstellen, Datenformate und Dokumentation schrittweise prüfen. Fachliche Invarianten, Sicherheit, Konkurrenz, unabhängige Holdouts, reproduzierbare Ressourcenmessungen (100/1.000/5.000/10.000 Vorhaben) und reale Browser-/Mobil-/Tastatur-/Installations-/Restore-Abnahme getrennt nachweisen; keine produktive Freigabe allein aus grüner CI.
 
-- Verbindlicher Zielbetrieb: hq (SGIN M15 Pro, Celeron J4105, x86-64), eigenständiger Docker-/Portainer-Stack. Persistente lokale SQLite-Daten, externe Backups; kein Root/privileged/Docker-Socket. LAN/VPN erst nach Authentifizierungs-/Ingress-Abnahme. Ressourcen auf Zielhardware im Parallelbetrieb messen; CI ist kein Ersatz. Details docs/DEPLOYMENT.md.
+- Verbindlicher Zielbetrieb: ressourcenbegrenzter x86-64-Zielhardware, eigenständiger Docker-/Portainer-Stack. Persistente lokale SQLite-Daten, externe Backups; kein Root/privileged/Docker-Socket. LAN/VPN erst nach Authentifizierungs-/Ingress-Abnahme. Ressourcen auf Zielhardware im Parallelbetrieb messen; CI ist kein Ersatz. Details docs/DEPLOYMENT.md.

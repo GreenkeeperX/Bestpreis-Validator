@@ -55,7 +55,13 @@ def private_dir(db_path,create=False):
 
 @contextmanager
 def locked(db_path):
-    root=private_dir(db_path,True)
+    with lock_directory(private_dir(db_path,True)) as root:
+        yield root
+
+
+@contextmanager
+def lock_directory(root):
+    """Serialize operations in an already validated trusted private directory."""
     fd=os.open(root/'.lock',os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_NONBLOCK,0o600)
     try:
         info=os.fstat(fd)

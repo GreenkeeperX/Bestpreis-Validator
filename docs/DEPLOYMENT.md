@@ -1,6 +1,6 @@
-# Zielbetrieb auf hq
+# Zielbetrieb auf Zielsystem
 
-Stand 28.11.2026. Verbindliche Zielumgebung: SGIN M15 Pro, Intel Celeron J4105 (x86-64), Docker/Portainer auf hq; eigenständiger Dienst neben den übrigen Tools. Kein Pflichtabo, keine zusätzliche Datenbank, lokale SQLite-Dateien und später optional lokaler Bildcache. Host-OS, Docker-/Portainer-Version, freier RAM/Platte, UID-/GID-Strategie und vorhandener Reverse Proxy sind noch nicht praktisch erhoben.
+Stand 28.11.2026. Verbindliche Zielumgebung: ressourcenbegrenzte x86-64-Zielhardware, Docker/Portainer auf Zielsystem; eigenständiger Dienst neben den übrigen Tools. Kein Pflichtabo, keine zusätzliche Datenbank, lokale SQLite-Dateien und später optional lokaler Bildcache. Host-OS, Docker-/Portainer-Version, freier RAM/Platte, UID-/GID-Strategie und vorhandener Reverse Proxy sind noch nicht praktisch erhoben.
 
 ## 29.1a: abgeschotteter Container-Prototyp
 
@@ -19,13 +19,13 @@ docker compose down
 
 Das benannte Volume bpv_data enthält DB, Sidecars, GUI-Sicherungen und Migrationskopien; bleibt bei Recreate und normalem down erhalten. Kein down --volumes auf persönlichen Beständen. Frisches Volume aus /data (0700, UID 10001), DB 0600. Falsche Rechte bestehender Volumes nicht automatisch korrigieren. Keine Originaldaten einspielen. Sicherung im selben Volume ersetzt keine externe Kopie. CI verwendet nur eigenes Wegwerfvolume. Build-Kontext per Positivliste begrenzt.
 
-## Abnahme für hq
+## Abnahme für Zielsystem
 
 Verbindliche Aufgaben in ROADMAP.md (29/30). Authentifizierung, HTTPS/vertrauenswürdiger Proxy, exakte Host-Allowlist, Schutz gegen direkte Proxy-Umgehung, CSRF/Session-Abnahme und getrennte Browser-/Netztests vor Veröffentlichung. Kein einfaches Aufweiten des bestehenden Binds. LAN/VPN statt Internetfreigabe; Proxy/Portainer-Konfiguration und Ports erst anhand vorhandener Infrastruktur entscheiden. Anbieter-Netzwerkzugriff erst begrenzt bewusst aktivieren.
 
 Vorläufige Zielwerte im Parallelbetrieb: Leerlauf-RAM <100 MB, normale Bedienung <150 MB, regulärer Abgleich <300 MB ohne Browser; Leerlauf-CPU nahe null, Startseite <2 s, typische Filter <500 ms. Max. 1–2 reguläre Quellenabrufe, max. ein Headless-Browser bei Bedarf. Nicht zugesichert oder bereits gemessen. Container-RSS/cgroup, CPU, Speicherplatz und Antwortzeiten auf Zielhardware separat messen. Vor Updates versionierte Images, externe validierte Sicherung, Migration/Rollback mit Datenbankkompatibilität; kein automatisches Downgrade migrierter Dateien. Monatlicher Restore-Test und kompakter Einstellungsstatus.
 
-29.1a Container-CI 46175741132 erfolgreich: Build, Healthcheck, nicht privilegierter Benutzer, Rechte, fehlende Netzwerk-/Portfreigabe, synthetischer POST und Persistenz nach Recreate bestätigt. Kein Nachweis auf hq.
+29.1a Container-CI 46175741132 erfolgreich: Build, Healthcheck, nicht privilegierter Benutzer, Rechte, fehlende Netzwerk-/Portfreigabe, synthetischer POST und Persistenz nach Recreate bestätigt. Kein Nachweis auf Zielsystem.
 
 ## 29.1b.1: versioniertes Offline-Testimage
 
@@ -42,8 +42,21 @@ export BPV_IMAGE=bestpreis-validator:sha-VOLLSTAENDIGER_COMMIT
 docker compose -f compose.image.yaml up --no-build --pull never -d --wait
 ```
 
-Portainer Standalone-Stack: compose.image.yaml verwenden, BPV_IMAGE als Stack-Umgebungsvariable auf den zuvor geladenen Tag setzen. Nur isoliertes Testvolume und keine Browserfreigabe; Portainer-Verhalten noch nicht tatsächlich geprüft. Image-Archiv und Prüfsummen aus demselben vertrauenswürdigen CI-Lauf beziehen; Prüfsumme ist keine Signatur. Artefakte laufen nach 14 Tagen ab; für späteres Rollback vorher bewusst archivieren, noch keine automatische Verteilung. Keine Installation oder Änderung auf hq durch diesen Workflow. Basisimage regelmäßig auf Sicherheitsupdates prüfen, neuen Digest absichtlich übernehmen und CI wiederholen. Vollständiges SBOM/Signatur und ggf. Registry-Verteilung separat entscheiden.
+Portainer Standalone-Stack: compose.image.yaml verwenden, BPV_IMAGE als Stack-Umgebungsvariable auf den zuvor geladenen Tag setzen. Nur isoliertes Testvolume und keine Browserfreigabe; Portainer-Verhalten noch nicht tatsächlich geprüft. Image-Archiv und Prüfsummen aus demselben vertrauenswürdigen CI-Lauf beziehen; Prüfsumme ist keine Signatur. Artefakte laufen nach 14 Tagen ab; für späteres Rollback vorher bewusst archivieren, noch keine automatische Verteilung. Keine Installation oder Änderung auf Zielsystem durch diesen Workflow. Basisimage regelmäßig auf Sicherheitsupdates prüfen, neuen Digest absichtlich übernehmen und CI wiederholen. Vollständiges SBOM/Signatur und ggf. Registry-Verteilung separat entscheiden.
 
-29.1b.1 Push-Container-CI 46181916727 / Job 141093170577 erfolgreich, Log geprüft. Compose-Parität, Build mit festem Basisdigest, Isolation, Rechte, HTTP, Recreate, Export und Prüfsummen, Reload mit gleicher Image-ID, Start ohne Build/Pull und erhaltener synthetischer Datensatz bestätigt. Artefakt 15277308370, 45002570 Bytes, Ablauf 12.12.2026 19:35:29 UTC: https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46181916727/artifacts/15277308370 (Image-Commit 46deb073eca5fc68f4e25b26f04f13acdaa80bdd). Kein Registry-Push und keine Installation auf hq; Portainer- und Netzwerkabnahme offen. Offline-CI beim Dokumentieren noch laufend.
+29.1b.1 Push-Container-CI 46181916727 / Job 141093170577 erfolgreich, Log geprüft. Compose-Parität, Build mit festem Basisdigest, Isolation, Rechte, HTTP, Recreate, Export und Prüfsummen, Reload mit gleicher Image-ID, Start ohne Build/Pull und erhaltener synthetischer Datensatz bestätigt. Artefakt 15277308370, 45002570 Bytes, Ablauf 12.12.2026 19:35:29 UTC: https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46181916727/artifacts/15277308370 (Image-Commit 46deb073eca5fc68f4e25b26f04f13acdaa80bdd). Kein Registry-Push und keine Installation auf Zielsystem; Portainer- und Netzwerkabnahme offen. Offline-CI beim Dokumentieren noch laufend.
 
 Referenzstand 62afc5c: PR-CI 46182036026 erfolgreich (Jobs 141093533277/141093533559, je 307 Python + 5 Node, 624 Ausführungen); PR-Container 46182036014 erfolgreich (Job 141093533457, Compose-Parität/Export/Reload/Persistenz); alle drei Joblogs geprüft. PR-Container baut den synthetischen Merge-Commit 319baffe58eef0985ced5416f11ed48dccb63f22; herunterladbares Push-Artefakt bleibt separat am Image-Commit 46deb073eca5fc68f4e25b26f04f13acdaa80bdd. Kein Release, main unverändert.
+
+## 29.2a/b – optionaler externer Sicherungspfad (Offline-Prototyp)
+Der bisherige /data-Mount und die beiden Basis-Compose-Dateien bleiben unverändert. Optionales compose.backup.yaml ergänzt ausschließlich einen expliziten Bind-Mount nach /backup; kein automatisches Anlegen des Host-Verzeichnisses. Betreiber muss getrennte Mount-Quelle, vertrauenswürdige Vorfahren, lokale Dateisystemsemantik (SQLite, flock, Hardlinks, fsync), Besitzer UID 10001 und Modus 0700 vorab sicherstellen. Keine automatische Änderung bestehender Rechte oder Verschiebung von Daten. Gleiches physisches Medium ist kein unabhängiges Disaster-Recovery-Ziel; Bind-Aliase sind nicht vollständig per Pfadprüfung erkennbar.
+
+Mit gesetztem BPV_EXTERNAL_BACKUP_DIR (nur lokale Betreiberkonfiguration, nicht Git) beispielsweise im isolierten Teststack:
+
+```sh
+docker compose -f compose.yaml -f compose.backup.yaml config --quiet
+docker compose -f compose.yaml -f compose.backup.yaml up -d
+docker compose -f compose.yaml -f compose.backup.yaml exec -T bestpreis python tools/external_backups.py --db /data/bestpreis.sqlite --backup-dir /backup
+````
+
+Alternativ Basis compose.image.yaml und exaktes BPV_IMAGE. CLI nur für lokale Betreiber, kein HTTP-Endpunkt und kein Scheduler. Wiederverwendete Snapshot-/Inspect-Grenzen 128 MiB, 30 s (kooperativ, keine harte OS-I/O-Frist), maximal 30 verwaltete Namen, exklusiver Zielordner-Lock, kein Überschreiben, keine automatische Löschung; freier Speicher wird grob vorgeprüft, echte Schreibfehler bleiben maßgeblich. Bei unterbrochenen temporären Snapshotnamen wird abgebrochen; Betreiber prüft diese privat. Restore mit vorhandenem Snapshot-Verfahren nur in eine neue Datei, nie in die aktive DB. Container-Test mit getrennten Mounts/Recreate und reale Abnahme offen (29.2c).

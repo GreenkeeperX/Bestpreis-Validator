@@ -228,5 +228,80 @@ class Tests(unittest.TestCase):
         self.assertTrue(self.path.exists())
 
 
+
+    def test_external_snapshot_and_separate_restore(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from external_backups import create_external_backup
+        self.add('Original')
+        with TemporaryDirectory() as folder, TemporaryDirectory() as restore_folder:
+            root=Path(folder)
+            name=create_external_backup(self.path,root)
+            source=root/name
+            self.assertEqual(stat.S_IMODE(source.stat().st_mode),0o600)
+            self.add('Later')
+            restored=Path(restore_folder)/'restored.sqlite'
+            backups.copy_checked(source,restored)
+            self.assertEqual(backups.logical_digest(source),backups.logical_digest(restored))
+            with closing(sqlite3.connect(restored)) as db:
+                self.assertEqual([r[0] for r in db.execute('SELECT title FROM wishes')],['Original'])
+            with closing(open_web_db(self.path)) as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],2)
+
+    def test_external_invalid_directories(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from external_backups import create_external_backup
+        with TemporaryDirectory() as folder:
+            root=Path(folder)
+            child=self.path.parent/'external-test'
+            child.mkdir(mode=0o700)
+            link=child/'alias'
+            link.symlink_to(root,target_is_directory=True)
+            for target in (self.path.parent,child,self.path.parent.parent,root/'missing',link,Path('relative')):
+                with self.subTest(target=target.name), self.assertRaises((OSError,ValueError)):
+                    create_external_backup(self.path,target)
+            root.chmod(0o755)
+            with self.assertRaises(ValueError):
+                create_external_backup(self.path,root)
+            self.assertEqual(list(root.iterdir()),[])
+
+    def test_external_lock_limits_and_failures(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from external_backups import create_external_backup
+        self.add()
+        with TemporaryDirectory() as folder:
+            root=Path(folder)
+            with backups.lock_directory(root), self.assertRaises(backups.BusyError):
+                create_external_backup(self.path,root)
+            with patch('external_backups.MAX_FILES',0), self.assertRaises(ValueError):
+                create_external_backup(self.path,root)
+            with patch('external_backups.copy_checked',side_effect=OSError('disk full')), self.assertRaises(OSError):
+                create_external_backup(self.path,root)
+            orphan=root/'.bpv-interrupted.sqlite'
+            orphan.write_bytes(b'keep')
+            with self.assertRaises(ValueError):
+                create_external_backup(self.path,root)
+            self.assertEqual(orphan.read_bytes(),b'keep')
+            self.assertEqual(list(root.glob('backup-*.sqlite')),[])
+            self.assertTrue(self.path.exists())
+
+    def test_external_never_overwrites(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from external_backups import create_external_backup
+        self.add()
+        with TemporaryDirectory() as folder:
+            root=Path(folder)
+            name=backups.new_name('backup')
+            existing=root/name
+            existing.write_bytes(b'keep')
+            with patch('external_backups.new_name',return_value=name), self.assertRaises(FileExistsError):
+                create_external_backup(self.path,root)
+            self.assertEqual(existing.read_bytes(),b'keep')
+            self.assertTrue(self.path.exists())
+
+
 if __name__=='__main__':
     unittest.main(defaultTest='Tests')
