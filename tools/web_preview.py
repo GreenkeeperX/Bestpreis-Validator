@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit, urlencode
 
 from store_v2 import connect, update_wish
 from wish_store import add_wish
+from wish_lifecycle import init_lifecycle, list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
 from manual_prices import init_prices, add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
 
 INTENTS = {'must':'Muss ich kaufen','want':'Möchte ich kaufen','maybe':'Eventuell kaufen','observe':'Nur beobachten'}
@@ -32,6 +33,7 @@ def open_web_db(path):
                 url TEXT PRIMARY KEY, wish_id INTEGER NOT NULL REFERENCES wishes(id),
                 source TEXT NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
         init_prices(db)
+        init_lifecycle(db)
         return db
     except BaseException:
         db.close()
@@ -126,8 +128,8 @@ def options(values, current):
 def page(body):
     return ('''<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bestpreis-Validator</title><style>
-:root{color-scheme:light dark;font:16px system-ui}body{max-width:65rem;margin:auto;padding:1rem}nav{display:flex;gap:1rem;flex-wrap:wrap}article,form.panel{border:1px solid #8886;border-radius:.6rem;padding:1rem;margin:1rem 0}label{display:block;margin:.6rem 0}input,select,textarea,button{font:inherit;max-width:100%;box-sizing:border-box;padding:.45rem}input[type=text],textarea{width:100%}textarea{min-height:5rem}button{cursor:pointer}small{opacity:.8}h2{font-size:1.2rem}a{overflow-wrap:anywhere}.line{display:flex;gap:.7rem;flex-wrap:wrap}.line>*{flex:1;min-width:9rem}p{overflow-wrap:anywhere}</style>
-<header><h1>Bestpreis-Validator</h1><nav><a href="/now">Jetzt</a><a href="/">Wunschliste</a><a href="/?archived=1">Archiv</a><a href="/import">Einlesen</a></nav><p><small>Lokaler Prototyp · Keine automatischen Preisabfragen</small></p></header>'''+body+'</html>').encode('utf-8')
+:root{color-scheme:light dark;font:16px system-ui}body{max-width:65rem;margin:auto;padding:1rem}nav{display:flex;gap:1rem;flex-wrap:wrap}article,form.panel{border:1px solid #8886;border-radius:.6rem;padding:1rem;margin:1rem 0}label{display:block;margin:.6rem 0}input,select,textarea,button{font:inherit;max-width:100%;box-sizing:border-box;padding:.45rem}input[type=text],textarea{width:100%}textarea{min-height:5rem}button{cursor:pointer}small{opacity:.8}h2{font-size:1.2rem}a{overflow-wrap:anywhere}.line{display:flex;gap:.7rem;flex-wrap:wrap}.line>*{flex:1;min-width:9rem}p{overflow-wrap:anywhere}summary{cursor:pointer}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{padding:.5rem;text-align:left;border-bottom:1px solid #8884;vertical-align:top}th{white-space:nowrap}td.price{white-space:nowrap}.positive{color:#147c47}.negative{color:#b82e38}.review{color:#7950a5}.muted{opacity:.8}@media(prefers-color-scheme:dark){.positive{color:#79d6a1}.negative{color:#ff9299}.review{color:#c4a5ef}}.table-wrap details{min-width:12rem}.compact{font-size:.85rem} </style>
+<header><h1>Bestpreis-Validator</h1><nav><a href="/now">Jetzt</a><a href="/">Vorhaben</a><a href="/?review=1">Zu erledigen</a><a href="/?archived=1">Archiv</a><a href="/import">Einlesen</a></nav><p><small>Lokaler Prototyp · Keine automatischen Preisabfragen</small></p></header>'''+body+'</html>').encode('utf-8')
 
 
 def wish_form(token,w=None):
@@ -170,7 +172,7 @@ def price_panel(db,wid,token,target):
         body+=f'<details><summary>Händlerangebot hinzufügen</summary><form class="panel" method="post" action="/offer">{hidden}<input type="hidden" name="variant_id" value="{vid}"><label>Händler<input name="merchant" required maxlength="200"></label><label>Produkt-URL<input name="url" type="url" required maxlength="2048"></label><label>Zustand<select name="condition">{options(CONDITIONS,"new")}</select></label><button>Angebot anlegen</button></form></details>'
         for o in data['offers']:
             oid=o['offer_id']
-            body+=f'<article><strong>{esc(o["merchant"])}</strong> · {CONDITIONS[o["condition"]]}<p>{esc(o["url"])}</p>'
+            body+=f'<article><strong>{esc(o["merchant"])}</strong> · {CONDITIONS[o["condition"]]}<p>{source_link(o["url"],o["url"])}</p>'
             body+=f'<p>Artikel: {money(o["price_cents"])} · Versand: {money(o["shipping_cents"])} · Gesamt (vergleichbar): {money(o["total"])}</p>'
             if o['observed_at'] is not None:
                 stamp=datetime.fromtimestamp(o['observed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
@@ -183,6 +185,57 @@ def price_panel(db,wid,token,target):
             body+='</details></article>'
         body+='</article>'
     return body
+
+
+
+def source_link(url,label):
+    try:
+        checked_url(url)
+    except ValueError:
+        return esc(label)
+    return f'<a href="{esc(url)}" target="_blank" rel="noopener noreferrer">{esc(label)}</a>'
+
+
+def decision_panel(db,w,token):
+    row=db.execute('SELECT * FROM wish_lifecycle WHERE wish_id=?',(w['id'],)).fetchone()
+    state=row['state'] if row else 'active'
+    priority=row['priority'] if row else None
+    hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="id" value="{w["id"]}"><input type="hidden" name="revision" value="{w["revision"]}">'
+    body=f'<p>Status: {STATES[state]}{" · Archiviert" if w["archived"] else ""}</p>'
+    body+=f'<form method="post" action="/priority">{hidden}<label>Priorität<select name="priority">{options({"":"Unbekannt",**{str(k):v for k,v in PRIORITIES.items()}},"" if priority is None else str(priority))}</select></label><button>Priorität speichern</button></form>'
+    body+=f'<form method="post" action="/decision">{hidden}<label>Entscheidung<select name="action">{options(ACTIONS,"keep" if state=="active" and not w["archived"] else "restore")}</select></label><button>Entscheidung speichern</button></form>'
+    body+='<details><summary>Entscheidungsprotokoll</summary>'
+    for h in db.execute('SELECT * FROM wish_decisions WHERE wish_id=? ORDER BY id DESC LIMIT 30',(w['id'],)):
+        stamp=datetime.fromtimestamp(h['decided_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+        body+=f'<p>{stamp} · {ACTIONS.get(h["action"],"Entscheidung")} · {STATES[h["old_state"]]} → {STATES[h["new_state"]]}</p>'
+    return body+'</details>'
+
+
+def wish_table(db,rows,token,params):
+    body='<form id="bulk" method="post" action="/bulk">'
+    body+=f'<input type="hidden" name="csrf" value="{token}"><label>Ausgewählte Einträge auf dieser Seite <select name="action">{options(ACTIONS,"keep")}</select></label><button>Auswahl bearbeiten</button></form>'
+    body+='<div class="table-wrap"><table><thead><tr><th>Auswahl</th>'
+    for key,label in [('title','Vorhaben'),('intent','Kaufabsicht'),('state','Status'),('priority','Priorität'),('price','Preis¹'),('target','Zielpreis'),('reviewed','Persönlich geprüft')]:
+        active=params['sort']==key
+        direction='desc' if active and params['dir']=='asc' else 'asc'
+        url='/?'+urlencode(params|{'sort':key,'dir':direction,'offset':0})
+        aria=(' aria-sort="'+('ascending' if params['dir']=='asc' else 'descending')+'"') if active else ''
+        arrow=(' ↑' if params['dir']=='asc' else ' ↓') if active else ''
+        body+=f'<th scope="col"{aria}><a href="{esc(url)}">{label}{arrow}</a></th>'
+    body+='</tr></thead><tbody>'
+    for w in rows:
+        wid=w['id']
+        reviewed=datetime.fromtimestamp(w['reviewed_at'],timezone.utc).strftime('%d.%m.%Y') if w['reviewed_at'] is not None else 'Ungesichtet'
+        current=w['current_price']
+        cls='positive' if current is not None and w['target_cents'] is not None and current<=w['target_cents'] else 'muted'
+        body+=f'<tr><td><input form="bulk" type="checkbox" name="selection" value="{wid}:{w["revision"]}" aria-label="Auswahl: {esc(w["title"])}"></td>'
+        body+=f'<td><details><summary>{esc(w["title"])}</summary><a href="/wish?id={wid}">Bearbeiten / Preise / Entscheidungen</a>'
+        for l in db.execute('SELECT url,source FROM imported_links WHERE wish_id=? ORDER BY url LIMIT 10',(wid,)):
+            body+=f'<p>{source_link(l["url"],l["source"])}</p>'
+        body+='</details></td>'
+        status=STATES[w['lifecycle']]+(' · Archiviert' if w['archived'] else '')
+        body+=f'<td>{INTENTS[w["intent"]]}</td><td>{status}</td><td>{PRIORITIES.get(w["priority"],"–")}</td><td class="price {cls}">{money(current)}</td><td class="price">{money(w["target_cents"])}</td><td>{reviewed}</td></tr>'
+    return body+'</tbody></table></div><p class="compact">¹ Niedrigster manuell erfasster vergleichbarer Preis einer hinterlegten Alternative, höchstens 24 Stunden alt; nicht live verifiziert. Variantenpreise in den Einzelheiten.</p>'
 
 
 def make_server(path,port=0):
@@ -251,8 +304,8 @@ def make_server(path,port=0):
                         links=db.execute('SELECT url,source FROM imported_links WHERE wish_id=?',(wid,)).fetchall()
                         body='<h2>Kaufwunsch bearbeiten</h2>'+wish_form(token,dict(w))
                         for l in links:
-                            body+=f'<p>Quelle: {esc(l["source"])} · {esc(l["url"])}</p>'
-                        return self.reply(body+price_panel(db,wid,token,w['target_cents']))
+                            body+=f'<p>Quelle: {esc(l["source"])} · {source_link(l["url"],l["url"])}</p>'
+                        return self.reply(body+decision_panel(db,w,token)+'<details><summary>Produktalternativen und Preise</summary>'+price_panel(db,wid,token,w['target_cents'])+'</details>')
                     if p.path!='/':
                         return self.reply('Nicht gefunden',404)
                     archived=int(q.get('archived',['0'])[0])==1
@@ -261,24 +314,28 @@ def make_server(path,port=0):
                     intent=q.get('intent',[''])[0]
                     if intent and intent not in INTENTS:
                         raise ValueError('Ungültiger Filter')
-                    sql='SELECT * FROM wishes WHERE archived=? AND instr(lower(title),lower(?))>0'
-                    args=[int(archived),search]
-                    # SQLite instr('x','') = 1.
-                    if intent:
-                        sql+=' AND intent=?'
-                        args.append(intent)
-                    rows=db.execute(sql+' ORDER BY id DESC LIMIT 51 OFFSET ?',(*args,offset)).fetchall()
-                    body='<h2>'+('Archiv' if archived else 'Wunschliste')+'</h2>'
-                    body+=f'<form method="get"><input type="hidden" name="archived" value="{int(archived)}"><div class="line"><label>Suche<input type="text" name="q" value="{esc(search)}"></label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label></div><button>Filtern</button></form>'
-                    if not archived:
+                    review=q.get('review',['0'])[0]=='1'
+                    sort=q.get('sort',['id'])[0]
+                    direction=q.get('dir',['desc'])[0]
+                    state=q.get('state',[''])[0]
+                    params=dict(archived=int(archived),review=int(review),q=search,intent=intent,sort=sort,dir=direction,state=state)
+                    rows=list_wishes(db,archived=archived,review=review,search=search,intent=intent,sort=sort,direction=direction,offset=offset,state=state)
+                    body='<h2>'+('Archiv' if archived else 'Zu erledigen – persönliche Sichtung' if review else 'Vorhaben')+'</h2>'
+                    if review:
+                        body+='<p>Ungesichtete oder seit mehr als 180 Tagen nicht persönlich geprüfte aktive Vorhaben.</p>'
+                    body+=f'<details {"open" if search or intent or state else ""}><summary>Filter und Suche</summary><form method="get"><input type="hidden" name="archived" value="{int(archived)}"><input type="hidden" name="review" value="{int(review)}"><input type="hidden" name="sort" value="{esc(sort)}"><input type="hidden" name="dir" value="{esc(direction)}"><div class="line"><label>Suche<input type="text" name="q" value="{esc(search)}"></label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label>'
+                    if archived:
+                        body+=f'<label>Status<select name="state">{options({"":"Alle",**STATES,"archived":"Archiviert"},state)}</select></label>'
+                    body+='</div><button>Filtern</button></form></details>'
+                    if not archived and not review:
                         body+='<details><summary>Neuen Kaufwunsch anlegen</summary>'+wish_form(token)+'</details>'
-                    for w in rows[:50]:
-                        body+=f'<article><a href="/wish?id={w["id"]}">{esc(w["title"])}</a><p>{INTENTS[w["intent"]]} · {RESEARCH[w["research"]]} · Ziel: {price_text(w["target_cents"]) or "–"} €</p><small>Manuelle Preise je Variante in den Einzelheiten</small></article>'
-                    if not rows:
+                    if rows:
+                        body+=wish_table(db,rows[:50],token,params)
+                    else:
                         body+='<p>Keine Einträge.</p>'
                     for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
                         if (label=='Zurück' and offset>0) or (label=='Weiter' and len(rows)>50):
-                            body+=f'<a href="/?{esc(urlencode(dict(archived=int(archived),q=search,intent=intent,offset=off)))}">{label}</a> '
+                            body+=f'<a href="/?{esc(urlencode(params|{"offset":off}))}">{label}</a> '
                     return self.reply(body)
             except (ValueError,sqlite3.Error):
                 return self.reply('Anfrage konnte nicht verarbeitet werden.',400)
@@ -290,13 +347,27 @@ def make_server(path,port=0):
                 n=int(self.headers.get('Content-Length','0'))
                 if not 0<n<=MAX_BODY or self.headers.get_content_type()!='application/x-www-form-urlencoded':
                     return self.reply('Ungültige Anfrage oder Größenlimit',400)
-                fields=parse_qs(self.rfile.read(n).decode('utf-8'),keep_blank_values=True,max_num_fields=20)
-                if any(len(v)!=1 for v in fields.values()):
+                fields=parse_qs(self.rfile.read(n).decode('utf-8'),keep_blank_values=True,max_num_fields=60)
+                if any(len(v)!=1 for k,v in fields.items() if not (self.path=='/bulk' and k=='selection')):
                     raise ValueError('Doppelte Formularfelder')
                 f={k:v[0] for k,v in fields.items()}
                 if not secrets.compare_digest(f.get('csrf','').encode('utf-8'),token.encode('ascii')):
                     return self.reply('Ungültige Formularfreigabe',403)
                 with closing(open_web_db(path)) as db:
+                    if self.path in ('/decision','/bulk','/priority'):
+                        if self.path=='/priority':
+                            wid=int(f['id'])
+                            set_priority(db,wid,int(f['revision']),int(f['priority']) if f['priority'] else None)
+                            return self.redirect(f'/wish?id={wid}')
+                        if self.path=='/decision':
+                            wid=int(f['id'])
+                            decide(db,[(wid,int(f['revision']))],f['action'])
+                            return self.redirect(f'/wish?id={wid}')
+                        pairs=[tuple(map(int,x.split(':'))) for x in fields.get('selection',[])]
+                        if any(len(x)!=2 for x in pairs):
+                            raise ValueError('invalid selection')
+                        decide(db,pairs,f['action'])
+                        return self.redirect('/?archived=1' if f['action'] in ('archive','defer','discard','done') else '/')
                     if self.path in ('/add','/edit'):
                         title=f['title'].strip()
                         notes=f.get('notes','')
