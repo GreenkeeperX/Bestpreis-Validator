@@ -17,6 +17,10 @@ Stand: 28.11.2026. Arbeitstitel KaufKompass abgelöst; Ziel unverändert: ein lo
 | Oberfläche | Jetzt, Wunschliste, Recherche, Preise, Planung, Archiv, Einlesen, Einstellungen; globale Suche, kompakte Tabellen und Karten, Filter, Zu erledigen | Jetzt (manuelle Zielpreise), Wunschliste, Archiv und Einlesen in lokaler Vorschau; weitere Reiter offen |
 | Betrieb | Linux, optional Docker/PWA, lokale Daten, keine Pflichtabos, kompakter einklappbarer Status in Einstellungen, keine aufdringlichen Benachrichtigungen, Backups monatlich wiederherstellen | CLI- und lokale HTTP-Prototypen, CI unter Python 3.12/3.13; manuelle SQLite-Sicherung und Restore in neue Datei; automatisierte Betriebs-/Migrationssicherheit offen |
 
+## Gemeinsame Bedienstandards
+
+Wie in den Geschwisterprojekten: Verbindungstest mit Quellen-/Extraktionsdiagnose, manueller und zeitgesteuerter Abgleich, persistenter Fortschritt und kopierbares Protokoll, einklappbare Einstellungen mit Status und Speicherplatz, persönliche Sicherung mit GUI-Download/Restore, gesonderter Export und Restore von Abgleichsdaten ohne Überschreiben persönlicher Daten, optional vollständiges Wiederherstellungspaket, lokal gecachte Produktbilder je Variante und einheitliche semantische Farbcodierung samt Legende. Diese Funktionen sind bis auf die bereits vorhandene CLI-Sicherung/Restore-Grundlage noch nicht implementiert; die Einzelaufgaben sind in ROADMAP.md priorisiert.
+
 ## Parallelisierte Entwicklung und Freigabe
 
 1. Nutzbare Grundanwendung: Wunschliste und manueller Preismanager mit Jetzt-Ansicht sind als lokale Vorschau vorhanden. Weiter mit Preisregeln, Angebotskorrekturen, Variantenpflege, Importen, Recherche und Planung.
