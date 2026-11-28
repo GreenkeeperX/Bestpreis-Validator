@@ -101,3 +101,11 @@ Prüfungen: Snapshot und Restore mit Kaufwunsch, Herkunft und Preisbeobachtungen
 `python3 tools/test_backup_now.py`
 
 Grenzen: manuelles Backup/Restore in neue Datei auf Linux; kein automatischer Restore-Test, keine vollständige Schemamigrationsprüfung, keine produktive Freigabe, keine Verschlüsselung oder externe Backup-Kopie. Jetzt-Ansicht zeigt Zielpreistreffer, keine Empfehlung oder Live-Kaufbarkeit. Keine visuelle Browserprüfung, kein reales Quellen- oder Performance-Benchmark. Vollständige Vorlagen- und Live-Prüfung bleibt offen.
+
+## Achte Etappe: Vorhabenübersicht und Lebenszyklus
+
+GitHub Actions Commit 03d9c28f38e62ea9f1ca66d9fdccbd056a22de82: https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46090123313 . Beide Python-Versionen 3.12/3.13 haben sämtliche Testschritte einschließlich test_lifecycle.py erfolgreich ausgeführt (Job-Nachlauf bei erster Abfrage noch offen). 76 bisherige + 8 neue Tests = 84 je Python-Version. Zwischencommit bdd09977447b3cff531e7f9d5e9cb815280f004f schlug fehl, weil die abhängige Web-/Schema-Integration noch fehlte; nach Integration sind die Tests erfolgreich.
+
+Neue Tests: Bestandserhalt bei additiver Initialisierung, Verwerfen/Reaktivieren und identischer Wiederimport, atomare Sammelaktion mit Revisionskonflikt, Priorität und 180-Tage-Sichtung, Sortierung vor Pagination (Nullwerte zuletzt), Preis-/Jetzt-Ausschluss, HTTP-Sortierung/klickbare Quellen/Sammelentscheidung, Backup mit Entscheidungsprotokoll. Synthetische Daten; keine visuelle Browserprüfung oder lokale Ausführung im Modellcontainer.
+
+Grenzen: Lebenszyklus als separat versionierte additive Komponente (keine einheitliche Migration oder automatische Vorab-Sicherung), bisher keine Wiedervorlage, Kategorien/Gruppierung, gemerkte Klappzustände, Spaltenwahl, Massenaktionsvorschau oder Rückgängig-Funktion. Alter Archiv-Haken umgeht das neue Entscheidungsprotokoll. Schnellsichtung feste 180 Tage. Preis der günstigsten Alternative ausdrücklich manuell, kein Live-Preis. Keine Quellenverbindung, kein Datenabgleich; offene praktische Vorlagen- und Quellenprüfungen. Nur Testdaten.
