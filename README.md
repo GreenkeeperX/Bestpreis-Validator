@@ -147,7 +147,7 @@ Tests: `python3 tools/test_import_selection.py`, `node --test tools/test_browser
 
 Unter **Einlesen → Importjournal** offene Importe fortsetzen oder den Rest abbrechen. Pro Zeile Status und ggf. Vorhabenbezug; bestätigte Seiten und Fortschritt in einer Transaktion. Fortsetzen erzeugt eine neue Vorschau und macht frühere Bestätigungslinks ungültig. Bei geändertem explizitem Zielvorhaben Rest abbrechen und neu importieren. Maximal vier offene, 30 gespeicherte Importe mit bis zu 2.000 Einträgen je Import. Keine automatische Verdrängung; abgeschlossene oder abgebrochene Journale können ausdrücklich entfernt werden, ohne Vorhaben/Quellenbelege zu löschen. Auch unbestätigte/übersprungene Titel und URLs bleiben bis dahin lokal gespeichert und sind Bestandteil vollständiger SQLite-Sicherungen; nur bereinigte eigene Links importieren. Kein Undo einzelner bestätigter Zuordnungen. Web-Schema 2→3 mit Vorab-Sicherung.
 
-Tests: `python3 tools/test_import_journal.py`.
+Tests: `python3 tools/test_import_journal.py`. CI 46093619655: 143 Python- und 5 Node-Tests je Matrixlauf erfolgreich.
 
 ## Datenschutz
 
