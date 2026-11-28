@@ -183,4 +183,4 @@ Tests: `python3 tools/test_data_packages.py`. CI 46097216005: 171 Python- und 5 
 
 Unter Vorhaben → Gruppenübersicht → Gruppen verwalten Kategorien, Kaufprojekte und Tags frei anlegen/umbenennen (je 200, Namen bis 80 Zeichen). Am Vorhaben eine Kategorie, ein Projekt und bis 20 Tags zuordnen oder entfernen; Änderungen mit Zeitstempel protokolliert. Keine automatische Klassifizierung, keine Gruppenlöschung. Filter kombinierbar, Kategorie/Projekt sortierbar (unbekannt zuletzt, gesamter Bestand vor Pagination), Gruppenübersicht zeigt Anzahlen im aktiven bzw. Archivbestand unabhängig von weiteren Filtern. Noch keine inline gruppierte Tabelle, Massenorganisation, Wiedervorlage, Budget oder gespeicherten Ansichten. Web-Schema 4→5 mit Vorab-Sicherung; persönliche JSON-Pakete v2 enthalten Organisationsdaten und lesen alte v1-Pakete als Bestand ohne Gruppen. Abgleichspaket bleibt von persönlichen Zuordnungen getrennt.
 
-Tests: `python3 tools/test_organization.py`.
+Tests: `python3 tools/test_organization.py`. CI 46098030472: 179 Python- und 5 Node-Tests je Matrixlauf erfolgreich.
