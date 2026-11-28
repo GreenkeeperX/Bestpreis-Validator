@@ -151,6 +151,22 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             snapshot(self.path,self.path.with_name('broken.sqlite'))
 
+    def test_current_open_does_not_reserve_writer(self):
+        with closing(open_web_db(self.path)) as db, db:
+            db.execute("INSERT INTO wishes(title,intent,research) VALUES ('Committed','must','idea')")
+        with closing(sqlite3.connect(self.path)) as writer:
+            writer.execute('BEGIN IMMEDIATE')
+            writer.execute("UPDATE wishes SET title='Uncommitted'")
+            # A normal open/read succeeds while another connection owns the writer.
+            # No sleep or timing threshold is needed to establish the lock property.
+            with closing(open_web_db(self.path)) as reader:
+                self.assertFalse(reader.in_transaction)
+                self.assertEqual(reader.execute('SELECT title FROM wishes').fetchone()[0],'Committed')
+                self.assertEqual(reader.execute('PRAGMA foreign_keys').fetchone()[0],1)
+                self.assertEqual(reader.execute('PRAGMA trusted_schema').fetchone()[0],0)
+            writer.rollback()
+        self.assertEqual(self.backups(),[])
+
 
 if __name__=='__main__':
     unittest.main(defaultTest='Tests')

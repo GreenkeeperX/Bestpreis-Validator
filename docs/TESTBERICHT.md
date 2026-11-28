@@ -191,3 +191,5 @@ C3b.3a: vier Tests für Teilkäufe, historischen Schätzsnapshot, Cashback/Storn
 C3b.3b: zusätzlicher HTTP-Test für Kaufanlage, CSRF, Escaping, Revisionskonflikt, Cashbackkorrektur, ausdrückliches Storno und Wiederaufnahme, Planungserhalt und ungültige Sortierung. Fünf neue Testmethoden insgesamt; CI ausstehend.
 
 C3b.2 CI 46101921331 erfolgreich (217 Python + 5 Node je Matrixlauf); Kaufhistorie CI 46102112230 erfolgreich (222 Python + 5 Node je Matrixlauf), beide Joblogs geprüft. C3b.3c drei neue Testmethoden für Monatswechsel, archivierte Ist-Käufe, Cashback, Storno/Wiederaufnahme, Überkauf, fehlende Mengen/Preise, Restkostensortierung und HTTP. CI ausstehend; reale Browser-/Ressourcenabnahme offen.
+
+C3b.3c: [CI 46103208989](https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46103208989) für 7d381b9 vollständig erfolgreich, beide Joblogs geprüft (225 Python + 5 Node je Matrixlauf, 460 Ausführungen). R01/R02: drei neue Tests für Lesen während Writer-Reservation, GET-Limit/ungültige UTF-8 und deterministische Handlerüberlast mit anschließender Erholung. CI ausstehend; keine reale Lastmessung.

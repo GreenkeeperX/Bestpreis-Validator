@@ -84,8 +84,19 @@ def open_web_db(path):
     try:
         db.execute('PRAGMA foreign_keys=ON')
         db.execute('PRAGMA trusted_schema=OFF')
-        # Reserve the writer before inspecting the schema and creating the backup.
-        # Readers (including the separate backup connection) see committed data.
+        # A normal open must not compete for the writer reservation.
+        # Read layout and marker in one committed snapshot.
+        db.execute('BEGIN')
+        version=db.execute('PRAGMA user_version').fetchone()[0]
+        tables=table_names(db)
+        check_layout(db,version,tables)
+        marker=db.execute('SELECT version FROM web_schema WHERE id=1').fetchone()[0] if 'web_schema' in tables else 0
+        db.rollback()
+        if marker==WEB_VERSION:
+            db.row_factory=sqlite3.Row
+            return db
+        # Upgrade only: reserve the writer and recheck after acquiring the lock.
+        # Another process may have completed the migration in the meantime.
         db.execute('BEGIN IMMEDIATE')
         version=db.execute('PRAGMA user_version').fetchone()[0]
         tables=table_names(db)

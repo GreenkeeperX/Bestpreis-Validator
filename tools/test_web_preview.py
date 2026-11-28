@@ -115,6 +115,33 @@ class Tests(unittest.TestCase):
         self.assertIn('Item 000',self.request('GET','/?intent=must&offset=50')[2])
         self.assertNotIn('Item 050',self.request('GET','/?q=Item+000')[2])
 
+    def test_http_query_limits_and_invalid_encoding(self):
+        from web_preview import MAX_QUERY_FIELDS
+        self.assertEqual(self.request('GET','/?'+ '&'.join('x=1' for _ in range(MAX_QUERY_FIELDS+1)))[0],400)
+        self.assertEqual(self.request('GET','/?q=%FF')[0],400)
+        self.assertEqual(self.request('GET','/?q=')[0],200)
+
+    def test_connection_limit_and_recovery(self):
+        # Deterministically exhaust all slots without races or sleeping sockets.
+        from web_preview import MAX_CONNECTIONS
+        for _ in range(MAX_CONNECTIONS):
+            self.assertTrue(self.server.slots.acquire(timeout=5))
+        try:
+            c=http.client.HTTPConnection('127.0.0.1',self.server.server_port,timeout=5)
+            try:
+                c.connect()
+                response=c.response_class(c.sock)
+                response.begin()
+                self.assertEqual(response.status,503)
+                self.assertEqual(response.getheader('Retry-After'),'1')
+                response.read()
+            finally:
+                c.close()
+        finally:
+            for _ in range(MAX_CONNECTIONS):
+                self.server.slots.release()
+        self.assertEqual(self.request('GET','/')[0],200)
+
 
 if __name__=='__main__':
     unittest.main()
