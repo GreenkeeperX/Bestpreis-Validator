@@ -30,7 +30,8 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 - [x] Experimentelle Migration 1→2, Kaufwünsche bearbeiten/archivieren/wiederherstellen, Revisionsschutz, mehrere Varianten pro Modell (8 Tests).
 - [x] Experimentelle lokale Weboberfläche: Wunschliste, Suche, Absichtsfilter, Pagination, Anlegen/Bearbeiten, Archivieren/Wiederherstellen.
 - [ ] Vollständige CRUD/API und Variantenpflege in UI, konsistente Detailabfragen bei Parallelzugriff, Migration mit Backup/Rollback- und Mehrprozessprüfung, Angebote/Beobachtungen; Prototyp noch nicht produktiv.
-- [ ] Datenmodell: Kaufprojekt, Kaufwunsch, Produkt, Variante, Kennung, Quelle, Händler, Angebot, Beobachtung, Preisregel, Recherche, Kauf.
+- [x] Experimentelle Händler-, Angebots- und manuelle Preisbeobachtungstabellen mit separater Komponenten-Schemaversion; Angebot eindeutig je Variante/Händler/URL/Zustand.
+- [ ] Vollständiges Datenmodell: Kaufprojekt, weitere Kennungen, Quellen, Abrufversuche, Preisregeln, Recherche, Kauf; einheitliche Migration und Backup-Tests.
 - [ ] Lokale persistente Datenhaltung, Migrationen, API, responsive deutsche Oberfläche.
 - [ ] Installation Linux/Docker, Sicherheitsmodell, Backups, Tests und Releases.
 - [ ] Navigation Jetzt, Wunschliste, Recherche, Preise, Planung, Archiv, Einlesen, Einstellungen.
@@ -48,8 +49,10 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 ## 0.4 – Preise und Jetzt-Ansicht (P0)
 - [ ] Quellenspezifische und generische Adapter, strukturierte Daten zuerst; Browser optional.
 - [ ] Persistente Warteschlange, Zeitplan, begrenzte Parallelität, Cool-down, letzte erfolgreiche Beobachtung getrennt vom letzten Versuch.
-- [ ] Aktueller bestätigter Bestpreis inklusive Versand, getrennte Zustände, Währungen und bedingte Rabatte.
-- [ ] Preisverlauf, historische Tiefstpreise (30/90/365 Tage), Median, Datenabdeckung und Angebotsrhythmus.
+- [x] Manueller EUR-Bestpreis je Variante aus jüngster Beobachtung (höchstens 24 h), Neuware, verfügbar, Versand bekannt, keine Bedingungen; getrennt von Live-Validierung.
+- [ ] Automatisch verifizierter Bestpreis, Zustandsklassen, Währungen, bedingte Rabatte und Quellenbelege.
+- [x] Manuelle Preishistorie je Angebot (letzte 30 Beobachtungen im Browser) und historisches Gesamttief je Variante für vergleichbare EUR-Neuware.
+- [ ] Zeitraum-Tiefs (30/90/365 Tage), Median, Datenabdeckung, Diagramme, Angebotsrhythmus und paginierter Verlauf.
 - [ ] Wunsch-, Sofortkauf- und Maximalpreis, erklärbares Preisurteil, optionale Preiswecker.
 
 ## 0.5 – Preisbewertung und Jetzt-Ansicht (P0)
@@ -89,7 +92,10 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 - [x] Importvorschau für CSV/URLs mit Provenienz und Schutz manueller Felder, exakte URL-Identität.
 - [ ] Browser-E2E-/Mobiltests, Backup/Wiederherstellung, Import-Dateiupload, Listenadapter und Variantenpflege.
 - [ ] Web- und Datenbank-Prototyp zu installierbarer, sicherer Anwendung konsolidieren (inkl. Authentifizierung für LAN-Betrieb und versionierter Migration der Importtabelle).
-- [ ] Datenmodell für Händler, Angebot, Abrufversuch, Preisbeobachtung und Zielpreisregeln.
+- [x] Webformulare für neue Produktalternativen, Händlerangebote und manuelle Preisbeobachtungen, Zielpreisabstand in Variantendetails.
+- [ ] Angebot/Alternative bearbeiten, pausieren, bestehende Variante verknüpfen und Korrekturen historischer Fehlbeobachtungen protokollieren.
+- [ ] Reiter Jetzt: Zielpreisangebote zentral anzeigen, Preisregel- und Abrufversuchsmodell ergänzen.
+- [ ] Datenbankmigrationen und Backup/Restore vor realer Nutzung konsolidieren; automatische Preisabfragen bleiben offen.
 - [ ] Unabhängiger Matching-Testbestand, externe Adaptervergleichsmessungen und zulässige Live-Quellenproben parallel fortführen.
 
 Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschränkungen und übertragbare Erkenntnisse.
