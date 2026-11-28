@@ -268,3 +268,5 @@ Etappe 27.9b.1 (in Arbeit): Basistextgrenzen, Legacy-Zielpreis und Entscheidungs
 28.1g.1: HTTP-Transport, Sicherheitsheader und begrenzte Formulardekodierung in tools/web_http.py; bisheriger Start und Routen unverändert. CI ausstehend.
 
 28.1g.2: GET/POST in tools/web_get.py und tools/web_post.py, Paket-/Sicherungsrouting in tools/web_storage_routes.py, expliziter per-server Zustand in tools/web_state.py. Einstieg, URLs und Datenformate unverändert. 28.1g.1 CI 46168326156 bestätigt (298 Python + 5 Node je Matrixlauf), neue CI ausstehend.
+
+28.1g.3: fachliche POST-Aktionen in tools/web_mutations.py in sechs Gruppen getrennt; web_post.py übernimmt nur validierten Dispatch und Fehlerbehandlung. Exakte Routen, keine Schemaänderung. CI offen.

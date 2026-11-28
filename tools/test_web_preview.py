@@ -198,6 +198,24 @@ class Tests(unittest.TestCase):
         with closing(open_web_db(self.path)) as db:
             self.assertEqual(db.execute('SELECT label_id FROM wish_labels').fetchone()[0],category)
 
+    def test_exact_post_route_registration(self):
+        from web_mutations import MUTATION_ROUTES, ROUTE_GROUPS
+        from web_storage_routes import PACKAGE_ROUTES, BACKUP_ROUTES
+        self.assertEqual(len(ROUTE_GROUPS),6)
+        self.assertEqual(len(MUTATION_ROUTES),46)
+        self.assertEqual(len(PACKAGE_ROUTES),4)
+        self.assertEqual(len(BACKUP_ROUTES),5)
+        self.assertFalse(set(MUTATION_ROUTES)&(PACKAGE_ROUTES|BACKUP_ROUTES))
+        self.assertFalse(PACKAGE_ROUTES&BACKUP_ROUTES)
+        self.assertEqual(self.add()[0],303)
+        with closing(open_web_db(self.path)) as db:
+            before=list(db.iterdump())
+        for route in ('/add/','/add?x=1','/unknown','/package-confirm/'):
+            self.assertEqual(self.post(route,title='Unexpected')[0],404)
+        self.assertEqual(self.request('POST','/unknown',{'csrf':'bad'})[0],403)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(list(db.iterdump()),before)
+
     def test_add_edit_archive(self):
         self.assertEqual(self.add()[0],303)
         self.assertIn('110,99',self.request('GET','/')[2])

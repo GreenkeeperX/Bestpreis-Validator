@@ -284,3 +284,5 @@ CI 46168148839: beide Jobs am neuen Test fehlgeschlagen (bulk_org_form / BEGIN I
 28.1g.1: ein zusätzlicher Test der HTTP-Transportgrenzen (Transfer-Encoding, Body-Limit, doppelte CSRF-Felder, fehlerhafter CSRF), Sicherheitsheader, unveränderter DB und anschließender regulärer Erstellung. Erwartet 298 Python + 5 Node je Matrixlauf; CI ausstehend. Keine lokale Vollausführung.
 
 CI 46168241167 bestätigt (297 Python + 5 Node), CI 46168326156 bestätigt (298 + 5 je Matrixlauf, 606 Ausführungen), beide Joblogs je Lauf geprüft. 28.1g.2: eine neue Testmethode für getrennten Serverzustand und HTTP-CSRF/Vorschautoken-Isolation sowie einmaligen Confirm. Erwartet 299 Python + 5 Node je Matrixlauf; CI ausstehend. Keine lokale Vollausführung.
+
+28.1g.3: ein neuer Test der exakten POST-Routenregistrierung und unbekannten Pfade, CSRF vor Dispatch, unveränderter DB. Erwartet 300 Python + 5 Node je Matrixlauf, CI ausstehend. Keine lokale Vollausführung.
