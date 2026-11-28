@@ -280,3 +280,5 @@ Aus dem Repository: `python tools/benchmark_web.py --sizes 100 1000 5000 10000 -
 28.2b.1 Vergleichsbenchmark erfolgreich: dichtes Detail 326 → 110 SQL-Anweisungen, 384941 → 153605 HTML-Bytes. Vollständige Rohdaten: docs/performance/after-28.2b.1.json. Laufzeiten aus getrennten CI-Läufen, keine Zielhardware-Aussage. Offline-CI beim Abruf offen.
 
 28.2b.2–3: Varianten-/Angebotsseiten mit je zehn Einträgen; vollständige Best-/Tiefstpreise pro Variante bleiben unabhängig vom Seitenausschnitt. 28.2b.1 CI bestätigt, neue CI und Vergleich offen.
+
+28.2b.3 Vergleichsbenchmark erfolgreich: dichtes Detail 65 SQL-Anweisungen / 73020 HTML-Bytes statt ursprünglich 326 / 384941. Rohdaten docs/performance/after-28.2b.3.json; Seitenabrufe, keine Zielhardware-Abnahme. Offline-CI offen.
