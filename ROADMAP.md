@@ -77,6 +77,18 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 - [ ] Kaufprojekte, Mengen, Budget, Zeitpunkte und Abhängigkeiten.
 - [ ] Kaufhistorie, tatsächliche Endpreise, Alternativen nach Kauf pausieren, Archiv.
 
+## Projektübergreifende Betriebs- und Oberflächenstandards (P0)
+
+- [ ] Einstellungen mit einklappbaren Bereichen für Status, Abgleich, Quellen, Verbindungstest, Sicherung, Abgleichsdaten, Speicherplatz/Bilder und Protokoll; keine separate Gesundheitsseite.
+- [ ] Verbindungstest pro Quelle und für alle aktiven Quellen, auch geplante Quellen separat als solche markieren. HTTP/DNS/TLS, Dauer, Erreichbarkeit, tatsächliche Extraktionsqualität, Währung, Varianten-/Listenunterstützung, Sperre/Ruhezeit getrennt ausweisen; nur kleine zulässige Stichproben. Fortschritt bei Reiterwechsel erhalten; Protokoll kopierbar und datenschutzbereinigt herunterladbar; Test überschreibt keine Nutzdaten und umgeht keine Cool-downs.
+- [ ] Manueller Abgleich global, je Quelle, Wunsch/Variante und Angebot; gemeinsame persistente Warteschlange für manuelle/automatische Läufe, kein paralleler Doppellauf, respektierte Sperren, begrenzte Parallelität, Fortschritt, Pause/Abbruch/Wiederaufnahme, letzter Versuch/Erfolg, Zeitplan und kopierbares/downloadbares Protokoll.
+- [ ] GUI: persönliche Sicherung herunterladen und einlesen (versioniertes Manifest; Wünsche, Notizen, Einstellungen ohne Geheimnisse, Zuordnungen, manuelle Preise, Käufe, Recherche, Regeln); Vorschau, Konfliktstrategie, Vorab-Backup, Integritätsprüfung und transaktionale Wiederherstellung.
+- [ ] GUI: Abgleichsdaten herunterladen und separat einlesen (versioniertes Manifest; abgerufene Produkt-/Angebotsdaten, externe Historie, Quellenstatus, bereinigtes Protokoll; optional Bilder). Persönliche/manuelle Daten nie überschreiben; stabile Identifikatoren, Vorschau, Konflikte und veraltete Daten kennzeichnen; fehlende Entitäten nicht blind löschen.
+- [ ] Vollständiges lokales Wiederherstellungspaket optional mit beiden Datenbereichen und Bildcache; keine Zugangsdaten/Cookies im normalen Export. Exporte als privat kennzeichnen (auch Abgleichsdaten können Wünsche verraten); Download-/Upload-Grenzen, keine Archivpfad-Traversierung, keine untrusted SQLite als aktive DB, Integrität, Rückrollbarkeit und monatlichen Restore-Test prüfen.
+- [ ] Produktbilder pro Produktvariante: zulässige Hersteller-/Shop-/Vergleichsportal-Metadaten, JSON-LD/OpenGraph, Quellenbeleg, lokale Miniaturen/Cache, Platzhalter, manuelle Korrektur, getrennte Bildaktualisierung und Speicherbereinigung. Keine fremden Bild-Requests im Browser standardmäßig, keine privaten Bilder in Git, keine SVG/HTML-Ausführung; SSRF-/Redirect-/Größen-/Dekodierlimits, Rechte und Zuordnung prüfen. Anzeige abschaltbar.
+- [ ] Konsistente semantische Farben nach eShop-Kompass/VR-Navigator: Gold ausschließlich belegter Bestpreis (Geltungsbereich sichtbar), Grün positiv/erreicht, Blau Rabatt, Violett prüfen/Recherche/unsicher/veraltet, Rot negativ/teurer/Fehler, Grau neutral/unbekannt; optional orange für laufende Vorgänge/Wartezeit nur bei eindeutiger Bedeutung. Text/Icon zusätzlich, Kontrast in Hell/Dunkel, keine Farbinformation allein; Legende „?“.
+- [ ] Farbregeln für Preisänderung, Zielpreis, Historie, Datenalter, Kaufabsicht und Recherchestatus, Verfügbarkeit, Variantenkonflikt, Händler-/Quellenstatus, Bewertung, Importvorschau und Budget; keine Farbe als pauschales Qualitätsurteil bei fehlender Evidenz. Hell/Dunkel/System und kompaktes Tabellenlayout prüfen.
+
 ## 0.9 – Komfort und Betrieb (P1)
 - [ ] Browser-Erweiterung, PWA, optionale Benachrichtigungen.
 - [ ] Monatlicher automatisierter Wiederherstellungstest und kompakter Betriebsstatus in Einstellungen; manuelle CLI-Sicherung vorhanden.
