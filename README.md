@@ -276,3 +276,5 @@ Etappe 27.9b.1 (in Arbeit): Basistextgrenzen, Legacy-Zielpreis und Entscheidungs
 Aus dem Repository: `python tools/benchmark_web.py --sizes 100 1000 5000 10000 --repeat 3`. Erzeugt ausschließlich eigene temporäre Datenbanken, führt lokale HTTP-GETs durch und gibt JSON-Zeilen aus. Kein Zugriff auf eigene Kaufvorhaben und keine Anbieterabrufe. Laufzeiten nach Warmup; SQL-Trace zählt nur nach DB-Open, Python-Peak separat mit tracemalloc; Linux-RSS ist kumulatives Prozessmaximum, kein routenspezifischer Speicherwert. Ergebnisse hängen von Hardware und Umgebung ab. 28.1g.3 CI bestätigt, 28.2a Messlauf offen.
 
 28.2a Baseline erfolgreich: docs/performance/baseline-28.2a.json (CI 46169289018). 28.2b.1: Preisverläufe werden ausschließlich über die bereits vorhandene paginierte Historienseite geladen; Originalbeobachtungen und vollständige Preiszusammenfassung bleiben erhalten. CI/Vergleich offen.
+
+28.2b.1 Vergleichsbenchmark erfolgreich: dichtes Detail 326 → 110 SQL-Anweisungen, 384941 → 153605 HTML-Bytes. Vollständige Rohdaten: docs/performance/after-28.2b.1.json. Laufzeiten aus getrennten CI-Läufen, keine Zielhardware-Aussage. Offline-CI beim Abruf offen.
