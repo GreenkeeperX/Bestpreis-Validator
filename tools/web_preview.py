@@ -543,9 +543,37 @@ def saved_views_panel(db,token,params):
     return body+'</details>'
 
 
+def wish_page_details(db,rows):
+    """Load detail previews for the visible page, not once per row/group."""
+    ids=[row['id'] for row in rows]
+    if len(ids)>50 or len(set(ids))!=len(ids):
+        raise ValueError('invalid visible page')
+    result={wid:{'count':0,'links':[],'tags':[]} for wid in ids}
+    if not ids:
+        return result
+    marks=','.join('?' for _ in ids)
+    # Preserve distinct-URL count, deterministic source and ten-link limit.
+    for wid,count in db.execute(f"""SELECT wish_id,COUNT(DISTINCT url) FROM source_evidence
+        WHERE wish_id IN ({marks}) GROUP BY wish_id""",ids):
+        result[wid]['count']=count
+    for wid,url,source in db.execute(f"""WITH distinct_links AS (
+        SELECT wish_id,url,MIN(source) AS source FROM source_evidence
+        WHERE wish_id IN ({marks}) GROUP BY wish_id,url
+        ), ranked AS (
+        SELECT *,ROW_NUMBER() OVER (PARTITION BY wish_id ORDER BY url) AS n FROM distinct_links
+        ) SELECT wish_id,url,source FROM ranked WHERE n<=10 ORDER BY wish_id,n""",ids):
+        result[wid]['links'].append((url,source))
+    for wid,name in db.execute(f"""SELECT a.wish_id,o.name FROM wish_labels a
+        JOIN organization_labels o ON o.id=a.label_id WHERE a.wish_id IN ({marks})
+        AND a.kind='tag' ORDER BY a.wish_id,o.name_key,o.id""",ids):
+        result[wid]['tags'].append(name)
+    return result
+
+
 def wish_table(db,rows,token,params,offset=0):
     body='<form id="bulk" method="post" action="/bulk">'
     body+=f'<input type="hidden" name="csrf" value="{token}"><label>Ausgewählte Einträge auf dieser Seite <select name="action">{options(ACTIONS,"keep")}</select></label><button>Auswahl bearbeiten</button> <button formaction="/organization-bulk-select">Organisation vorbereiten</button></form>'
+    details=wish_page_details(db,rows)
     grouping=params.get('group','')
     if grouping:
         body+='<p>Gruppen alphabetisch, ohne Zuordnung zuletzt. Sortierung innerhalb der Gruppen; maximal 50 Vorhaben pro Seite. Gruppen können über mehrere Seiten reichen. Markierte Zeilen bleiben beim Zuklappen ausgewählt. Standard-Klappzustand über den Link ändern (Seite wird neu geladen; Auswahlmarkierungen gehen dabei verloren).</p>'
@@ -559,13 +587,13 @@ def wish_table(db,rows,token,params,offset=0):
             collapse_value=','.join(sorted(updated,key=lambda v:(v=='none',0 if v=='none' else int(v))))
             url='/?'+urlencode(params|{'collapsed':collapse_value,'offset':offset})
             body+=f'<p class="compact"><a href="{esc(url)}">Standard: {"ausklappen" if closed else "einklappen"} – {caption}</a></p>'
-            body+=f'<details{"" if closed else " open"}><summary>{caption} · {len(items)} auf dieser Seite / {items[0]["group_count"]} gefiltert</summary>'+wish_table_rows(db,items,params)+'</details>'
+            body+=f'<details{"" if closed else " open"}><summary>{caption} · {len(items)} auf dieser Seite / {items[0]["group_count"]} gefiltert</summary>'+wish_table_rows(items,params,details)+'</details>'
     else:
-        body+=wish_table_rows(db,rows,params)
+        body+=wish_table_rows(rows,params,details)
     return body+'<p class="compact">¹ Niedrigster manuell erfasster vergleichbarer Preis einer hinterlegten Alternative, höchstens 24 Stunden alt; nicht live verifiziert. Variantenpreise in den Einzelheiten.</p>'
 
 
-def wish_table_rows(db,rows,params):
+def wish_table_rows(rows,params,details):
     body='<div class="table-wrap"><table><thead><tr><th>Auswahl</th>'
     columns=selected_columns(params['columns'])
     for key in columns:
@@ -584,15 +612,15 @@ def wish_table_rows(db,rows,params):
         cls='positive' if current is not None and w['target_cents'] is not None and current<=w['target_cents'] else 'muted'
         body+=f'<tr><td><input form="bulk" type="checkbox" name="selection" value="{wid}:{w["revision"]}" aria-label="Auswahl: {esc(w["title"])}"></td>'
         body+=f'<td><details><summary>{esc(w["title"])}</summary><a href="/wish?id={wid}">Bearbeiten / Preise / Entscheidungen</a>'
-        count=db.execute('SELECT COUNT(DISTINCT url) FROM source_evidence WHERE wish_id=?',(wid,)).fetchone()[0]
+        detail=details[wid]
+        count=detail['count']
         body+=f'<p>{count} Quellenlinks</p>'
-        for l in db.execute('SELECT url,MIN(source) AS source FROM source_evidence WHERE wish_id=? GROUP BY url ORDER BY url LIMIT 10',(wid,)):
-            body+=f'<p>{source_link(l["url"],l["source"])}</p>'
+        for url,source in detail['links']:
+            body+=f'<p>{source_link(url,source)}</p>'
         if count>10:
             body+=f'<a href="/wish?id={wid}">Alle Quellenlinks / Herkunftsbelege</a>'
-        tags=db.execute("SELECT o.name FROM wish_labels a JOIN organization_labels o ON o.id=a.label_id WHERE a.wish_id=? AND a.kind='tag' ORDER BY o.name_key",(wid,)).fetchall()
-        if tags:
-            body+='<p>Tags: '+esc(', '.join(t[0] for t in tags))+'</p>'
+        if detail['tags']:
+            body+='<p>Tags: '+esc(', '.join(detail['tags']))+'</p>'
         body+='</details></td>'
         status=STATES[w['lifecycle']]+(' · Archiviert' if w['archived'] else '')
         due=w['reminder_date']

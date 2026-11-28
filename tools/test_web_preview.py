@@ -142,6 +142,34 @@ class Tests(unittest.TestCase):
                 self.server.slots.release()
         self.assertEqual(self.request('GET','/')[0],200)
 
+    def test_page_details_query_count_and_bounds(self):
+        from web_preview import wish_page_details
+        from organization import create,assign
+        with closing(open_web_db(self.path)) as db:
+            with db:
+                db.executemany("INSERT INTO wishes(title,intent,research) VALUES (?,'want','idea')",[(str(i),) for i in range(51)])
+                db.executemany("INSERT INTO source_evidence(wish_id,url,source,imported_at) VALUES (?,?,?,'2020-01-01 00:00:00')",
+                               [(wid,f'https://shop.example/{i:02}',source) for wid in (1,50,51) for i in range(12) for source in ('B','A')])
+            z=create(db,'tag','Zulu')
+            a=create(db,'tag','Alpha')
+            assign(db,1,0,None,None,[z,a])
+            rows=db.execute('SELECT id FROM wishes ORDER BY id LIMIT 50').fetchall()
+            statements=[]
+            db.set_trace_callback(statements.append)
+            data=wish_page_details(db,rows)
+            db.set_trace_callback(None)
+            self.assertEqual(len(statements),3)
+            self.assertEqual(len(data),50)
+            self.assertNotIn(51,data)
+            for wid in (1,50):
+                self.assertEqual(data[wid]['count'],12)
+                self.assertEqual(data[wid]['links'],[(f'https://shop.example/{i:02}','A') for i in range(10)])
+            self.assertEqual(data[1]['tags'],['Alpha','Zulu'])
+            self.assertEqual(data[2],{'count':0,'links':[],'tags':[]})
+            self.assertEqual(wish_page_details(db,[]),{})
+            with self.assertRaises(ValueError):
+                wish_page_details(db,db.execute('SELECT id FROM wishes').fetchall())
+
 
 if __name__=='__main__':
     unittest.main()

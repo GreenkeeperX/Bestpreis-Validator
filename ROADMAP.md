@@ -210,7 +210,7 @@ Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschrän
 Befundbasis: docs/ZWISCHENREVIEW.md (7d381b9). Keine produktive Abnahme.
 
 - [x] R01/R02: aktuelles Schema ohne Writer-Lock öffnen, Migration nach erneuter Prüfung weiterhin transaktional; HTTP-Handlerlimit, GET-Feldlimit, vollständige Body-Länge, strikte Dekodierung. Drei Tests ergänzt, CI ausstehend.
-- [ ] R04: Quellen-/Tag-Abfragen je Seite bündeln, Query-Count-Regression.
+- [x] R04: Quellen-/Tag-Abfragen je sichtbarer Seite gebündelt, maximal drei Zusatzabfragen statt bis zu 150, gleiche Vorschau-/Taggrenzen; Query-Count-Regression ergänzt, CI ausstehend.
 - [ ] R03/R05: Web-UI schrittweise modularisieren, Restmengen-/Budgetabfragen messen und belegte Engpässe verbessern.
 - [ ] R06/R08: Migrationsgrenzen, Installation, Update/Rollback, monatliche Restore-Prüfung, externe Sicherung und reale Browser-/Mobil-/Tastatur-/Ressourcenabnahme.
 - [ ] R07: README und langfristige Dokumentation konsolidieren, Testbelege erhalten.

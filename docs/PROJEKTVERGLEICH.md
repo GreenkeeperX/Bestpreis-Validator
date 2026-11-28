@@ -151,3 +151,5 @@ C3b.3: getrennte Plan-/Ist-Werte, realisierte Rückvergütungen, historische Sch
 C3b.3c: Restmengen aus Gesamtziel und nicht stornierten Käufen statt doppelter Plan-/Ist-Zählung besonders für eShop-Kompass und Buch-Radar prüfen, VR-Navigator bei Hardwarekäufen; Pokédex und Webpage Analyzer nur bei entsprechenden Mengen-/Beschaffungsvorgängen. Historische Zuordnungen und Cashback-Zeitpunkt bei Bedarf separat modellieren. Keine Änderungen anderer Projekte.
 
 Zwischenreview R01/R02: eShop-Kompass, VR-Navigator, Pokédex, Buch-Radar und Webpage Analyzer auf unnötige Schreibsperren beim Lesen sowie begrenzte parallele lokale HTTP-Handler, Eingabe-/Body-Limits und datensparsame Fehlerprotokolle prüfen. Je nach Architektur separat bewerten; keine Änderungen anderer Projekte.
+
+R04: N+1-Abfragen in paginierten Tabellen bei allen fünf Geschwisterprojekten prüfen; seitenweise Bündelung bei unveränderten fachlichen Limits und Query-Count-Regression empfehlen, tatsächliche Laufzeit separat messen.
