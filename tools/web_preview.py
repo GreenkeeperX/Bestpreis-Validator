@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlsplit, urlencode
 
 from store_v2 import connect, update_wish
 from wish_store import add_wish
-from manual_prices import init_prices, add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY
+from manual_prices import init_prices, add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
 
 INTENTS = {'must':'Muss ich kaufen','want':'Möchte ich kaufen','maybe':'Eventuell kaufen','observe':'Nur beobachten'}
 RESEARCH = {'idea':'Kaufidee','research':'Recherche offen','shortlist':'Engere Auswahl','decided':'Entschieden'}
@@ -127,7 +127,7 @@ def page(body):
     return ('''<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bestpreis-Validator</title><style>
 :root{color-scheme:light dark;font:16px system-ui}body{max-width:65rem;margin:auto;padding:1rem}nav{display:flex;gap:1rem;flex-wrap:wrap}article,form.panel{border:1px solid #8886;border-radius:.6rem;padding:1rem;margin:1rem 0}label{display:block;margin:.6rem 0}input,select,textarea,button{font:inherit;max-width:100%;box-sizing:border-box;padding:.45rem}input[type=text],textarea{width:100%}textarea{min-height:5rem}button{cursor:pointer}small{opacity:.8}h2{font-size:1.2rem}a{overflow-wrap:anywhere}.line{display:flex;gap:.7rem;flex-wrap:wrap}.line>*{flex:1;min-width:9rem}p{overflow-wrap:anywhere}</style>
-<header><h1>Bestpreis-Validator</h1><nav><a href="/">Wunschliste</a><a href="/?archived=1">Archiv</a><a href="/import">Einlesen</a></nav><p><small>Lokaler Prototyp · Keine automatischen Preisabfragen</small></p></header>'''+body+'</html>').encode('utf-8')
+<header><h1>Bestpreis-Validator</h1><nav><a href="/now">Jetzt</a><a href="/">Wunschliste</a><a href="/?archived=1">Archiv</a><a href="/import">Einlesen</a></nav><p><small>Lokaler Prototyp · Keine automatischen Preisabfragen</small></p></header>'''+body+'</html>').encode('utf-8')
 
 
 def wish_form(token,w=None):
@@ -227,6 +227,20 @@ def make_server(path,port=0):
                 p=urlsplit(self.path)
                 q=parse_qs(p.query)
                 with closing(open_web_db(path)) as db:
+                    if p.path=='/now':
+                        offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
+                        intent=q.get('intent',[''])[0]
+                        rows=reached_targets(db,offset=offset,limit=51,intent=intent or None)
+                        body='<h2>Jetzt – Zielpreise erreicht</h2><p>Manuelle Beobachtungen, keine Live-Verifikation. Zielpreis erreicht bedeutet nicht Kaufempfehlung; Recherche und Kaufabsicht beachten.</p>'
+                        body+=f'<form method="get" action="/now"><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label><button>Filtern</button></form>'
+                        for row in rows[:50]:
+                            body+=f'<article><a href="/wish?id={row["wish_id"]}">{esc(row["title"])}</a><p>{esc(row["manufacturer"])} {esc(row["model"])} · {esc(row["description"])}</p><p><strong>{money(row["total"])}</strong> · Ziel {money(row["target_cents"])} · {esc(row["merchant"])}</p><small>{INTENTS[row["intent"]]} · {RESEARCH[row["research"]]} · manuell erfasst</small></article>'
+                        if not rows:
+                            body+='<p>Keine passenden aktuellen Zielpreisangebote.</p>'
+                        for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
+                            if (label=='Zurück' and offset>0) or (label=='Weiter' and len(rows)>50):
+                                body+=f'<a href="/now?{esc(urlencode(dict(intent=intent,offset=off)))}">{label}</a> '
+                        return self.reply(body)
                     if p.path=='/import':
                         return self.reply(f'<h2>Links einlesen</h2><form class="panel" method="post" action="/preview"><input type="hidden" name="csrf" value="{token}"><label>Quelle<input type="text" name="source" value="Linksammlung" required></label><label>Format<select name="mode"><option value="urls">Eine URL pro Zeile</option><option value="csv">CSV: title,url</option></select></label><label>Daten<textarea name="raw" required></textarea></label><button>Vorschau</button></form><small>Keine Webseiten werden abgerufen. Identische URLs werden nicht erneut importiert.</small>')
                     if p.path=='/wish':
