@@ -131,7 +131,7 @@ Unter **Einstellungen** stehen Quellen und ihr geplanter Zugriffsweg. Auf ausdr�
 
 Die lokale HTML-Extraktionsprobe (bis 50.000 UTF-8-Bytes) nutzt den vorhandenen Extraktor; nur Anzahl unbestätigter Kandidaten, EUR, Versand, Kennung und Hinweise, keine Speicherung/Live-Verifikation. Keine privaten HTML-Inhalte einfügen. Neue Web-Schemaversion 2 migriert v1 mit Vorab-Sicherung.
 
-Tests: `python3 tools/test_source_registry.py`.
+Tests: `python3 tools/test_source_registry.py`. CI 46092029988: 118 Tests je Python 3.12/3.13; Netzwerkresultate simuliert.
 
 ## Datenschutz
 
