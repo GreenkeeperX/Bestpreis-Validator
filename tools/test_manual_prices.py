@@ -522,6 +522,61 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.post('/variant-state',wish_id=1,id=1,revision=1,excluded=0,reason='Verified',confirm=1)[0],303)
         self.assertIn('Manueller Bestpreis: 1,00',self.request('GET','/wish?id=1')[2])
 
+    def test_variant_and_offer_pages_preserve_full_aggregates(self):
+        import time
+        from web_prices import VARIANT_PAGE, OFFER_PAGE
+        now=int(time.time())
+        with closing(open_web_db(self.path)) as db:
+            v,w,a,b,c=self.setup_prices(db)
+            variants=[v,w]+[add_alternative(db,1,'Brand',f'Page model {i:02}','Standard') for i in range(VARIANT_PAGE)]
+            offers=[a,b]+[add_offer(db,1,v,f'Extra shop {i:02}',f'https://shop.example/extra/{i}','new') for i in range(OFFER_PAGE+2)]
+            for oid in offers:
+                record(db,1,oid,10000,0,'in_stock',False,now-1)
+            last=offers[-1]
+            record(db,1,last,123,0,'in_stock',False,now-3600)
+            record(db,1,last,456,0,'in_stock',False,now)
+            wrong=record(db,1,last,1,0,'in_stock',False,now)
+            change_observation(db,1,wrong,0,True,'Wrong price')
+            record(db,1,offers[-2],100,0,'in_stock',False,now)
+            change_offer_state(db,1,offers[-2],0,'paused','Pause')
+            expected=overview(db,1,v,now)
+            self.assertEqual((expected['best'],expected['low']),(456,100))
+            for offset in (0,OFFER_PAGE,100):
+                page=overview(db,1,v,now,offer_offset=offset,offer_limit=OFFER_PAGE)
+                self.assertEqual((page['best'],page['low']),(456,100))
+                self.assertEqual(page['offers'],expected['offers'][offset:offset+OFFER_PAGE])
+                self.assertEqual(page['has_more'],offset+OFFER_PAGE<len(offers))
+            for kwargs in ({'offer_offset':True,'offer_limit':10},{'offer_offset':1},{'offer_limit':0},{'offer_limit':51}):
+                with self.assertRaises(ValueError):
+                    overview(db,1,v,now,**kwargs)
+            db.execute("INSERT INTO wishes(title,intent,research) VALUES ('Other','want','idea')")
+            db.commit()
+            before=list(db.iterdump())
+        status,_,first=self.request('GET','/wish?id=1')
+        self.assertEqual(status,200)
+        self.assertIn('Manueller Bestpreis: 4,56',first)
+        self.assertIn('Historisches Tief: 1,00',first)
+        self.assertIn('Weitere Varianten',first)
+        self.assertIn('Weitere Angebote',first)
+        self.assertNotIn('Page model 09',first)
+        self.assertNotIn('Extra shop 11',first)
+        status,_,second=self.request('GET',f'/wish?id=1&variant_offset={VARIANT_PAGE}&prices=1')
+        self.assertEqual(status,200)
+        self.assertIn('id="prices" open',second)
+        self.assertIn('Page model 09',second)
+        self.assertIn('Vorherige Varianten',second)
+        route=f'/variant-offers?wish_id=1&variant_id={v}'
+        status,_,body=self.request('GET',route+f'&offset={OFFER_PAGE}')
+        self.assertEqual(status,200)
+        self.assertIn('Extra shop 11',body)
+        self.assertIn('Manueller Bestpreis: 4,56',body)
+        self.assertIn('Historisches Tief: 1,00',body)
+        self.assertIn('Vorherige Angebote',body)
+        self.assertNotIn('Weitere Angebote',body)
+        self.assertEqual(self.request('GET',f'/variant-offers?wish_id=2&variant_id={v}')[0],400)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(list(db.iterdump()),before)
+
     def test_history_only_on_request_preserves_full_price_summary(self):
         import time
         now=int(time.time())

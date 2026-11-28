@@ -385,28 +385,48 @@ def total(row):
     return row['price_cents']+row['shipping_cents']
 
 
-def overview(db,wish_id,variant_id,now=None):
+def overview(db,wish_id,variant_id,now=None,*,offer_offset=0,offer_limit=None):
+    # Preserve the unpaginated API for callers; bounded UI pages use a separate
+    # full-scope aggregate, never the visible offers to determine a best price.
+    if not valid_int(offer_offset,0,1000000) or (offer_limit is None and offer_offset) or (offer_limit is not None and not valid_int(offer_limit,1,50)):
+        raise ValueError('invalid offer pagination')
     revision,excluded=variant_revision(db,wish_id,variant_id)
     now=int(time.time()) if now is None else now
+    latest=f"""FROM manual_offers o JOIN merchants m ON m.id=o.merchant_id
+        LEFT JOIN price_observations p ON p.id=(SELECT q.id FROM price_observations q
+            WHERE q.offer_id=o.id AND {included('q')} ORDER BY q.observed_at DESC,q.id DESC LIMIT 1)
+        WHERE o.variant_id=?"""
+    suffix=' ORDER BY o.id' if offer_limit is None else ' ORDER BY o.id LIMIT ? OFFSET ?'
+    params=(variant_id,) if offer_limit is None else (variant_id,offer_limit+1,offer_offset)
     rows=[dict(r) for r in db.execute(f"""SELECT o.id AS offer_id,o.condition,o.url,m.name AS merchant,
         p.id AS observation_id,p.observed_at,p.price_cents,p.shipping_cents,p.availability,p.conditional,
         {offer_state('o')} AS offer_state,
         COALESCE((SELECT MAX(revision_after) FROM offer_changes WHERE offer_id=o.id),0) AS offer_revision
-        FROM manual_offers o JOIN merchants m ON m.id=o.merchant_id
-        LEFT JOIN price_observations p ON p.id=(SELECT q.id FROM price_observations q
-            WHERE q.offer_id=o.id AND {included('q')} ORDER BY q.observed_at DESC,q.id DESC LIMIT 1)
-        WHERE o.variant_id=? ORDER BY o.id""",(variant_id,))]
+        {latest}{suffix}""",params)]
+    has_more=offer_limit is not None and len(rows)>offer_limit
+    if offer_limit is not None:
+        rows=rows[:offer_limit]
     eligible=[]
     for r in rows:
         r['total']=total(r)
         r['fresh']=r['observed_at'] is not None and 0<=now-r['observed_at']<=MAX_AGE
         if r['offer_state']=='active' and r['total'] is not None and r['fresh']:
             eligible.append(r['total'])
+    best=min(eligible,default=None)
+    if offer_limit is not None:
+        best=db.execute(f"""SELECT MIN(p.price_cents+p.shipping_cents) {latest}
+            AND {offer_state('o')}='active' AND o.condition='new'
+            AND p.availability='in_stock' AND p.conditional=0
+            AND p.price_cents IS NOT NULL AND p.shipping_cents IS NOT NULL
+            AND p.observed_at BETWEEN ? AND ?""",(variant_id,now-MAX_AGE,now)).fetchone()[0]
     # Historical lows only include comparable observations, not unknown shipping or other conditions.
     low=db.execute(f"""SELECT MIN(p.price_cents+p.shipping_cents) FROM price_observations p
         JOIN manual_offers o ON o.id=p.offer_id WHERE o.variant_id=? AND o.condition='new'
         AND p.availability='in_stock' AND p.conditional=0 AND p.observed_at<=? AND {included('p')} AND {offer_state('o')}!='invalid'""",(variant_id,now)).fetchone()[0]
-    return {'offers':rows,'best':None if excluded else min(eligible,default=None),'low':None if excluded else low,'variant_revision':revision,'variant_excluded':bool(excluded)}
+    result={'offers':rows,'best':None if excluded else best,'low':None if excluded else low,'variant_revision':revision,'variant_excluded':bool(excluded)}
+    if offer_limit is not None:
+        result['has_more']=has_more
+    return result
 
 
 def history(db,wish_id,offer_id,offset=0,limit=30):

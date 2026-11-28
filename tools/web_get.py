@@ -5,7 +5,7 @@ from urllib.parse import parse_qs, urlsplit, urlencode
 from web_http import MAX_QUERY_FIELDS
 from web_schema import open_web_db
 from web_common import esc, options, money, source_link, INTENTS, RESEARCH
-from web_prices import price_panel, variant_manage_page, offer_manage_page, price_history_page, observation_changes_page
+from web_prices import price_panel, variant_manage_page, offer_manage_page, price_history_page, observation_changes_page, variant_offers_page
 from web_purchases import purchase_history_panel, purchase_history_page, purchase_changes_page
 from web_planning import planning_panel, planning_page, planning_summary_page, budget_page
 from web_settings import settings_panel
@@ -33,6 +33,9 @@ def handle_get(self,path,token):
                 return self.reply(settings_panel(db,token,path))
             if p.path=='/purchase-history':
                 return self.reply(purchase_history_page(db,q,token))
+            if p.path=='/variant-offers':
+                db.execute('BEGIN')
+                return self.reply(variant_offers_page(db,q,token))
             if p.path=='/variant-manage':
                 return self.reply(variant_manage_page(db,q,token))
             if p.path=='/offer-manage':
@@ -70,6 +73,7 @@ def handle_get(self,path,token):
             if p.path=='/import-detail':
                 return self.reply(import_detail(db,int(q.get('id',['0'])[0]),max(0,min(2000,int(q.get('offset',['0'])[0])))))
             if p.path=='/wish':
+                db.execute('BEGIN')
                 wid=int(q.get('id',['0'])[0])
                 w=db.execute('SELECT * FROM wishes WHERE id=?',(wid,)).fetchone()
                 if w is None:
@@ -93,7 +97,9 @@ def handle_get(self,path,token):
                 google='https://www.google.com/search?'+urlencode({'tbm':'shop','q':w['title']})
                 deals='https://www.mydealz.de/search?'+urlencode({'q':w['title']})
                 body+='<details><summary>Weitere Angebote suchen (extern)</summary><p>Beim Öffnen wird der Vorhabentitel als Suchbegriff an die jeweilige Website gesendet. Keine automatische Preisabfrage.</p><p>'+source_link(google,'Google Shopping')+' · '+source_link(deals,'mydealz')+'</p></details>'
-                return self.reply(body+decision_panel(db,w,token)+'<details><summary>Produktalternativen und Preise</summary>'+price_panel(db,wid,token,w['target_cents'])+'</details>')
+                variant_offset=max(0,min(1000000,int(q.get('variant_offset',['0'])[0])))
+                price_open=' open' if variant_offset or q.get('prices',['0'])[0]=='1' else ''
+                return self.reply(body+decision_panel(db,w,token)+f'<details id="prices"{price_open}><summary>Produktalternativen und Preise</summary>'+price_panel(db,wid,token,w['target_cents'],variant_offset)+'</details>')
             if p.path!='/':
                 return self.reply('Nicht gefunden',404)
             archived=int(q.get('archived',['0'])[0])==1

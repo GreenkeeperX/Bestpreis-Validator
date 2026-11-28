@@ -231,8 +231,8 @@ class Tests(unittest.TestCase):
         self.assertGreater(report['routes']['detail']['response_bytes'],report['routes']['list']['response_bytes'])
         # Structural bounds, not timing gates: 72 offer histories must not
         # be loaded eagerly (baseline was 326 SQL statements / 384941 bytes).
-        self.assertLess(report['routes']['detail']['route_sql_statements'],150)
-        self.assertLess(report['routes']['detail']['response_bytes'],200000)
+        self.assertLess(report['routes']['detail']['route_sql_statements'],80)
+        self.assertLess(report['routes']['detail']['response_bytes'],100000)
 
     def test_add_edit_archive(self):
         self.assertEqual(self.add()[0],303)

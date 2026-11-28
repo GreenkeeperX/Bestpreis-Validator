@@ -23,7 +23,8 @@ SIZES=(100,1000,5000,10000)
 ROUTES=(
     ('list','/'),('price_sort','/?sort=price&dir=asc'),
     ('grouped','/?group=category'),('archive','/?archived=1'),
-    ('detail_dense','/wish?id=1'),('price_history','/price-history?wish_id=1&offer_id=1'),
+    ('detail_dense','/wish?id=1'),('detail_next','/wish?id=1&variant_offset=10&prices=1'),
+    ('variant_offers','/variant-offers?wish_id=1&variant_id=1'),('price_history','/price-history?wish_id=1&offer_id=1'),
     ('planning','/planning'),('summary','/planning-summary'),
     ('budgets','/budgets?kind=category'),('purchases','/purchase-history'),
     ('targets','/now'),('settings','/settings'),

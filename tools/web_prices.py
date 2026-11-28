@@ -1,45 +1,90 @@
 """Read-only offer, variant and price history rendering. Writes stay in the HTTP/domain layer."""
 from datetime import datetime, timezone
+import time
+from urllib.parse import urlencode
+from field_validation import valid_int
 from manual_prices import overview, history, CONDITIONS, AVAILABILITY, OFFER_STATES, variant_changes, variant_revision, offer_changes, offer_revision, observation_changes
 from web_common import esc, money, options, source_link
 
 
-def price_panel(db,wid,token,target):
+VARIANT_PAGE=10
+OFFER_PAGE=10
+MAX_OFFSET=1000000
+
+
+def price_panel(db,wid,token,target,offset=0):
+    if not valid_int(offset,0,MAX_OFFSET):
+        raise ValueError('invalid variant pagination')
     hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="wish_id" value="{wid}">'
     body='<h2>Produktalternativen und Angebote</h2><p><small>Manuell erfasst, keine Live-Verifikation. Vergleiche nur je Variante; aktuelle Übersicht: letzte Beobachtung höchstens 24 Stunden alt, Neuware, verfügbar, ohne Bedingungen, Versand bekannt.</small></p>'
     body+=f'<details><summary>Alternative anlegen</summary><form class="panel" method="post" action="/alternative">{hidden}<label>Hersteller<input name="manufacturer" required maxlength="200"></label><label>Modell<input name="model" required maxlength="200"></label><label>Variante<input name="description" required maxlength="200"></label><label>GTIN (optional)<input name="gtin" maxlength="14"></label><button>Alternative speichern</button></form></details>'
-    variants=db.execute("""SELECT v.id,v.description,v.gtin,p.manufacturer,p.model FROM alternatives a JOIN variants v ON a.variant_id=v.id JOIN products p ON p.id=v.product_id WHERE a.wish_id=? ORDER BY v.id""",(wid,)).fetchall()
-    for v in variants:
-        vid=v['id']
-        body+=f'<article><h3>{esc(v["manufacturer"])} {esc(v["model"])} · {esc(v["description"])}</h3>'
-        if v['gtin']:
-            body+=f'<p>GTIN: {esc(v["gtin"])}</p>'
-        data=overview(db,wid,vid)
-        best=data['best']
-        body+=f'<p>{"Für dieses Vorhaben ausgeschlossen" if data["variant_excluded"] else "Aktive Alternative"} · <a href="/variant-manage?wish_id={wid}&amp;variant_id={vid}">Variante verwalten / korrigieren</a></p>'
-        body+=f'<p><strong>Manueller Bestpreis: {money(best)}</strong> · Historisches Tief: {money(data["low"])}</p>'
-        if best is not None and target is not None:
-            delta=best-target
-            body+=f'<p>{"Zielpreis erreicht" if delta<=0 else "Über Zielpreis"} · Abstand: {money(abs(delta))}</p>'
-        if not data['variant_excluded']:
-            body+=f'<details><summary>Händlerangebot hinzufügen</summary><form class="panel" method="post" action="/offer">{hidden}<input type="hidden" name="variant_id" value="{vid}"><input type="hidden" name="variant_revision" value="{data["variant_revision"]}"><label>Händler<input name="merchant" required maxlength="200"></label><label>Produkt-URL<input name="url" type="url" required maxlength="2048"></label><label>Zustand<select name="condition">{options(CONDITIONS,"new")}</select></label><button>Angebot anlegen</button></form></details>'
-        for o in data['offers']:
-            oid=o['offer_id']
-            body+=f'<article><strong>{esc(o["merchant"])}</strong> · {CONDITIONS[o["condition"]]} · {OFFER_STATES[o["offer_state"]]}<p>{source_link(o["url"],o["url"])}</p><p><a href="/offer-manage?wish_id={wid}&amp;offer_id={oid}">Angebot verwalten / korrigieren</a></p>'
-            body+=f'<p>Artikel: {money(o["price_cents"])} · Versand: {money(o["shipping_cents"])} · Gesamt (vergleichbar): {money(o["total"])}</p>'
-            if o['observed_at'] is not None:
-                stamp=datetime.fromtimestamp(o['observed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
-                body+=f'<small>{AVAILABILITY[o["availability"]]} · {"Aktuell erfasst" if o["fresh"] else "Veraltet"} · manuelle Beobachtung: {stamp}</small>'
-            if o['offer_state']=='active' and not data['variant_excluded']:
-                body+=f'<details><summary>Preisbeobachtung erfassen</summary><form class="panel" method="post" action="/observation">{hidden}<input type="hidden" name="offer_id" value="{oid}"><input type="hidden" name="offer_revision" value="{o["offer_revision"]}"><input type="hidden" name="variant_revision" value="{data["variant_revision"]}"><label>Artikelpreis (€)<input name="price" inputmode="decimal"></label><label>Versand (€; 0 nur wenn kostenlos)<input name="shipping" inputmode="decimal"></label><label>Verfügbarkeit<select name="availability">{options(AVAILABILITY,"unknown")}</select></label><label>Rabattbedingungen<select name="conditional"><option value="">Unbekannt</option><option value="0">Keine</option><option value="1">Bedingt</option></select></label><button>Beobachtung speichern</button></form></details>'
-            else:
-                body+='<p>Keine aktuellen Vergleiche oder neuen Beobachtungen für dieses Angebot.</p>'
-            body+=f'<p><a href="/price-history?wish_id={wid}&amp;offer_id={oid}">Preisverlauf (auch ausgeschlossene Beobachtungen) / korrigieren</a></p>'
-            # Load original observations only on the dedicated, paginated page.
-            body+='</article>'
-        body+='</article>'
+    variants=db.execute("""SELECT v.id,v.description,v.gtin,p.manufacturer,p.model FROM alternatives a JOIN variants v ON a.variant_id=v.id JOIN products p ON p.id=v.product_id WHERE a.wish_id=? ORDER BY v.id LIMIT ? OFFSET ?""",(wid,VARIANT_PAGE+1,offset)).fetchall()
+    now=int(time.time())
+    for v in variants[:VARIANT_PAGE]:
+        body+=variant_offer_panel(db,wid,v,token,target,now=now,parent_offset=offset)
+    if not variants:
+        body+='<p>Keine Produktalternativen auf dieser Seite.</p>'
+    for label,off in [('Vorherige Varianten',max(0,offset-VARIANT_PAGE)),('Weitere Varianten',offset+VARIANT_PAGE)]:
+        if (label=='Vorherige Varianten' and offset>0) or (label=='Weitere Varianten' and len(variants)>VARIANT_PAGE and off<=MAX_OFFSET):
+            body+=f'<a href="/wish?id={wid}&amp;variant_offset={off}&amp;prices=1#prices">{label}</a> '
     return body
 
+
+def variant_offer_panel(db,wid,v,token,target,*,now=None,offer_offset=0,parent_offset=0,standalone=False):
+    vid=v['id']
+    hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="wish_id" value="{wid}">'
+    body=''
+    body+=f'<article><h3>{esc(v["manufacturer"])} {esc(v["model"])} · {esc(v["description"])}</h3>'
+    if v['gtin']:
+        body+=f'<p>GTIN: {esc(v["gtin"])}</p>'
+    data=overview(db,wid,vid,now,offer_offset=offer_offset,offer_limit=OFFER_PAGE)
+    best=data['best']
+    body+=f'<p>{"Für dieses Vorhaben ausgeschlossen" if data["variant_excluded"] else "Aktive Alternative"} · <a href="/variant-manage?wish_id={wid}&amp;variant_id={vid}">Variante verwalten / korrigieren</a></p>'
+    body+=f'<p><strong>Manueller Bestpreis: {money(best)}</strong> · Historisches Tief: {money(data["low"])}</p>'
+    if best is not None and target is not None:
+        delta=best-target
+        body+=f'<p>{"Zielpreis erreicht" if delta<=0 else "Über Zielpreis"} · Abstand: {money(abs(delta))}</p>'
+    if not data['variant_excluded']:
+        body+=f'<details><summary>Händlerangebot hinzufügen</summary><form class="panel" method="post" action="/offer">{hidden}<input type="hidden" name="variant_id" value="{vid}"><input type="hidden" name="variant_revision" value="{data["variant_revision"]}"><label>Händler<input name="merchant" required maxlength="200"></label><label>Produkt-URL<input name="url" type="url" required maxlength="2048"></label><label>Zustand<select name="condition">{options(CONDITIONS,"new")}</select></label><button>Angebot anlegen</button></form></details>'
+    for o in data['offers']:
+        oid=o['offer_id']
+        body+=f'<article><strong>{esc(o["merchant"])}</strong> · {CONDITIONS[o["condition"]]} · {OFFER_STATES[o["offer_state"]]}<p>{source_link(o["url"],o["url"])}</p><p><a href="/offer-manage?wish_id={wid}&amp;offer_id={oid}">Angebot verwalten / korrigieren</a></p>'
+        body+=f'<p>Artikel: {money(o["price_cents"])} · Versand: {money(o["shipping_cents"])} · Gesamt (vergleichbar): {money(o["total"])}</p>'
+        if o['observed_at'] is not None:
+            stamp=datetime.fromtimestamp(o['observed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+            body+=f'<small>{AVAILABILITY[o["availability"]]} · {"Aktuell erfasst" if o["fresh"] else "Veraltet"} · manuelle Beobachtung: {stamp}</small>'
+        if o['offer_state']=='active' and not data['variant_excluded']:
+            body+=f'<details><summary>Preisbeobachtung erfassen</summary><form class="panel" method="post" action="/observation">{hidden}<input type="hidden" name="offer_id" value="{oid}"><input type="hidden" name="offer_revision" value="{o["offer_revision"]}"><input type="hidden" name="variant_revision" value="{data["variant_revision"]}"><label>Artikelpreis (€)<input name="price" inputmode="decimal"></label><label>Versand (€; 0 nur wenn kostenlos)<input name="shipping" inputmode="decimal"></label><label>Verfügbarkeit<select name="availability">{options(AVAILABILITY,"unknown")}</select></label><label>Rabattbedingungen<select name="conditional"><option value="">Unbekannt</option><option value="0">Keine</option><option value="1">Bedingt</option></select></label><button>Beobachtung speichern</button></form></details>'
+        else:
+            body+='<p>Keine aktuellen Vergleiche oder neuen Beobachtungen für dieses Angebot.</p>'
+        body+=f'<p><a href="/price-history?wish_id={wid}&amp;offer_id={oid}">Preisverlauf (auch ausgeschlossene Beobachtungen) / korrigieren</a></p>'
+        # Load original observations only on the dedicated, paginated page.
+        body+='</article>'
+    if not data['offers']:
+        body+='<p>Keine Händlerangebote auf dieser Seite.</p>'
+    def offer_link(off,label):
+        query=urlencode(dict(wish_id=wid,variant_id=vid,offset=off,variant_offset=parent_offset))
+        return f'<a href="/variant-offers?{esc(query)}">{label}</a> '
+    if standalone and offer_offset:
+        body+=offer_link(max(0,offer_offset-OFFER_PAGE),'Vorherige Angebote')
+    if data['has_more'] and offer_offset+OFFER_PAGE<=MAX_OFFSET:
+        body+=offer_link(offer_offset+OFFER_PAGE,'Weitere Angebote')
+    body+='</article>'
+    return body
+
+
+def variant_offers_page(db,q,token):
+    wid=int(q.get('wish_id',['0'])[0])
+    vid=int(q.get('variant_id',['0'])[0])
+    offset=max(0,min(MAX_OFFSET,int(q.get('offset',['0'])[0])))
+    parent=max(0,min(MAX_OFFSET,int(q.get('variant_offset',['0'])[0])))
+    row=db.execute("""SELECT v.id,v.description,v.gtin,p.manufacturer,p.model,w.target_cents
+        FROM alternatives a JOIN variants v ON a.variant_id=v.id JOIN products p ON p.id=v.product_id
+        JOIN wishes w ON w.id=a.wish_id WHERE a.wish_id=? AND a.variant_id=?""",(wid,vid)).fetchone()
+    if row is None:
+        raise ValueError('unknown variant association')
+    return (f'<h2>Händlerangebote – Variante #{vid}</h2><p><a href="/wish?id={wid}&amp;variant_offset={parent}&amp;prices=1#prices">Zurück zum Vorhaben</a></p>'
+            +variant_offer_panel(db,wid,row,token,row['target_cents'],offer_offset=offset,parent_offset=parent,standalone=True))
 
 
 def variant_manage_page(db,q,token):
