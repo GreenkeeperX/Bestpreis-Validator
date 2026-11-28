@@ -310,6 +310,34 @@ def bulk_org_preview_page(plan,token,key):
     return body+f'<form method="post" action="/organization-bulk-cancel">{hidden}<button>Abbrechen</button></form>'
 
 
+WISH_COLUMNS={'title':'Vorhaben','category':'Kategorie','project':'Kaufprojekt','intent':'Kaufabsicht','state':'Status','priority':'Priorität','price':'Preis¹','target':'Zielpreis','reviewed':'Persönlich geprüft','reminder':'Wiedervorlage'}
+
+
+def selected_columns(value):
+    if value=='':
+        return tuple(WISH_COLUMNS)
+    keys=value.split(',')
+    if len(keys)!=len(set(keys)) or 'title' not in keys or any(k not in WISH_COLUMNS for k in keys):
+        raise ValueError('invalid columns')
+    return tuple(k for k in WISH_COLUMNS if k in keys)
+
+
+def columns_panel(params):
+    selected=selected_columns(params['columns'])
+    base={k:v for k,v in params.items() if k!='columns'}
+    hidden=''.join(f'<input type="hidden" name="{esc(k)}" value="{esc(v)}">' for k,v in base.items())
+    body='<details><summary>Spalten auswählen</summary><p>Auswahl und Vorhaben bleiben sichtbar. Die Reihenfolge der Spalten bleibt gleich.</p>'
+    body+='<form method="get" action="/">'+hidden+'<input type="hidden" name="columns" value="custom">'
+    for key,label in WISH_COLUMNS.items():
+        if key!='title':
+            body+=f'<label><input type="checkbox" name="column" value="{key}" {"checked" if key in selected else ""}> {esc(label)}</label>'
+    body+='<button>Spalten übernehmen</button></form>'
+    body+=f'<p><a href="/?{esc(urlencode(base))}">Alle Spalten anzeigen</a></p></details>'
+    if params['sort'] not in selected and params['sort']!='id':
+        body+=f'<p class="compact">Sortierung nach ausgeblendeter Spalte: {esc(WISH_COLUMNS.get(params["sort"],params["sort"]))}</p>'
+    return body
+
+
 def wish_table(db,rows,token,params):
     body='<form id="bulk" method="post" action="/bulk">'
     body+=f'<input type="hidden" name="csrf" value="{token}"><label>Ausgewählte Einträge auf dieser Seite <select name="action">{options(ACTIONS,"keep")}</select></label><button>Auswahl bearbeiten</button> <button formaction="/organization-bulk-select">Organisation vorbereiten</button></form>'
@@ -327,7 +355,9 @@ def wish_table(db,rows,token,params):
 
 def wish_table_rows(db,rows,params):
     body='<div class="table-wrap"><table><thead><tr><th>Auswahl</th>'
-    for key,label in [('title','Vorhaben'),('category','Kategorie'),('project','Kaufprojekt'),('intent','Kaufabsicht'),('state','Status'),('priority','Priorität'),('price','Preis¹'),('target','Zielpreis'),('reviewed','Persönlich geprüft'),('reminder','Wiedervorlage')]:
+    columns=selected_columns(params['columns'])
+    for key in columns:
+        label=WISH_COLUMNS[key]
         active=params['sort']==key
         direction='desc' if active and params['dir']=='asc' else 'asc'
         url='/?'+urlencode(params|{'sort':key,'dir':direction,'offset':0})
@@ -352,11 +382,21 @@ def wish_table_rows(db,rows,params):
         if tags:
             body+='<p>Tags: '+esc(', '.join(t[0] for t in tags))+'</p>'
         body+='</details></td>'
-        body+=f'<td>{esc(w["category_name"] or "–")}</td><td>{esc(w["project_name"] or "–")}</td>'
         status=STATES[w['lifecycle']]+(' · Archiviert' if w['archived'] else '')
         due=w['reminder_date']
         reminder_text=(due+' · fällig' if reminders.reminder_due(due,w['lifecycle'],w['archived']) else due or '–')
-        body+=f'<td>{INTENTS[w["intent"]]}</td><td>{status}</td><td>{PRIORITIES.get(w["priority"],"–")}</td><td class="price {cls}">{money(current)}</td><td class="price">{money(w["target_cents"])}</td><td>{reviewed}</td><td>{esc(reminder_text)}</td></tr>'
+        cells={
+            'category':f'<td>{esc(w["category_name"] or "–")}</td>',
+            'project':f'<td>{esc(w["project_name"] or "–")}</td>',
+            'intent':f'<td>{INTENTS[w["intent"]]}</td>',
+            'state':f'<td>{status}</td>',
+            'priority':f'<td>{PRIORITIES.get(w["priority"],"–")}</td>',
+            'price':f'<td class="price {cls}">{money(current)}</td>',
+            'target':f'<td class="price">{money(w["target_cents"])}</td>',
+            'reviewed':f'<td>{reviewed}</td>',
+            'reminder':f'<td>{esc(reminder_text)}</td>',
+        }
+        body+=''.join(cells[k] for k in columns if k!='title')+'</tr>'
     return body+'</tbody></table></div>'
 
 
@@ -621,12 +661,16 @@ def make_server(path,port=0):
                     category,project,tag=(q.get(k,[''])[0] for k in ('category','project','tag'))
                     reminder_filter=q.get('reminder',[''])[0]
                     grouping=q.get('group',[''])[0]
-                    params=dict(archived=int(archived),review=int(review),q=search,intent=intent,sort=sort,dir=direction,state=state,category=category,project=project,tag=tag,reminder=reminder_filter,group=grouping)
+                    column_value=q.get('columns',[''])[0]
+                    if column_value=='custom':
+                        column_value=','.join(['title',*q.get('column',[])])
+                    columns=','.join(selected_columns(column_value)) if column_value else ''
+                    params=dict(archived=int(archived),review=int(review),q=search,intent=intent,sort=sort,dir=direction,state=state,category=category,project=project,tag=tag,reminder=reminder_filter,group=grouping,columns=columns)
                     rows=list_wishes(db,archived=archived,review=review,search=search,intent=intent,sort=sort,direction=direction,offset=offset,state=state,organization=True,category=category,project=project,tag=tag,reminders=True,reminder_filter=reminder_filter,group_by=grouping)
                     body='<h2>'+('Archiv' if archived else 'Zu erledigen – persönliche Sichtung' if review else 'Vorhaben')+'</h2>'
                     if review:
                         body+=f'<p>Ungesichtete oder seit mehr als {reminders.get_review_days(db)} Tagen nicht persönlich geprüfte aktive Vorhaben sowie fällige Wiedervorlagen (aktiv oder zurückgestellt).</p>'
-                    body+=f'<details {"open" if search or intent or state or category or project or tag or reminder_filter or grouping else ""}><summary>Filter und Suche</summary><form method="get"><input type="hidden" name="archived" value="{int(archived)}"><input type="hidden" name="review" value="{int(review)}"><input type="hidden" name="sort" value="{esc(sort)}"><input type="hidden" name="dir" value="{esc(direction)}"><div class="line"><label>Suche<input type="text" name="q" value="{esc(search)}"></label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label>'
+                    body+=f'<details {"open" if search or intent or state or category or project or tag or reminder_filter or grouping else ""}><summary>Filter und Suche</summary><form method="get"><input type="hidden" name="archived" value="{int(archived)}"><input type="hidden" name="review" value="{int(review)}"><input type="hidden" name="sort" value="{esc(sort)}"><input type="hidden" name="dir" value="{esc(direction)}"><input type="hidden" name="columns" value="{esc(columns)}"><div class="line"><label>Suche<input type="text" name="q" value="{esc(search)}"></label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label>'
                     if archived:
                         body+=f'<label>Status<select name="state">{options({"":"Alle",**STATES,"archived":"Archiviert"},state)}</select></label>'
                     body+=f'<label>Wiedervorlage<select name="reminder">{options({"":"Alle","due":"Fällig","future":"Termin in Zukunft","none":"Ohne Termin"},reminder_filter)}</select></label>'
@@ -637,7 +681,7 @@ def make_server(path,port=0):
                         if kind!='tag':
                             choices={'':'Alle','none':'Ohne Zuordnung',**{k:v for k,v in choices.items() if k}}
                         body+=f'<label>{org.KINDS[kind]}<select name="{kind}">{options(choices,value)}</select></label>'
-                    body+='</div><button>Filtern</button></form></details>'+group_panel(db,params)
+                    body+='</div><button>Filtern</button></form></details>'+columns_panel(params)+group_panel(db,params)
                     if not archived and not review:
                         body+='<details><summary>Neuen Kaufwunsch anlegen</summary>'+wish_form(token)+'</details>'
                     if rows:

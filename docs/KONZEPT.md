@@ -106,3 +106,5 @@ C2b.1: Massenorganisation ändert nur explizit ausgewählte Vorhaben (max. 50), 
 C2b.2: serverseitige Vorschau in flüchtigem Speicher, ein Vorgang pro Server, 10 Minuten, Zufallsschlüssel einmalig und CSRF-geschützt. Vorbereitung und Vorschau ändern keine Daten; bei Bestätigung vollständige Neuberechnung und atomare Übernahme, bei Konflikt keine Teiländerung. Unveränderte Vorhaben bleiben ohne neue Revision. Keine Schemaänderung, keine zusätzlichen Sicherungsdaten. Reale Abnahme offen.
 
 C2c.1: gruppierte Abfrage verwendet dieselben Filter wie ungegruppierte Liste; Gruppen nach normalisiertem Namen, ohne Zuordnung zuletzt, stabile Sortierung innerhalb der Gruppe vor Pagination. Fensterzählung im gefilterten SQL-Bestand, keine zusätzliche Tag-Doppelzählung, höchstens 51 geladene Zeilen. Kein Schemawechsel. Persistente Ansichten folgen.
+
+C2c.2a: Spaltenauswahl als validierter URL-Zustand, keine Datenbankänderung; Vorhaben und Auswahl Pflicht, kanonische feste Spaltenreihenfolge. Bestehende Sortierung bleibt bei ausgeblendeter Sortierspalte wirksam und wird angezeigt. Persistente Ansichten und Klappzustände folgen separat.

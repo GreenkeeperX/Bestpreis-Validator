@@ -301,6 +301,25 @@ class Tests(unittest.TestCase):
         self.assertIn('Grouped first',body)
         self.assertNotIn('Ungrouped second',body)
 
+    def test_column_selection_and_links(self):
+        self.add('Column test')
+        status,_,body=self.request('GET','/?columns=custom&column=target&group=category&sort=priority')
+        self.assertEqual(status,200)
+        self.assertIn('Column test',body)
+        self.assertIn('110,99',body)
+        self.assertIn('Sortierung nach ausgeblendeter Spalte: Priorität',body)
+        self.assertIn('columns=title%2Ctarget',body)
+        self.assertNotIn('>Preis¹</a>',body)
+        self.assertEqual(body.count('<th scope="col"'),2)
+        self.assertEqual(body.count('name="selection"'),1)
+        status,_,body=self.request('GET','/?columns=title')
+        self.assertEqual(status,200)
+        self.assertEqual(body.count('<th scope="col"'),1)
+        self.assertEqual(self.request('GET','/?columns=target')[0],400)
+        self.assertEqual(self.request('GET','/?columns=title,unknown')[0],400)
+        self.assertEqual(self.request('GET','/?columns=title,title')[0],400)
+        self.assertEqual(self.request('GET','/')[2].count('<th scope="col"'),10)
+
 
 if __name__=='__main__':
     unittest.main(defaultTest='Tests')

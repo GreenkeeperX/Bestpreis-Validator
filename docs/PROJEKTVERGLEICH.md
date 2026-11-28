@@ -135,3 +135,5 @@ C2a.2a: Terminänderungen als revisionsgeschütztes Audit mit separater persönl
 C2b.1: atomare Vorschau- und Massenänderungslogik mit Soll/Ist und Labelrevisionen für eShop-Kompass und VR-Navigator besonders relevant; Buch-Radar bei Büchergruppen, Webpage Analyzer bei Zuordnungs-/Metadatenkorrekturen, Pokédex bei persönlichen Sammlungen prüfen. Kein gemeinsamer Kern, keine Änderungen anderer Projekte.
 
 C2c.1: gruppierte, paginierte persönliche Listen mit gefilterten Gruppenzahlen und sortierbaren Zeilen für eShop-Kompass, VR-Navigator, Buch-Radar besonders prüfen; Pokédex für Sammlungen, Webpage Analyzer für Quellen-/Statusgruppen bei großen Beständen. Keine gemeinsame Implementierung oder Änderungen anderer Projekte.
+
+C2c.2a: validierte Spaltenauswahl mit fest sichtbaren Identifikations-/Aktionsspalten und URL-Zustand für alle fünf Geschwisterprojekte bei großen Tabellen prüfen; verborgene Sortierkriterien sichtbar erklären. Keine Änderungen anderer Projekte.
