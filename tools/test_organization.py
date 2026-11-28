@@ -106,9 +106,9 @@ class Tests(unittest.TestCase):
             self.assertEqual(inspect(db),2)
         data['version']=1
         data['web_schema']=4
-        for k in packages.ORG_TABLES | packages.REMINDER_TABLES | packages.VIEW_TABLES | packages.PLANNING_TABLES | packages.BUDGET_TABLES | packages.HISTORY_TABLES | packages.PURCHASE_AUDIT_TABLES | packages.PRICE_AUDIT_TABLES | packages.OFFER_AUDIT_TABLES | packages.PURCHASE_REPLACEMENT_TABLES:
+        for k in packages.ORG_TABLES | packages.REMINDER_TABLES | packages.VIEW_TABLES | packages.PLANNING_TABLES | packages.BUDGET_TABLES | packages.HISTORY_TABLES | packages.PURCHASE_AUDIT_TABLES | packages.PRICE_AUDIT_TABLES | packages.OFFER_AUDIT_TABLES | packages.PURCHASE_REPLACEMENT_TABLES | packages.VARIANT_AUDIT_TABLES:
             del data['tables'][k]
-        data['sequences']={k:v for k,v in data['sequences'].items() if k not in packages.ORG_TABLES | packages.REMINDER_TABLES | packages.VIEW_TABLES | packages.PLANNING_TABLES | packages.BUDGET_TABLES | packages.HISTORY_TABLES | packages.PURCHASE_AUDIT_TABLES | packages.PRICE_AUDIT_TABLES | packages.OFFER_AUDIT_TABLES | packages.PURCHASE_REPLACEMENT_TABLES}
+        data['sequences']={k:v for k,v in data['sequences'].items() if k not in packages.ORG_TABLES | packages.REMINDER_TABLES | packages.VIEW_TABLES | packages.PLANNING_TABLES | packages.BUDGET_TABLES | packages.HISTORY_TABLES | packages.PURCHASE_AUDIT_TABLES | packages.PRICE_AUDIT_TABLES | packages.OFFER_AUDIT_TABLES | packages.PURCHASE_REPLACEMENT_TABLES | packages.VARIANT_AUDIT_TABLES}
         legacy=packages.decode(packages.encode(data),'personal')
         self.assertEqual(legacy['tables']['wish_labels'],[])
         name=packages.restore(self.path,legacy)
@@ -119,11 +119,11 @@ class Tests(unittest.TestCase):
     def test_v4_migration_backup(self):
         self.add()
         with closing(sqlite3.connect(self.path)) as db,db:
-            for table in ('purchase_replacements','offer_changes','observation_changes','purchase_changes','purchase_history','personal_budgets','purchase_plans','saved_views','reminder_changes','wish_reminders','reminder_preferences','organization_changes','wish_labels','organization_labels'):
+            for table in ('variant_changes','purchase_replacements','offer_changes','observation_changes','purchase_changes','purchase_history','personal_budgets','purchase_plans','saved_views','reminder_changes','wish_reminders','reminder_preferences','organization_changes','wish_labels','organization_labels'):
                 db.execute('DROP TABLE '+table)
             db.execute('UPDATE web_schema SET version=4')
         with closing(open_web_db(self.path)) as db:
-            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],14)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],15)
             self.assertEqual(db.execute('SELECT title FROM wishes').fetchone()[0],'SSD')
         before,=self.path.parent.glob('*.pre-migration-*.sqlite')
         with closing(sqlite3.connect(before)) as db:

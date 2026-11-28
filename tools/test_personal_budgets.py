@@ -77,6 +77,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(budgets.comparison(db,'category')['budgets'][0]['budget_cents'],300)
         data.update(version=5,web_schema=8)
         del data['tables']['personal_budgets']
+        del data['tables']['variant_changes']
         del data['tables']['purchase_replacements']
         del data['tables']['offer_changes']
         del data['tables']['observation_changes']
@@ -88,6 +89,7 @@ class Tests(unittest.TestCase):
 
     def test_migration_rollback(self):
         with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE variant_changes')
             db.execute('DROP TABLE purchase_replacements')
             db.execute('DROP TABLE offer_changes')
             db.execute('DROP TABLE observation_changes')
@@ -102,7 +104,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(inspect(db),2)
             self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],8)
         with closing(open_web_db(self.path)) as db:
-            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],14)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],15)
         for backup in self.path.parent.glob('*.pre-migration-*.sqlite'):
             with closing(sqlite3.connect(backup)) as db:
                 self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],8)

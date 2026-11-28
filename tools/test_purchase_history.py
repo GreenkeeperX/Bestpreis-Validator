@@ -97,6 +97,7 @@ class Tests(unittest.TestCase):
             packages.insert_personal(db,data)
             self.assertEqual(history.totals(db)['paid'],250)
         data.update(version=6,web_schema=9)
+        del data['tables']['variant_changes']
         del data['tables']['purchase_replacements']
         del data['tables']['offer_changes']
         del data['tables']['observation_changes']
@@ -107,6 +108,7 @@ class Tests(unittest.TestCase):
 
     def test_migration_and_rollback(self):
         with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE variant_changes')
             db.execute('DROP TABLE purchase_replacements')
             db.execute('DROP TABLE offer_changes')
             db.execute('DROP TABLE observation_changes')
@@ -120,7 +122,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(inspect(db),2)
             self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],9)
         with closing(open_web_db(self.path)) as db:
-            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],14)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],15)
         for backup in self.path.parent.glob('*.pre-migration-*.sqlite'):
             with closing(sqlite3.connect(backup)) as db:
                 self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],9)
@@ -168,6 +170,7 @@ class Tests(unittest.TestCase):
             history.correct(db,pid,0,cashback=50)
             data=packages.decode(packages.export(db,'personal'),'personal')
         data.update(version=7,web_schema=10)
+        del data['tables']['variant_changes']
         del data['tables']['purchase_replacements']
         del data['tables']['offer_changes']
         del data['tables']['observation_changes']
@@ -181,6 +184,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(history.changes(db,pid)[2],1)
             self.assertEqual(inspect(db),2)
         with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE variant_changes')
             db.execute('DROP TABLE purchase_replacements')
             db.execute('DROP TABLE offer_changes')
             db.execute('DROP TABLE observation_changes')
@@ -250,10 +254,12 @@ class Tests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'invalid purchase replacement history'):
                 inspect(db)
         data.update(version=10,web_schema=13)
+        del data['tables']['variant_changes']
         del data['tables']['purchase_replacements']
         old=packages.decode(packages.encode(data),'personal')
         self.assertEqual(old['tables']['purchase_replacements'],[])
         with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE variant_changes')
             db.execute('DROP TABLE purchase_replacements')
             db.execute('UPDATE web_schema SET version=13')
         with patch('web_schema.init_purchase_replacements',side_effect=RuntimeError('test')):
@@ -263,7 +269,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],13)
             self.assertEqual(inspect(db),2)
         with closing(open_web_db(self.path)) as db:
-            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],14)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],15)
             self.assertEqual(history.totals(db)['paid'],800)
 
     def test_http_replacement(self):

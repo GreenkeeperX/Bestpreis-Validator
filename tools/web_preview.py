@@ -36,7 +36,7 @@ import purchase_planning as planning
 import personal_budgets as budgets
 import purchase_history as purchases
 from wish_lifecycle import list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
-from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets, change_observation, observation_changes, OFFER_STATES, offer_changes, offer_revision, change_offer_state, replace_offer
+from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets, change_observation, observation_changes, OFFER_STATES, offer_changes, offer_revision, change_offer_state, replace_offer, variant_revision, variant_changes, change_variant, replace_variant
 
 INTENTS = {'must':'Muss ich kaufen','want':'Möchte ich kaufen','maybe':'Eventuell kaufen','observe':'Nur beobachten'}
 RESEARCH = {'idea':'Kaufidee','research':'Recherche offen','shortlist':'Engere Auswahl','decided':'Entschieden'}
@@ -115,11 +115,13 @@ def price_panel(db,wid,token,target):
             body+=f'<p>GTIN: {esc(v["gtin"])}</p>'
         data=overview(db,wid,vid)
         best=data['best']
+        body+=f'<p>{"Für dieses Vorhaben ausgeschlossen" if data["variant_excluded"] else "Aktive Alternative"} · <a href="/variant-manage?wish_id={wid}&amp;variant_id={vid}">Variante verwalten / korrigieren</a></p>'
         body+=f'<p><strong>Manueller Bestpreis: {money(best)}</strong> · Historisches Tief: {money(data["low"])}</p>'
         if best is not None and target is not None:
             delta=best-target
             body+=f'<p>{"Zielpreis erreicht" if delta<=0 else "Über Zielpreis"} · Abstand: {money(abs(delta))}</p>'
-        body+=f'<details><summary>Händlerangebot hinzufügen</summary><form class="panel" method="post" action="/offer">{hidden}<input type="hidden" name="variant_id" value="{vid}"><label>Händler<input name="merchant" required maxlength="200"></label><label>Produkt-URL<input name="url" type="url" required maxlength="2048"></label><label>Zustand<select name="condition">{options(CONDITIONS,"new")}</select></label><button>Angebot anlegen</button></form></details>'
+        if not data['variant_excluded']:
+            body+=f'<details><summary>Händlerangebot hinzufügen</summary><form class="panel" method="post" action="/offer">{hidden}<input type="hidden" name="variant_id" value="{vid}"><input type="hidden" name="variant_revision" value="{data["variant_revision"]}"><label>Händler<input name="merchant" required maxlength="200"></label><label>Produkt-URL<input name="url" type="url" required maxlength="2048"></label><label>Zustand<select name="condition">{options(CONDITIONS,"new")}</select></label><button>Angebot anlegen</button></form></details>'
         for o in data['offers']:
             oid=o['offer_id']
             body+=f'<article><strong>{esc(o["merchant"])}</strong> · {CONDITIONS[o["condition"]]} · {OFFER_STATES[o["offer_state"]]}<p>{source_link(o["url"],o["url"])}</p><p><a href="/offer-manage?wish_id={wid}&amp;offer_id={oid}">Angebot verwalten / korrigieren</a></p>'
@@ -127,8 +129,8 @@ def price_panel(db,wid,token,target):
             if o['observed_at'] is not None:
                 stamp=datetime.fromtimestamp(o['observed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
                 body+=f'<small>{AVAILABILITY[o["availability"]]} · {"Aktuell erfasst" if o["fresh"] else "Veraltet"} · manuelle Beobachtung: {stamp}</small>'
-            if o['offer_state']=='active':
-                body+=f'<details><summary>Preisbeobachtung erfassen</summary><form class="panel" method="post" action="/observation">{hidden}<input type="hidden" name="offer_id" value="{oid}"><input type="hidden" name="offer_revision" value="{o["offer_revision"]}"><label>Artikelpreis (€)<input name="price" inputmode="decimal"></label><label>Versand (€; 0 nur wenn kostenlos)<input name="shipping" inputmode="decimal"></label><label>Verfügbarkeit<select name="availability">{options(AVAILABILITY,"unknown")}</select></label><label>Rabattbedingungen<select name="conditional"><option value="">Unbekannt</option><option value="0">Keine</option><option value="1">Bedingt</option></select></label><button>Beobachtung speichern</button></form></details>'
+            if o['offer_state']=='active' and not data['variant_excluded']:
+                body+=f'<details><summary>Preisbeobachtung erfassen</summary><form class="panel" method="post" action="/observation">{hidden}<input type="hidden" name="offer_id" value="{oid}"><input type="hidden" name="offer_revision" value="{o["offer_revision"]}"><input type="hidden" name="variant_revision" value="{data["variant_revision"]}"><label>Artikelpreis (€)<input name="price" inputmode="decimal"></label><label>Versand (€; 0 nur wenn kostenlos)<input name="shipping" inputmode="decimal"></label><label>Verfügbarkeit<select name="availability">{options(AVAILABILITY,"unknown")}</select></label><label>Rabattbedingungen<select name="conditional"><option value="">Unbekannt</option><option value="0">Keine</option><option value="1">Bedingt</option></select></label><button>Beobachtung speichern</button></form></details>'
             else:
                 body+='<p>Keine aktuellen Vergleiche oder neuen Beobachtungen für dieses Angebot.</p>'
             body+=f'<p><a href="/price-history?wish_id={wid}&amp;offer_id={oid}">Preisverlauf / Beobachtungen korrigieren</a></p>'
@@ -142,12 +144,42 @@ def price_panel(db,wid,token,target):
 
 
 
+def variant_manage_page(db,q,token):
+    wid=int(q.get('wish_id',['0'])[0])
+    vid=int(q.get('variant_id',['0'])[0])
+    offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
+    row,events=variant_changes(db,wid,vid,offset)
+    rev,excluded=variant_revision(db,wid,vid)
+    body=f'<h2>Variante #{vid} verwalten</h2><p><a href="/wish?id={wid}">Zurück zum Vorhaben</a></p><p>{esc(row["manufacturer"])} {esc(row["model"])} · {esc(row["description"])} · {"Ausgeschlossen" if excluded else "Aktiv"}</p>'
+    body+='<p>Diese Änderung betrifft ausschließlich die Zuordnung zu diesem Vorhaben. Andere Vorhaben und ursprüngliche Angebote bleiben unverändert. Ein Ersatz erhält keine bisherigen Preise. Bereits belegte GTINs werden nicht automatisch zusammengeführt.</p>'
+    hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="wish_id" value="{wid}"><input type="hidden" name="id" value="{vid}"><input type="hidden" name="revision" value="{rev}">'
+    confirm='<label>Begründung<input name="reason" maxlength="500" required></label><label><input type="checkbox" name="confirm" value="1" required> Änderung ausdrücklich bestätigen</label>'
+    verb='Wieder aufnehmen' if excluded else 'Ausschließen'
+    body+=f'<details><summary>{verb}</summary><form method="post" action="/variant-state">{hidden}<input type="hidden" name="excluded" value="{1-excluded}">{confirm}<button>{verb}</button></form></details>'
+    if not excluded:
+        body+=f'<details><summary>Fehlerhafte Variante ersetzen</summary><form method="post" action="/variant-replace">{hidden}<label>Hersteller<input name="manufacturer" required maxlength="200" value="{esc(row["manufacturer"])}"></label><label>Modell<input name="model" required maxlength="200" value="{esc(row["model"])}"></label><label>Variante<input name="description" required maxlength="200" value="{esc(row["description"])}"></label><label>Neue GTIN (optional; keine doppelte GTIN)<input name="gtin" maxlength="14"></label>{confirm}<button>Ersatzvariante anlegen</button></form></details>'
+    body+='<h3>Änderungshistorie</h3>'
+    for event in events[:50]:
+        stamp=datetime.fromtimestamp(event['changed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
+        body+=f'<article>Revision {event["revision_after"]} · {esc(stamp)} · {"Ausgeschlossen" if event["excluded"] else "Wieder aufgenommen"}<p>{esc(event["reason"])}</p>'
+        if event['replacement_variant_id'] is not None:
+            body+=f'<p><a href="/variant-manage?wish_id={wid}&amp;variant_id={event["replacement_variant_id"]}">Ersatzvariante #{event["replacement_variant_id"]}</a></p>'
+        body+='</article>'
+    if not events:
+        body+='<p>Keine Änderungen auf dieser Seite.</p>'
+    for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
+        if (label=='Zurück' and offset>0) or (label=='Weiter' and len(events)>50):
+            body+=f'<a href="/variant-manage?wish_id={wid}&amp;variant_id={vid}&amp;offset={off}">{label}</a> '
+    return body
+
+
 def offer_manage_page(db,q,token):
     wid=int(q.get('wish_id',['0'])[0])
     oid=int(q.get('offer_id',['0'])[0])
     offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
     row,events=offer_changes(db,wid,oid,offset)
     revision,state=offer_revision(db,oid)
+    _,variant_excluded=variant_revision(db,wid,row['variant_id'])
     merchant=db.execute('SELECT name FROM merchants WHERE id=?',(row['merchant_id'],)).fetchone()[0]
     body=f'<h2>Angebot #{oid} verwalten</h2><p><a href="/wish?id={wid}">Zurück zum Vorhaben</a> · <a href="/price-history?wish_id={wid}&amp;offer_id={oid}">Originale Preisbeobachtungen</a></p><p>{esc(merchant)} · {CONDITIONS[row["condition"]]} · {OFFER_STATES[state]} · {source_link(row["url"],row["url"])}</p>'
     body+='<p>Eine Pause betrifft nur aktuelle Vergleiche; historische gültige Preise bleiben erhalten. Bei einer sachlichen Korrektur entsteht ein neues Angebot ohne übertragene Preisbelege. Das ersetzte Angebot wird auch aus historischen Vergleichen entfernt. Alle mit der Variante verknüpften Vorhaben sind betroffen.</p>'
@@ -157,8 +189,11 @@ def offer_manage_page(db,q,token):
     verb='Pausieren' if state=='active' else 'Wieder aufnehmen'
     if target=='active':
         body+='<p>Bei Wiederaufnahme zählen gültige Beobachtungen wieder nach der üblichen Aktualitätsfrist. Ein ggf. angelegtes Ersatzangebot bleibt unverändert; bitte separat prüfen.</p>'
-    body+=f'<details><summary>{verb}</summary><form method="post" action="/offer-state">{hidden}<input type="hidden" name="state" value="{target}">{confirmation}<button>{verb}</button></form></details>'
-    if state!='invalid':
+    if variant_excluded:
+        body+='<p>Variante für dieses Vorhaben ausgeschlossen. Angebotsänderungen sind hier nicht möglich.</p>'
+    else:
+        body+=f'<details><summary>{verb}</summary><form method="post" action="/offer-state">{hidden}<input type="hidden" name="state" value="{target}">{confirmation}<button>{verb}</button></form></details>'
+    if state!='invalid' and not variant_excluded:
         body+=f'<details><summary>Sachlich falsch erfasst – Ersatzangebot anlegen</summary><form method="post" action="/offer-replace">{hidden}<label>Händler<input name="merchant" required maxlength="200" value="{esc(merchant)}"></label><label>URL<input name="url" type="url" required maxlength="2048" value="{esc(row["url"])}"></label><label>Zustand<select name="condition">{options(CONDITIONS,row["condition"])}</select></label>{confirmation}<button>Neues Ersatzangebot anlegen</button></form></details>'
     body+='<h3>Änderungshistorie</h3>'
     if not events:
@@ -180,6 +215,8 @@ def price_history_page(db,q,token):
     oid=int(q.get('offer_id',['0'])[0])
     offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
     rows=history(db,wid,oid,offset,51)
+    vid=db.execute('SELECT variant_id FROM manual_offers WHERE id=?',(oid,)).fetchone()[0]
+    _,variant_excluded=variant_revision(db,wid,vid)
     body=f'<h2>Preisverlauf – Angebot #{oid}</h2><p><a href="/wish?id={wid}">Zurück zum Vorhaben</a></p><p>Fehlerhafte Beobachtungen können ausdrücklich ausgeschlossen oder wieder aufgenommen werden. Originalwerte bleiben erhalten. Nur nicht ausgeschlossene Beobachtungen zählen; ein älterer gültiger Preis ist nur innerhalb der üblichen Frist aktuell.</p>'
     for h in rows[:50]:
         stamp=datetime.fromtimestamp(h['observed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
@@ -188,7 +225,10 @@ def price_history_page(db,q,token):
         body+=f'<article><strong>{esc(stamp)} · {status}</strong><p>Artikel: {money(h["price_cents"])} · Versand: {money(h["shipping_cents"])} · {AVAILABILITY[h["availability"]]} · Bedingungen: { {None:"unbekannt",0:"keine",1:"bedingt"}[h["conditional"]] }</p>'
         if h['reason']:
             body+=f'<p>Letzter Korrekturgrund: {esc(h["reason"])}</p>'
-        body+=f'<a href="/observation-changes?wish_id={wid}&amp;id={h["id"]}">Änderungshistorie</a><details><summary>{verb}</summary><form method="post" action="/observation-change"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="wish_id" value="{wid}"><input type="hidden" name="id" value="{h["id"]}"><input type="hidden" name="revision" value="{h["correction_revision"]}"><input type="hidden" name="excluded" value="{1-h["excluded"]}"><label>Begründung<input name="reason" maxlength="500" required></label><label><input type="checkbox" name="confirm" value="1" required> {verb} ausdrücklich bestätigen</label><button>{verb}</button></form></details></article>'
+        body+=f'<a href="/observation-changes?wish_id={wid}&amp;id={h["id"]}">Änderungshistorie</a>'
+        if not variant_excluded:
+            body+=f'<details><summary>{verb}</summary><form method="post" action="/observation-change"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="wish_id" value="{wid}"><input type="hidden" name="id" value="{h["id"]}"><input type="hidden" name="revision" value="{h["correction_revision"]}"><input type="hidden" name="excluded" value="{1-h["excluded"]}"><label>Begründung<input name="reason" maxlength="500" required></label><label><input type="checkbox" name="confirm" value="1" required> {verb} ausdrücklich bestätigen</label><button>{verb}</button></form></details>'
+        body+='</article>'
     for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
         if (label=='Zurück' and offset>0) or (label=='Weiter' and len(rows)>50):
             body+=f'<a href="/price-history?wish_id={wid}&amp;offer_id={oid}&amp;offset={off}">{label}</a> '
@@ -994,6 +1034,8 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
                         return self.reply(settings_panel(db,token,path))
                     if p.path=='/purchase-history':
                         return self.reply(purchase_history_page(db,q,token))
+                    if p.path=='/variant-manage':
+                        return self.reply(variant_manage_page(db,q,token))
                     if p.path=='/offer-manage':
                         return self.reply(offer_manage_page(db,q,token))
                     if p.path=='/price-history':
@@ -1387,6 +1429,17 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
                             update_wish(db,int(f['id']),int(f['revision']),title=title,intent=f['intent'],research=f['research'],notes=notes,target_cents=target,archived=None)
                             return self.redirect(f'/wish?id={int(f["id"])}')
                         return self.redirect('/')
+                    if self.path in ('/variant-state','/variant-replace'):
+                        wid,vid,revision=int(f['wish_id']),int(f['id']),int(f['revision'])
+                        if f.get('confirm')!='1':
+                            raise ValueError('explicit variant confirmation required')
+                        if self.path=='/variant-state':
+                            if f['excluded'] not in ('0','1'):
+                                raise ValueError('invalid state')
+                            change_variant(db,wid,vid,revision,f['excluded']=='1',f['reason'])
+                        else:
+                            replace_variant(db,wid,vid,revision,f['manufacturer'],f['model'],f['description'],f.get('gtin') or None,f['reason'])
+                        return self.redirect(f'/variant-manage?wish_id={wid}&variant_id={vid}')
                     if self.path in ('/offer-state','/offer-replace'):
                         wid=int(f['wish_id'])
                         oid=int(f['id'])
@@ -1411,10 +1464,10 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
                         if self.path=='/alternative':
                             add_alternative(db,wid,f['manufacturer'],f['model'],f['description'],f.get('gtin') or None)
                         elif self.path=='/offer':
-                            add_offer(db,wid,int(f['variant_id']),f['merchant'],checked_url(f['url']),f['condition'])
+                            add_offer(db,wid,int(f['variant_id']),f['merchant'],checked_url(f['url']),f['condition'],expected_variant_revision=int(f.get('variant_revision','0')))
                         else:
                             cond={'':None,'0':False,'1':True}[f['conditional']]
-                            record(db,wid,int(f['offer_id']),price_input(f.get('price','')),price_input(f.get('shipping','')),f['availability'],cond,expected_revision=int(f.get('offer_revision','0')))
+                            record(db,wid,int(f['offer_id']),price_input(f.get('price','')),price_input(f.get('shipping','')),f['availability'],cond,expected_revision=int(f.get('offer_revision','0')),expected_variant_revision=int(f.get('variant_revision','0')))
                         return self.redirect(f'/wish?id={wid}')
                     if self.path in ('/preview','/preview-file'):
                         rows,stats=parse_list(f['raw'],f['mode'],f['source'])

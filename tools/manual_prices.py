@@ -10,6 +10,97 @@ MAX_CENTS = 99_999_999_999
 MAX_AGE = 86400
 PRICE_AUDIT_TABLES={'observation_changes'}
 OFFER_AUDIT_TABLES={'offer_changes'}
+VARIANT_AUDIT_TABLES={'variant_changes'}
+
+
+def variant_included(alias):
+    return f"COALESCE((SELECT c.excluded FROM variant_changes c WHERE c.wish_id={alias}.wish_id AND c.variant_id={alias}.variant_id ORDER BY c.revision_after DESC LIMIT 1),0)=0"
+
+
+def init_variant_changes(db):
+    if not db.in_transaction:
+        raise ValueError('migration transaction required')
+    db.execute("""CREATE TABLE variant_changes(
+        wish_id INTEGER NOT NULL, variant_id INTEGER NOT NULL,
+        revision_after INTEGER NOT NULL CHECK(typeof(revision_after)='integer' AND revision_after>0),
+        excluded INTEGER NOT NULL CHECK(typeof(excluded)='integer' AND excluded IN (0,1)),
+        replacement_variant_id INTEGER,
+        changed_at INTEGER NOT NULL CHECK(typeof(changed_at)='integer' AND changed_at BETWEEN 0 AND 253402300799),
+        reason TEXT NOT NULL CHECK(length(trim(reason)) BETWEEN 1 AND 500),
+        CHECK(replacement_variant_id IS NULL OR (excluded=1 AND replacement_variant_id>variant_id)),
+        PRIMARY KEY(wish_id,variant_id,revision_after),
+        FOREIGN KEY(wish_id,variant_id) REFERENCES alternatives(wish_id,variant_id),
+        FOREIGN KEY(wish_id,replacement_variant_id) REFERENCES alternatives(wish_id,variant_id))""")
+
+
+def variant_revision(db,wid,vid):
+    require_variant(db,wid,vid)
+    row=db.execute('SELECT revision_after,excluded FROM variant_changes WHERE wish_id=? AND variant_id=? ORDER BY revision_after DESC LIMIT 1',(wid,vid)).fetchone()
+    return tuple(row) if row else (0,0)
+
+
+def require_active_variant(db,wid,vid,expected=None):
+    require_variant(db,wid,vid)
+    # Pre-web migration fixtures do not yet have this component.
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='variant_changes'").fetchone():
+        rev,excluded=variant_revision(db,wid,vid)
+        if excluded or (expected is not None and expected!=rev):
+            raise ValueError('inactive or stale variant association')
+
+
+def _variant_change(db,wid,vid,revision,excluded,reason,replacement=None):
+    current,status=variant_revision(db,wid,vid)
+    if current!=revision or status==int(excluded):
+        raise ValueError('stale or unchanged variant association')
+    db.execute('INSERT INTO variant_changes VALUES (?,?,?,?,?,?,?)',(wid,vid,revision+1,int(excluded),replacement,int(time.time()),reason))
+    db.execute(f'UPDATE wishes SET revision={NEXT_REVISION} WHERE id=?',(wid,))
+
+
+def change_variant(db,wid,vid,revision,excluded,reason):
+    if any(type(v) is not int or v<=0 for v in (wid,vid)) or type(revision) is not int or not 0<=revision<MAX_REVISION or type(excluded) is not bool:
+        raise ValueError('invalid variant correction')
+    reason=validate_reason(reason)
+    with transaction(db):
+        _variant_change(db,wid,vid,revision,excluded,reason)
+
+
+def replace_variant(db,wid,vid,revision,manufacturer,model,description,gtin,reason):
+    if any(type(v) is not int or v<=0 for v in (wid,vid)) or type(revision) is not int or not 0<=revision<MAX_REVISION:
+        raise ValueError('invalid variant correction')
+    reason=validate_reason(reason)
+    fields,normalized=alternative_fields(manufacturer,model,description,gtin)
+    with transaction(db):
+        current,status=variant_revision(db,wid,vid)
+        if current!=revision or status:
+            raise ValueError('inactive or stale variant association')
+        old=db.execute('SELECT p.manufacturer,p.model,v.description,v.gtin FROM variants v JOIN products p ON p.id=v.product_id WHERE v.id=?',(vid,)).fetchone()
+        if tuple(old)==(*fields,normalized):
+            raise ValueError('unchanged variant')
+        new=_insert_alternative(db,wid,fields,normalized)
+        _variant_change(db,wid,vid,revision,True,reason,new)
+        return new
+
+
+def variant_changes(db,wid,vid,offset=0):
+    require_variant(db,wid,vid)
+    row=db.execute('SELECT v.*,p.manufacturer,p.model FROM variants v JOIN products p ON p.id=v.product_id WHERE v.id=?',(vid,)).fetchone()
+    return row,db.execute('SELECT * FROM variant_changes WHERE wish_id=? AND variant_id=? ORDER BY revision_after DESC LIMIT 51 OFFSET ?',(wid,vid,offset)).fetchall()
+
+
+def inspect_variant_changes(db):
+    previous=None
+    expected=0
+    for wid,vid,rev,excluded,replacement,stamp,reason in db.execute('SELECT * FROM variant_changes ORDER BY wish_id,variant_id,revision_after'):
+        key=(wid,vid)
+        if key!=previous:
+            expected=0
+            previous=key
+        expected+=1
+        if (any(type(v) is not int or v<=0 for v in (wid,vid,rev)) or rev!=expected or type(excluded) is not int or excluded!=expected%2
+            or type(stamp) is not int or not 0<=stamp<=253402300799 or validate_reason(reason)!=reason
+            or (replacement is not None and (type(replacement) is not int or replacement<=vid or not excluded))):
+            raise ValueError('invalid variant correction history')
+
 OFFER_STATES={'active':'Aktiv','paused':'Pausiert','invalid':'Fehlerhaft ersetzt'}
 
 
@@ -43,7 +134,7 @@ def _offer_for_change(db,wid,oid,revision):
     row=db.execute('SELECT * FROM manual_offers WHERE id=?',(oid,)).fetchone()
     if row is None:
         raise ValueError('unknown offer')
-    require_variant(db,wid,row['variant_id'])
+    require_active_variant(db,wid,row['variant_id'])
     current,state=offer_revision(db,oid)
     if revision!=current:
         raise ValueError('stale offer')
@@ -138,7 +229,7 @@ def change_observation(db,wid,oid,revision,excluded,reason):
             JOIN manual_offers o ON o.id=p.offer_id WHERE p.id=?""",(oid,)).fetchone()
         if row is None:
             raise ValueError('unknown observation')
-        require_variant(db,wid,row[1])
+        require_active_variant(db,wid,row[1])
         last=db.execute("""SELECT revision_after,excluded FROM observation_changes WHERE observation_id=?
             ORDER BY revision_after DESC LIMIT 1""",(oid,)).fetchone()
         current_rev,current=tuple(last) if last else (0,0)
@@ -208,17 +299,26 @@ def text_value(s, limit=200):
     return s.strip()
 
 
-def add_alternative(db,wish_id,manufacturer,model,description,gtin=None):
+def alternative_fields(manufacturer,model,description,gtin):
     fields=[text_value(x) for x in (manufacturer,model,description)]
     normalized=normalize_gtin(gtin) if gtin else None
     if gtin and normalized is None:
         raise ValueError('invalid GTIN')
+    return fields,normalized
+
+
+def _insert_alternative(db,wish_id,fields,normalized):
+    p=db.execute('INSERT INTO products(manufacturer,model) VALUES (?,?)',fields[:2]).lastrowid
+    v=db.execute('INSERT INTO variants(product_id,description,gtin) VALUES (?,?,?)',(p,fields[2],normalized)).lastrowid
+    db.execute('INSERT INTO alternatives(wish_id,variant_id) VALUES (?,?)',(wish_id,v))
+    return v
+
+
+def add_alternative(db,wish_id,manufacturer,model,description,gtin=None):
+    fields,normalized=alternative_fields(manufacturer,model,description,gtin)
     # No fuzzy matching or silently linking conflicting identifiers.
     with db:
-        p=db.execute('INSERT INTO products(manufacturer,model) VALUES (?,?)',fields[:2]).lastrowid
-        v=db.execute('INSERT INTO variants(product_id,description,gtin) VALUES (?,?,?)',(p,fields[2],normalized)).lastrowid
-        db.execute('INSERT INTO alternatives(wish_id,variant_id) VALUES (?,?)',(wish_id,v))
-    return v
+        return _insert_alternative(db,wish_id,fields,normalized)
 
 
 def require_variant(db,wish_id,variant_id):
@@ -240,14 +340,14 @@ def _insert_offer(db,variant_id,merchant,url,condition):
                       (variant_id,mid,url,condition)).lastrowid
 
 
-def add_offer(db,wish_id,variant_id,merchant,url,condition):
+def add_offer(db,wish_id,variant_id,merchant,url,condition,*,expected_variant_revision=None):
     merchant,url,condition=offer_fields(merchant,url,condition)
     with transaction(db):
-        require_variant(db,wish_id,variant_id)
+        require_active_variant(db,wish_id,variant_id,expected_variant_revision)
         return _insert_offer(db,variant_id,merchant,url,condition)
 
 
-def record(db,wish_id,offer_id,price,shipping,availability,conditional,now=None,*,expected_revision=None):
+def record(db,wish_id,offer_id,price,shipping,availability,conditional,now=None,*,expected_revision=None,expected_variant_revision=None):
     for amount in (price,shipping):
         if amount is not None and (type(amount) is not int or not 0<=amount<=MAX_CENTS):
             raise ValueError('invalid amount')
@@ -260,7 +360,7 @@ def record(db,wish_id,offer_id,price,shipping,availability,conditional,now=None,
         row=db.execute('SELECT variant_id FROM manual_offers WHERE id=?',(offer_id,)).fetchone()
         if row is None:
             raise ValueError('unknown offer')
-        require_variant(db,wish_id,row[0])
+        require_active_variant(db,wish_id,row[0],expected_variant_revision)
         # Legacy pre-web fixtures may record before this component exists.
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='offer_changes'").fetchone():
             revision,state=offer_revision(db,offer_id)
@@ -278,7 +378,7 @@ def total(row):
 
 
 def overview(db,wish_id,variant_id,now=None):
-    require_variant(db,wish_id,variant_id)
+    revision,excluded=variant_revision(db,wish_id,variant_id)
     now=int(time.time()) if now is None else now
     rows=[dict(r) for r in db.execute(f"""SELECT o.id AS offer_id,o.condition,o.url,m.name AS merchant,
         p.id AS observation_id,p.observed_at,p.price_cents,p.shipping_cents,p.availability,p.conditional,
@@ -298,7 +398,7 @@ def overview(db,wish_id,variant_id,now=None):
     low=db.execute(f"""SELECT MIN(p.price_cents+p.shipping_cents) FROM price_observations p
         JOIN manual_offers o ON o.id=p.offer_id WHERE o.variant_id=? AND o.condition='new'
         AND p.availability='in_stock' AND p.conditional=0 AND p.observed_at<=? AND {included('p')} AND {offer_state('o')}!='invalid'""",(variant_id,now)).fetchone()[0]
-    return {'offers':rows,'best':min(eligible,default=None),'low':low}
+    return {'offers':rows,'best':None if excluded else min(eligible,default=None),'low':None if excluded else low,'variant_revision':revision,'variant_excluded':bool(excluded)}
 
 
 def history(db,wish_id,offer_id,offset=0,limit=30):
@@ -344,7 +444,7 @@ def reached_targets(db, now=None, offset=0, limit=50, intent=None):
         JOIN price_observations b ON b.id=(SELECT q.id FROM price_observations q
             WHERE q.offer_id=o.id AND {included('q')} ORDER BY q.observed_at DESC,q.id DESC LIMIT 1)
         WHERE w.archived=0 AND COALESCE(l.state,'active')='active' AND w.target_cents IS NOT NULL AND (? IS NULL OR w.intent=?)
-          AND {offer_state('o')}='active' AND o.condition='new' AND b.availability='in_stock' AND b.conditional=0
+          AND {variant_included('a')} AND {offer_state('o')}='active' AND o.condition='new' AND b.availability='in_stock' AND b.conditional=0
           AND b.price_cents IS NOT NULL AND b.shipping_cents IS NOT NULL
           AND b.observed_at BETWEEN ? AND ? AND b.price_cents+b.shipping_cents<=w.target_cents
         ) SELECT * FROM eligible WHERE rank=1 ORDER BY

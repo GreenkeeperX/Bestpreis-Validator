@@ -15,18 +15,19 @@ from web_schema import open_web_db, WEB_VERSION, COMPLETE
 from source_registry import SOURCES, STATUSES
 from source_links import checked_url
 from offer_validation import normalize_gtin
-from manual_prices import MAX_CENTS, PRICE_AUDIT_TABLES, validate_reason, OFFER_AUDIT_TABLES, OFFER_STATES
+from manual_prices import MAX_CENTS, PRICE_AUDIT_TABLES, validate_reason, OFFER_AUDIT_TABLES, OFFER_STATES, VARIANT_AUDIT_TABLES
 from list_import import unique_object
 
 MAX_BYTES=4*1024*1024
 MAX_ROWS=70000
 FORMAT='bestpreis-validator.data'
-VERSION=11
+VERSION=12
 PERSONAL={
     'wishes':('id','title','intent','research','notes','archived','target_cents','revision'),
     'products':('id','manufacturer','model'),
     'variants':('id','product_id','description','gtin'),
     'alternatives':('wish_id','variant_id'),
+    'variant_changes':('wish_id','variant_id','revision_after','excluded','replacement_variant_id','changed_at','reason'),
     'merchants':('id','name'),
     'manual_offers':('id','variant_id','merchant_id','url','condition'),
     'offer_changes':('offer_id','revision_after','state','replacement_id','changed_at','reason'),
@@ -66,12 +67,12 @@ TEXT_LIMIT={'title':2048,'notes':10000,'url':2048,'source':100,'manufacturer':20
             'gtin':14,'imported_at':40,'intent':30,'research':30,'state':30,'action':30,'old_state':30,'new_state':30,
             'status':30,'condition':30,'availability':30,'source_id':40,'kind':20,'name_key':240,'due_date':10,'old_date':10,'new_date':10,'view_state':8192,'planned_start':10,'planned_end':10,'scope_key':19,'purchased_on':10,'merchant_text':200,'reason':500}
 TIMES={'created_at','updated_at','decided_at','reviewed_at','observed_at','changed_at','started_at','finished_at','last_success','next_at'}
-NULLABLE={'replacement_id','discount_cents','planned_unit_cents','planned_start','planned_end','quantity','urgency','unit_estimate_cents','old_date','new_date','target_cents','gtin','price_cents','shipping_cents','conditional','priority','reviewed_at','target_id','target_revision',
+NULLABLE={'replacement_variant_id','replacement_id','discount_cents','planned_unit_cents','planned_start','planned_end','quantity','urgency','unit_estimate_cents','old_date','new_date','target_cents','gtin','price_cents','shipping_cents','conditional','priority','reviewed_at','target_id','target_revision',
           'preview_key','preview_hashes','wish_id','decided_at','undo_of','finished_at','last_success','duration_ms','http_status'}
 
 
 def schema_guard():
-    if WEB_VERSION!=14 or set(PERSONAL)|set(SYNC)|MARKERS!=COMPLETE:
+    if WEB_VERSION!=15 or set(PERSONAL)|set(SYNC)|MARKERS!=COMPLETE:
         raise ValueError('data package schema requires review')
 
 
@@ -187,6 +188,8 @@ def validate_row(table,columns,row):
                 raise ValueError('invalid reminder date')
     if table=='reminder_preferences':
         review_days(r['review_days'])
+    if table=='variant_changes' and (r['wish_id'] is None or r['revision_after']<1 or r['excluded'] not in (0,1) or (r['replacement_variant_id'] is not None and (not r['excluded'] or r['replacement_variant_id']<=r['variant_id'])) or validate_reason(r['reason'])!=r['reason']):
+        raise ValueError('invalid variant correction')
     if table=='purchase_replacements' and (r['replacement_id'] is None or r['original_id']>=r['replacement_id'] or r['original_revision']<1 or validate_reason(r['reason'])!=r['reason']):
         raise ValueError('invalid purchase replacement')
     if table=='offer_changes' and (r['revision_after']<1 or r['state'] not in OFFER_STATES or (r['state']=='invalid')!=(r['replacement_id'] is not None) or validate_reason(r['reason'])!=r['reason']):
@@ -226,12 +229,12 @@ def decode(raw,kind):
     if kind not in TABLES or not isinstance(raw,bytes) or not 0<len(raw)<=MAX_BYTES:
         raise ValueError('invalid package')
     data=json.loads(raw.decode('utf-8'),object_pairs_hook=unique_object)
-    if not isinstance(data,dict) or set(data)!={'format','version','web_schema','kind','created_at','tables','sequences'} or data['format']!=FORMAT or type(data['version']) is not int or type(data['web_schema']) is not int or (data['version'],data['web_schema']) not in ((1,4),(2,5),(3,6),(4,7),(5,8),(6,9),(7,10),(8,11),(9,12),(10,13),(VERSION,WEB_VERSION)) or data['kind']!=kind or not valid_int(data['created_at'],0,253402300799):
+    if not isinstance(data,dict) or set(data)!={'format','version','web_schema','kind','created_at','tables','sequences'} or data['format']!=FORMAT or type(data['version']) is not int or type(data['web_schema']) is not int or (data['version'],data['web_schema']) not in ((1,4),(2,5),(3,6),(4,7),(5,8),(6,9),(7,10),(8,11),(9,12),(10,13),(11,14),(VERSION,WEB_VERSION)) or data['kind']!=kind or not valid_int(data['created_at'],0,253402300799):
         raise ValueError('unsupported manifest')
     tables=TABLES[kind]
     legacy=data['version']<VERSION
     missing=set()
-    for introduced,tables_added in ((2,ORG_TABLES),(3,REMINDER_TABLES),(4,VIEW_TABLES),(5,PLANNING_TABLES),(6,BUDGET_TABLES),(7,HISTORY_TABLES),(8,PURCHASE_AUDIT_TABLES),(9,PRICE_AUDIT_TABLES),(10,OFFER_AUDIT_TABLES),(11,PURCHASE_REPLACEMENT_TABLES)):
+    for introduced,tables_added in ((2,ORG_TABLES),(3,REMINDER_TABLES),(4,VIEW_TABLES),(5,PLANNING_TABLES),(6,BUDGET_TABLES),(7,HISTORY_TABLES),(8,PURCHASE_AUDIT_TABLES),(9,PRICE_AUDIT_TABLES),(10,OFFER_AUDIT_TABLES),(11,PURCHASE_REPLACEMENT_TABLES),(12,VARIANT_AUDIT_TABLES)):
         if data['version']<introduced:
             missing |= tables_added
     if kind=='personal':
