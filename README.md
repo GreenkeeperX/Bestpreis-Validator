@@ -163,7 +163,7 @@ Unter **Einstellungen → Sicherung und Wiederherstellung** vollständige SQLite
 
 Max. 30 Sicherungs-/Kopiedateien und 128 MiB pro Datei; Snapshot-Verarbeitung mit 30-Sekunden-Prüfdeadline und einer prozessübergreifenden Dateisperre. Keine automatische Löschung; nur einzelne verwaltete Sicherungen mit ausdrücklicher Bestätigung entfernen; wiederhergestellte Kopien ausschließlich manuell bei gestoppter Kopie entfernen. Bestehende Migrationssicherungen bleiben separat. Der manuelle Wiederherstellungstest erstellt eine temporäre Kopie, prüft Integrität/Fremdschlüssel und vergleicht logische Inhalte; die Testkopie wird entfernt, letzter Teststatus lokal gespeichert. Nach 30 Tagen oder bei geänderter/entfernter geprüfter Sicherungsdatei fällig (Datei-Metadatenvergleich, keine kryptografische Überwachung im Hintergrund), noch kein automatischer Zeitplan. Kein Test einer kompletten Anwendungsinstallation. Getrennte versionierte Datenexporte/-importe und sichere Vorschau, externe Sicherung und reale Abnahme bleiben offen.
 
-Tests: `python3 tools/test_managed_backups.py`.
+Tests: `python3 tools/test_managed_backups.py`. CI 46096338600: 162 Python- und 5 Node-Tests je Matrixlauf erfolgreich.
 
 ## Datenschutz
 

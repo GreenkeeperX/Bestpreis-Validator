@@ -44,7 +44,7 @@ Standard-Hover-Karten zeigen nur tatsächlich vorhandene Daten (Bild, Preise, Ve
 ## Parallelisierte Entwicklung und Freigabe
 
 1. Nutzbare Grundanwendung: Wunschliste und manueller Preismanager mit Jetzt-Ansicht sind als lokale Vorschau vorhanden. Weiter vorrangig mit Vorhabenübersicht, Eingangsbereich, Quellenlinks, Priorität, Lebenszyklus, Aussortieren/Massenaktionen, Importen und Planung; Preisregeln/Angebotskorrekturen ergänzen. Detaillierte Recherche und technische Vergleiche optional später.
-2. Betriebssicherheit (P0): Sicherung und Restore-Grundlage vorhanden. Zentraler Web-Migrationspfad mit Vorab-Sicherung als Prototyp implementiert und synthetisch getestet. Reale Mehrprozess-/Updateabnahme, GUI-Restore, monatlicher Restore-Test, Sicherheitsprüfung, Installationsweg, LAN-Authentifizierung und Ressourcenmessungen bleiben offen. Bis zur Abnahme nur Testdaten verwenden.
+2. Betriebssicherheit (P0): Sicherung und Restore-Grundlage vorhanden. Zentraler Web-Migrationspfad mit Vorab-Sicherung als Prototyp implementiert und synthetisch getestet. GUI-Vollsicherung und Restore in separate Datei sowie manueller Wiederherstellungstest mit Fälligkeitsstatus vorhanden. Reale Mehrprozess-/Updateabnahme, getrennte Datenpakete, automatischer monatlicher Restore-Test, Sicherheitsprüfung, Installationsweg, LAN-Authentifizierung und Ressourcenmessungen bleiben offen. Bis zur Abnahme nur Testdaten verwenden.
 3. Automatische Datenbeschaffung (P0): zulässige Quellenproben, praktische Vorlagenvergleiche, unabhängiger Matching-/Extraktions-Holdout, Adapter, Abrufversuche und persistente Warteschlange. Kein automatischer Bestpreis ohne Beleg. Diese Arbeiten nicht durch weitere reine UI-Ausbaustufen verdrängen.
 
 ## Entwicklungspfad
