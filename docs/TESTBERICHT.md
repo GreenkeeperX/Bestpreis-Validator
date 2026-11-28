@@ -229,3 +229,7 @@ Etappe 27.7 (b68843f): drei neue Testmethoden für Pause/Wiederaufnahme, Ersatz 
 Etappe 27.7 Abschluss: CI 46148953501 und 46149008282 erfolgreich. Beide Joblogs des Code-Commits geprüft: 256 Python + 5 Node je Matrixlauf, 522 Ausführungen. R19 Angebotspause/-ersatz bestätigt.
 
 Etappe 27.8a (d57f2f5): drei zusätzliche Regressionstestmethoden für Ersatzkette, Summen/Restmenge/Schätzsnapshot, Wiederaufnahme-/Doppelzählungsschutz, Rollback bei Auditfehler, persönliche Paket-Rundreise, Sync-Trennung, beschädigte Verbindung, Migration 13→14 und Paket v10→v11, HTTP/CSRF/Bestätigung/Escaping. Historische Fixtures angepasst. Erwartet 259 Python + 5 Node je Matrixlauf; CI 46149196423 offen. Kein lokaler Projektlauf, keine praktische Browser-/Lastabnahme.
+
+Etappe 27.8a Abschluss: CI 46149196423 und 46149259822 erfolgreich. Beide Joblogs letzterer geprüft: 259 Python + 5 Node je Matrixlauf, 528 Ausführungen. Kauf-Ersatzbuchungen bestätigt.
+
+Etappe 27.8b (86ad197): drei weitere Regressionstestmethoden für gemeinsame Varianten, GTIN-Duplikatrollback, Ersatz ohne Preisübernahme, Ausschluss aus allen Preisberechnungen, Wiederaufnahme, unveränderte andere Vorhaben, Mutations-/Revisionsschutz, atomaren Rollback, persönliche Paket-Rundreise und Sync-Trennung, ungültige Historie, Migration 14→15 und Paket v11→v12, HTTP/CSRF/Bestätigung/Escaping. Historische Fixtures angepasst. Erwartet 262 Python + 5 Node je Matrixlauf; CI 46158803191 offen. Kein lokaler Projektlauf, keine praktische Browser-/Lastabnahme.
