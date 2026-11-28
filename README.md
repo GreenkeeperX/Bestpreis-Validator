@@ -188,3 +188,5 @@ Tests: `python3 tools/test_organization.py`. CI 46098030472: 179 Python- und 5 N
 ### Wiedervorlage (Entwicklungsbaustein)
 
 `python3 tools/review_reminders.py` prüft die Kalender- und Sichtungsregeln. Noch keine nutzbare Wiedervorlage oder einstellbare Sichtungsfrist in der Weboberfläche; Schema und Datenpakete unverändert.
+
+Persistenter Wiedervorlage-Baustein: Web-Schema 6 mit Vorab-Sicherung, Datenpakete v3 (v1/v2 lesbar), Termin/Audit/Sichtungsfrist in persönlichen Daten. Test: `python3 tools/test_reminder_store.py`. Noch keine Bedienoberfläche; CI ausstehend.

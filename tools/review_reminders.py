@@ -37,6 +37,85 @@ def review_due(reviewed_at, now, days=DEFAULT_REVIEW_DAYS):
     """Preserve existing strict elapsed-time boundary for personal reviews."""
     return reviewed_at is None or reviewed_at < now - review_days(days)*86400
 
+# Persistent web component, initialized only by the central migration.
+TABLES = {'wish_reminders', 'reminder_changes', 'reminder_preferences'}
+
+
+def init_reminders(db):
+    if not db.in_transaction:
+        raise ValueError('migration transaction required')
+    db.execute("""CREATE TABLE wish_reminders(
+        wish_id INTEGER PRIMARY KEY REFERENCES wishes(id),
+        due_date TEXT NOT NULL CHECK(length(due_date)=10))""")
+    db.execute("""CREATE TABLE reminder_changes(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        wish_id INTEGER NOT NULL REFERENCES wishes(id),
+        old_date TEXT CHECK(old_date IS NULL OR length(old_date)=10),
+        new_date TEXT CHECK(new_date IS NULL OR length(new_date)=10),
+        changed_at INTEGER NOT NULL CHECK(changed_at>=0),
+        CHECK(old_date IS NOT new_date))""")
+    db.execute('CREATE INDEX reminder_changes_wish ON reminder_changes(wish_id,id DESC)')
+    db.execute('CREATE INDEX wish_reminders_date ON wish_reminders(due_date,wish_id)')
+    db.execute("""CREATE TABLE reminder_preferences(
+        id INTEGER PRIMARY KEY CHECK(id=1),
+        review_days INTEGER NOT NULL CHECK(review_days BETWEEN 1 AND 3650))""")
+
+
+def get_review_days(db):
+    row = db.execute('SELECT review_days FROM reminder_preferences WHERE id=1').fetchone()
+    return review_days(row[0]) if row else DEFAULT_REVIEW_DAYS
+
+
+def set_review_days(db, days):
+    days = review_days(days)
+    with db:
+        db.execute("""INSERT INTO reminder_preferences VALUES(1,?)
+            ON CONFLICT(id) DO UPDATE SET review_days=excluded.review_days""", (days,))
+
+
+def set_reminder(db, wid, revision, value, *, now=None):
+    import time
+    if type(wid) is not int or wid <= 0 or type(revision) is not int or revision < 0:
+        raise ValueError('invalid wish selection')
+    parsed = parse_date(value)
+    new = parsed.isoformat() if parsed else None
+    now = int(time.time()) if now is None else now
+    if type(now) is not int or not 0 <= now <= 253402300799:
+        raise ValueError('invalid timestamp')
+    if db.in_transaction:
+        raise ValueError('unexpected transaction')
+    try:
+        db.execute('BEGIN IMMEDIATE')
+        row = db.execute('SELECT revision FROM wishes WHERE id=?', (wid,)).fetchone()
+        if row is None or row[0] != revision:
+            raise ValueError('wish missing or revision conflict')
+        row = db.execute('SELECT due_date FROM wish_reminders WHERE wish_id=?', (wid,)).fetchone()
+        old = row[0] if row else None
+        if old != new:
+            db.execute('UPDATE wishes SET revision=revision+1 WHERE id=?', (wid,))
+            if new is None:
+                db.execute('DELETE FROM wish_reminders WHERE wish_id=?', (wid,))
+            else:
+                db.execute("""INSERT INTO wish_reminders VALUES(?,?)
+                    ON CONFLICT(wish_id) DO UPDATE SET due_date=excluded.due_date""", (wid,new))
+            db.execute('INSERT INTO reminder_changes(wish_id,old_date,new_date,changed_at) VALUES(?,?,?,?)',
+                       (wid,old,new,now))
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+
+
+def inspect_reminders(db):
+    for (value,) in db.execute('SELECT due_date FROM wish_reminders'):
+        if parse_date(value) is None:
+            raise ValueError('empty reminder date')
+    for old,new in db.execute('SELECT old_date,new_date FROM reminder_changes'):
+        for value in (old,new):
+            if value is not None and parse_date(value) is None:
+                raise ValueError('empty audit date')
+    get_review_days(db)
+
 
 class Tests(unittest.TestCase):
     def test_calendar_boundary(self):

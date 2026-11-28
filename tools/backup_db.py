@@ -18,6 +18,7 @@ CHECK_TABLES = {'source_checks'}
 JOURNAL_TABLES = {'import_batches','import_entries'}
 CORRECTION_TABLES = {'source_changes'}
 ORGANIZATION_TABLES = {'organization_labels','wish_labels','organization_changes'}
+from review_reminders import TABLES as REMINDER_TABLES, inspect_reminders
 PRICE_TABLES = {'price_component','merchants','manual_offers','price_observations'}
 
 
@@ -45,6 +46,7 @@ def inspect(db):
         expected=REQUIRED | PRICE_TABLES | LIFECYCLE_TABLES | SOURCE_TABLES | WEB_TABLES | {'imported_links'}
         marker=[tuple(r) for r in db.execute('SELECT id,version FROM web_schema')]
         layouts={1:expected,2:expected | CHECK_TABLES,3:expected | CHECK_TABLES | JOURNAL_TABLES,4:expected | CHECK_TABLES | JOURNAL_TABLES | CORRECTION_TABLES,5:expected | CHECK_TABLES | JOURNAL_TABLES | CORRECTION_TABLES | ORGANIZATION_TABLES}
+        layouts[6]=layouts[5] | REMINDER_TABLES
         if version!=2 or len(marker)!=1 or marker[0][0]!=1 or marker[0][1] not in layouts or tables!=layouts[marker[0][1]]:
             raise ValueError('incomplete or unsupported web schema')
         if marker[0][1]>=3:
@@ -70,7 +72,9 @@ def inspect(db):
                     raise ValueError('invalid organization label')
             if db.execute('SELECT 1 FROM organization_labels GROUP BY kind HAVING count(*)>200 LIMIT 1').fetchone() or db.execute("SELECT 1 FROM wish_labels WHERE kind='tag' GROUP BY wish_id HAVING count(*)>20 LIMIT 1").fetchone():
                 raise ValueError('organization capacity exceeded')
-    elif tables & (CHECK_TABLES | JOURNAL_TABLES | CORRECTION_TABLES | ORGANIZATION_TABLES):
+        if marker[0][1]>=6:
+            inspect_reminders(db)
+    elif tables & (CHECK_TABLES | JOURNAL_TABLES | CORRECTION_TABLES | ORGANIZATION_TABLES | REMINDER_TABLES):
         raise ValueError('orphan web component')
     if [tuple(r) for r in db.execute('PRAGMA integrity_check')] != [('ok',)]:
         raise ValueError('integrity check failed')
