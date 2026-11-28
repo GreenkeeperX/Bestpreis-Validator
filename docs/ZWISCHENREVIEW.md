@@ -299,3 +299,19 @@ Keine Schema-/Paketversionsänderung, keine Reparatur vorhandener Daten, keine l
 | R36 | P1 | Reverse-Ankerprüfung für source_evidence fehlte; Restore eines überholten Remove-Audits konnte Snapshot-Inspect bestehen. Beide Invarianten ergänzt, bewusst keine Alternationspflicht für wiederholte Entfernung nach explizitem Reimport. |
 
 Prüftiefe: source_registry, source_corrections, backup_db, web_preview und betroffene Tests (Basis 2a05d68), gezielte Pfade, nicht vollständiger Dateireview. Historische Diagnosewerte werden nicht verändert. Netzblockade bis zur ausdrücklichen Altbestandsprüfung; tatsächlicher Korrekturpfad, Uhrsprünge auf Zielhardware, echte historische Daten und weitere Auditpfade offen. Keine Schemaänderung. CI ausstehend.
+
+## 28.1a – R03/R37
+
+| ID | Prio | Befund / Maßnahme |
+|---|---|---|
+| R03 | P1 | Erste Auslagerung von acht gemeinsamen Darstellungshilfen (web_common.py) und drei Einstellungsrenderern (web_settings.py) aus web_preview.py. Explizite Imports und kompatible Re-Exports, unveränderte Routen und HTTP-Mutationsgrenzen. Keine allgemeine Framework-/Shared-Core-Pflicht. |
+| R37 | P2 | Temporäre Sicherungsnamen waren im Betriebsstatus nicht sichtbar. Ausschließlich Namenszählung in Datenbankordner (ordnerweit) und eigenem Backupordner, ohne Inhalt/Folgen von Symlinks, ohne Löschung. Laufende Operationen nicht von Crashresten unterscheidbar; als solche bezeichnet. |
+| R35 | P1 | Einstellungsdarstellung verwendet eine einzige validierte SELECT-Ergebnismenge statt zwei zeitlich getrennten Reads. |
+
+| Datei | Basis | Prüftiefe | Status |
+|---|---|---|---|
+| web_common.py, web_settings.py | 5c86da1 | neue Modulgrenzen/Imports/übernommene Renderer, Regression für öffentliche Re-Exports | eingereicht, CI offen |
+| web_preview.py | 5c86da1 | gezielte Auslagerung, Kompatibilität der Handler | R03 teilweise; Gesamtmonolith offen |
+| managed_backups.py, source_registry.py, test_managed_backups.py, test_web_preview.py | 5c86da1 | temporäre Artefaktnamen, konsistenter Diagnose-Read, Regressionen | R37/R35 eingereicht |
+
+Weitere Fachrenderer und HTTP-Handler getrennt auslagern, Baseline vor Optimierungen, keine pauschale Performancezusage. Keine Schema-/Paketänderung, kein realer Browser-/Crash-Test, keine lokale Vollausführung.

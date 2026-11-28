@@ -105,6 +105,25 @@ def entries(root):
     return sorted(result,reverse=True)
 
 
+def temporary_artifact_counts(db_path):
+    """Names only, no reads, deletes or traversal into temporary directories.
+
+    Active snapshots and interrupted leftovers cannot be distinguished by
+    naming alone. The parent count covers the shared directory, not this DB
+    exclusively; managed-root count covers only this database's backup folder.
+    """
+    root=private_dir(db_path)
+    parent=Path(db_path).absolute().parent
+    def count(directory,pattern):
+        if directory is None:
+            return 0
+        with os.scandir(directory) as entries:
+            return sum(1 for entry in entries if pattern.fullmatch(entry.name))
+    snapshot_pattern=re.compile(r'\.bpv-[A-Za-z0-9_-]+\.sqlite(?:-wal|-shm|-journal)?')
+    managed_pattern=re.compile(r'(?:\.bpv-[A-Za-z0-9_-]+\.sqlite(?:-wal|-shm|-journal)?|\.restore-test-[A-Za-z0-9_-]+|\.test-[A-Za-z0-9_-]+)')
+    return count(parent,snapshot_pattern),count(root,managed_pattern)
+
+
 def new_name(kind):
     return kind+'-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+secrets.token_hex(8)+'.sqlite'
 

@@ -46,6 +46,24 @@ class Tests(unittest.TestCase):
     def add(self,title='SSD'):
         return self.post('/add',title=title,intent='must',research='research',target='110,99',notes='Test')
 
+    def test_extracted_ui_helpers_keep_public_entry_points(self):
+        import web_preview as web
+        import web_common as common
+        import web_settings as settings
+        for name in ('esc','price_input','price_text','options','page','money','source_link','signed_money'):
+            self.assertIs(getattr(web,name),getattr(common,name))
+        for name in ('settings_panel','backup_panel','package_panel'):
+            self.assertIs(getattr(web,name),getattr(settings,name))
+        self.assertEqual(common.esc('<script>'), '&lt;script&gt;')
+        self.assertEqual(common.price_input('12,34'),1234)
+        self.assertEqual(common.source_link('javascript:alert(1)','<unsafe>'),'&lt;unsafe&gt;')
+        status,_,body=self.request('GET','/settings')
+        self.assertEqual(status,200)
+        self.assertIn('Betriebsstatus und Quellen',body)
+        self.assertIn('Sicherung und Wiederherstellung',body)
+        self.assertIn('Getrennte Datenpakete (JSON)',body)
+        self.assertIn('name="csrf" value="'+self.csrf+'"',body)
+
     def test_add_edit_archive(self):
         self.assertEqual(self.add()[0],303)
         self.assertIn('110,99',self.request('GET','/')[2])

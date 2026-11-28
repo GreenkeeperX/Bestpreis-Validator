@@ -1,12 +1,10 @@
 """Local-only experimental web UI and URL/CSV import. No outbound requests."""
 import argparse
 import csv
-import html
 import re
 import secrets
 import sqlite3
 import shutil
-import shlex
 import threading
 import time
 from contextlib import closing
@@ -17,7 +15,9 @@ from urllib.parse import parse_qs, urlsplit, urlencode
 
 from store_v2 import update_wish
 from web_schema import open_web_db
-from source_registry import SOURCES, STATUSES, check_source, sample_summary, invalid_checks
+from source_registry import SOURCES, check_source, sample_summary
+from web_common import esc, price_input, price_text, options, page, money, source_link, signed_money
+from web_settings import backup_panel, package_panel, settings_panel
 from wish_store import add_wish
 from field_validation import BASE_TEXT_LIMITS, checked_text, stripped_text
 from source_links import checked_url, plan_import, import_rows, import_conflict
@@ -54,35 +54,6 @@ def parse_import(raw, mode, source):
     return parse_list(raw,mode,source)[0]
 
 
-def esc(x):
-    return html.escape(str(x),quote=True)
-
-
-def price_input(value):
-    value = value.strip().replace(',','.')
-    if not value:
-        return None
-    if not re.fullmatch(r'[0-9]{1,9}(?:\.[0-9]{1,2})?',value):
-        raise ValueError('Zielpreis als Eurobetrag eingeben, z. B. 499,99')
-    whole,_,fraction = value.partition('.')
-    return int(whole)*100+int((fraction+'00')[:2])
-
-
-def price_text(cents):
-    return '' if cents is None else f'{cents//100},{cents%100:02d}'
-
-
-def options(values, current):
-    return ''.join(f'<option value="{esc(k)}"'+(' selected' if k==current else '')+f'>{esc(v)}</option>' for k,v in values.items())
-
-
-def page(body):
-    return ('''<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bestpreis-Validator</title><style>
-:root{color-scheme:light dark;font:16px system-ui}body{max-width:65rem;margin:auto;padding:1rem}nav{display:flex;gap:1rem;flex-wrap:wrap}article,form.panel{border:1px solid #8886;border-radius:.6rem;padding:1rem;margin:1rem 0}label{display:block;margin:.6rem 0}input,select,textarea,button{font:inherit;max-width:100%;box-sizing:border-box;padding:.45rem}input[type=text],textarea{width:100%}textarea{min-height:5rem}button{cursor:pointer}small{opacity:.8}h2{font-size:1.2rem}a{overflow-wrap:anywhere}.line{display:flex;gap:.7rem;flex-wrap:wrap}.line>*{flex:1;min-width:9rem}p{overflow-wrap:anywhere}summary{cursor:pointer}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{padding:.5rem;text-align:left;border-bottom:1px solid #8884;vertical-align:top}th{white-space:nowrap}td.price{white-space:nowrap}.positive{color:#147c47}.negative{color:#b82e38}.review{color:#7950a5}.muted{opacity:.8}@media(prefers-color-scheme:dark){.positive{color:#79d6a1}.negative{color:#ff9299}.review{color:#c4a5ef}}.table-wrap details{min-width:12rem}.compact{font-size:.85rem} </style>
-<header><h1>Bestpreis-Validator</h1><nav><a href="/now">Jetzt</a><a href="/planning">Kaufplanung</a><a href="/">Vorhaben</a><a href="/?review=1">Zu erledigen</a><a href="/?archived=1">Archiv</a><a href="/import">Einlesen</a><a href="/settings">Einstellungen</a></nav><p><small>Lokaler Prototyp · Keine automatischen Preisabfragen</small></p></header>'''+body+'</html>').encode('utf-8')
-
-
 def wish_form(token,w=None):
     w = w or {}
     editing = 'id' in w
@@ -98,10 +69,6 @@ def wish_form(token,w=None):
         + ('<p><small>Archivierung und Reaktivierung über die Entscheidung unten.</small></p>' if editing else '')
         + '<button>Speichern</button></form>')
 
-
-
-def money(cents):
-    return 'unbekannt' if cents is None else price_text(cents)+' €'
 
 
 def price_panel(db,wid,token,target):
@@ -251,20 +218,6 @@ def observation_changes_page(db,q):
         if (label=='Zurück' and offset>0) or (label=='Weiter' and len(events)>50):
             body+=f'<a href="/observation-changes?wish_id={wid}&amp;id={oid}&amp;offset={off}">{label}</a> '
     return body
-
-
-def source_link(url,label):
-    try:
-        checked_url(url)
-    except ValueError:
-        return esc(label)
-    return f'<a href="{esc(url)}" target="_blank" rel="noopener noreferrer">{esc(label)}</a>'
-
-
-def signed_money(value):
-    if value is None:
-        return money(None)
-    return ('−' if value<0 else '+' if value>0 else '')+money(abs(value))
 
 
 def purchase_record_table(rows,token,*,detail=False):
@@ -783,89 +736,6 @@ def wish_table_rows(rows,params,details):
         }
         body+=''.join(cells[k] for k in columns if k!='title')+'</tr>'
     return body+'</tbody></table></div>'
-
-
-def backup_panel(path,token):
-    body='<details><summary>Sicherung und Wiederherstellung</summary><p>Vollständige private SQLite-Sicherung (unverschlüsselt), einschließlich Notizen, Preise, Import- und Korrekturjournale. Nur lokal, keine fremden Dateien hochladen. Wiederherstellen erzeugt eine separate Datei; die aktive Datenbank wird nie ersetzt.</p>'
-    hidden=f'<input type="hidden" name="csrf" value="{token}">'
-    def action(route,label,name=None,confirm=False):
-        extra='' if name is None else f'<input type="hidden" name="name" value="{esc(name)}">'
-        if confirm:
-            extra+='<label><input type="checkbox" name="confirm" value="1" required> Nur diese Sicherungsdatei endgültig entfernen</label>'
-        return f'<form method="post" action="{route}">{hidden}{extra}<button>{label}</button></form>'
-    try:
-        rows,receipt,current=backups.status(path)
-    except (OSError,ValueError):
-        return body+'<p>Sicherungsordner nicht verfügbar oder nicht privat (0700 erforderlich).</p></details>'
-    body+=action('/backup-create','Vollständige Sicherung erstellen')
-    body+=f'<p>{len(rows)}/{backups.MAX_FILES} Dateien · max. 128 MiB je Datei · keine automatische Löschung.</p>'
-    body+='<details><summary>Wiederherstellungstest (alle 30 Tage empfohlen)</summary>'
-    if receipt:
-        stamp=datetime.fromtimestamp(receipt['at'],timezone.utc).strftime('%d.%m.%Y %H:%M UTC')
-        body+=f'<p>Letzter Test: {stamp} · {"Bestanden" if receipt["status"]=="ok" else "Fehlgeschlagen"} · {esc(receipt["backup"])}</p>'
-    body+='<p>'+('Test aktuell.' if current else 'Test fällig oder noch nicht durchgeführt.')+' Manuell starten; noch keine automatische Zeitplanung. Testkopie wird anschließend entfernt.</p></details>'
-    for name,size,stamp,valid in rows[:backups.MAX_FILES]:
-        body+=f'<article><strong>{esc(name)}</strong>'
-        if not valid:
-            body+='<p>Datei ungültig oder nicht privat. Keine Aktion möglich.</p></article>'
-            continue
-        body+=f'<p>{size/1048576:.2f} MiB · {datetime.fromtimestamp(stamp,timezone.utc).strftime("%d.%m.%Y %H:%M UTC")}</p>'
-        if name.startswith('backup-'):
-            body+=action('/backup-download','Herunterladen',name)+action('/backup-restore','In separate Datei wiederherstellen',name)+action('/backup-test','Wiederherstellung testen',name)
-        else:
-            # No automatic switch. The shell example quotes the full local path.
-            restored=backups.private_dir(path)/name
-            cmd='python3 tools/web_preview.py --db '+shlex.quote(str(restored))+' --port 8789'
-            body+=f'<details><summary>Wiederhergestellte Kopie öffnen (manuell)</summary><p>Nur bei Bedarf aus dem Projektordner starten:</p><code>{esc(cmd)}</code></details>'
-        if name.startswith('backup-'):
-            body+='<details><summary>Sicherung entfernen</summary>'+action('/backup-forget','Sicherung entfernen',name,True)+'</details>'
-        else:
-            body+='<p><small>Kopie nur manuell bei gestoppter Kopie entfernen; möglicherweise anderweitig geöffnet.</small></p>'
-        body+='</article>'
-    return body+'</details>'
-
-
-def package_panel(token):
-    body='<details><summary>Getrennte Datenpakete (JSON)</summary><p>Private, unverschlüsselte Dateien. Persönlich: Vorhaben, manuelle Preise, Zuordnungen und Journale. Abgleich: abgeschlossene technische Quellenprüfungen; noch keine automatischen Preise. Wiederherstellung nur in separate Datei, nie in die aktive Datenbank. Max. 4 MiB pro Paket.</p>'
-    for kind,label in [('personal','Persönliche Daten'),('sync','Abgleichsdaten')]:
-        hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="kind" value="{kind}">'
-        body+=f'<h3>{label}</h3><form method="post" action="/package-export">{hidden}<button>JSON herunterladen</button></form>'
-        body+=f'<form method="post" action="/package-preview" enctype="multipart/form-data">{hidden}<label>JSON-Datei<input type="file" name="file" accept=".json" required></label><button>Wiederherstellung prüfen</button></form>'
-    return body+'</details>'
-
-
-def settings_panel(db,token,path):
-    invalid,invalid_count=invalid_checks(db)
-    rows={r['source_id']:r for r in db.execute('SELECT * FROM source_checks') if r['source_id'] not in invalid}
-    body='<h2>Einstellungen</h2><details open><summary>Betriebsstatus und Quellen</summary><p>Keine aktiven Live-Preisadapter. Verbindungstest nur auf ausdrücklichen Klick: feste öffentliche Hosts, DNS/TLS, HTTP HEAD ausschließlich am Referenzhost example.com. Keine Wunschdaten werden übertragen. Eine Prüfung gleichzeitig, mindestens 60 Sekunden Ruhezeit je Quelle.</p>'
-    if invalid_count:
-        body+=f'<p>{invalid_count} ungültige historische Quellenprüfungen. Keine neuen Verbindungstests, bis der Altbestand geprüft wurde. Vollsicherung weiterhin möglich.</p>'
-    body+='<div class="table-wrap"><table><thead><tr><th>Quelle</th><th>Rolle / Zugriff</th><th>Letzter Versuch</th><th>Letzter Verbindungserfolg</th><th>Test</th></tr></thead><tbody>'
-    for sid,source in SOURCES.items():
-        row=rows.get(sid)
-        status='Historischer Datensatz ungültig' if sid in invalid else STATUSES.get(row['status'],'Unbekannt') if row else 'Nicht getestet'
-        stamp=lambda v: datetime.fromtimestamp(v,timezone.utc).strftime('%d.%m.%Y %H:%M:%S UTC') if v is not None else '–'
-        label=source_link(source.url,source.name) if source.url else esc(source.name)
-        if source.alias:
-            label+=' · '+source_link(source.alias,'Alias')
-        body+=f'<tr><td>{label}</td><td>{esc(source.role)}<br><small>{esc(source.access)}</small></td><td>{esc(status)}'
-        if row:
-            body+=f'<br><small>{stamp(row["started_at"])} · {row["duration_ms"] if row["duration_ms"] is not None else "–"} ms'
-            if row['http_status'] is not None:
-                body+=f' · HTTP {row["http_status"]}'
-            body+=f'<br>Frühestens erneut: {stamp(row["next_at"])}</small>'
-        body+=f'</td><td>{stamp(row["last_success"]) if row else "–"}</td><td>'
-        if invalid_count and source.mode!='none':
-            body+='Altbestand prüfen'
-        elif source.mode!='none':
-            body+=f'<form method="post" action="/source-check"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="source_id" value="{sid}"><button>{"HTTP" if source.mode=="http" else "DNS/TLS"} prüfen</button></form>'
-        else:
-            body+='Nicht freigegeben'
-        body+='</td></tr>'
-    body+='</tbody></table></div><p>Verbindungserfolg ist kein Beleg für Listenimport, Preisgenauigkeit oder Nutzungsrechte. Gesicherte oder importierte Ergebnisse sind historische Prüfungen, keine aktuelle Bestätigung für dieses Gerät.</p></details>'
-    body+=f'<details><summary>Lokale HTML-Extraktionsprobe</summary><p>Nur freigegebene lokale Produktseiten-Auszüge ohne private Daten einfügen. Keine Netzabfrage, kein Speichern, kein bestätigter Preis.</p><form method="post" action="/source-sample"><input type="hidden" name="csrf" value="{token}"><label>HTML<textarea name="sample" required maxlength="50000"></textarea></label><button>Extraktion prüfen</button></form></details>'
-    body+=f'<details><summary>Persönliche Sichtungsfrist</summary><form method="post" action="/review-days"><input type="hidden" name="csrf" value="{token}"><label>Tage seit letzter persönlicher Sichtung<input type="number" name="days" min="1" max="3650" required value="{reminders.get_review_days(db)}"></label><button>Sichtungsfrist speichern</button></form><p>Keine automatische Benachrichtigung; ungesichtete Vorhaben bleiben sichtbar.</p></details>'
-    return body+backup_panel(path,token)+package_panel(token)
 
 
 class BoundedHTTPServer(ThreadingHTTPServer):

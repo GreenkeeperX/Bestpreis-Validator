@@ -174,10 +174,11 @@ def validate_stored_check(row):
         raise ValueError('invalid running diagnostic')
 
 
-def invalid_checks(db):
-    """Report counts/known source IDs only; never return corrupt field values."""
+def diagnostic_rows(db):
+    """Read valid display records and invalid counts from one statement."""
     known=set()
     count=0
+    valid={}
     for row in db.execute('SELECT source_id,status,started_at,finished_at,last_success,next_at,duration_ms,http_status FROM source_checks'):
         try:
             validate_stored_check(row)
@@ -185,6 +186,14 @@ def invalid_checks(db):
             count+=1
             if isinstance(row[0],str) and row[0] in SOURCES:
                 known.add(row[0])
+        else:
+            valid[row[0]]=row
+    return valid,known,count
+
+
+def invalid_checks(db):
+    """Report counts/known source IDs only; never return corrupt field values."""
+    _,known,count=diagnostic_rows(db)
     return known,count
 
 

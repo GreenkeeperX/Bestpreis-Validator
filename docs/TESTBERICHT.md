@@ -270,3 +270,5 @@ Etappe 27.9b.1: Übergabe-Head 09ed3e226d6fdabad2946dd533c404fb21470238, [CI 461
 27.9c.6 R34: drei neue Testmethoden für Abbruchsuffix/Zielbindung/Positionen und Snapshot-Ablehnung, kaputte Vorschauhashes ohne Mutation mit anschließendem Resume, seitenübergreifende Duplikate ohne Teilinsert. Erwartet 290 Python + 5 Node je Matrixlauf, CI ausstehend. Keine lokale Vollausführung/Praxisabnahme.
 
 27.9c.5/6 CI 46166757968 und 46166861430 bestätigt (287/290 Python + 5 Node je Matrixlauf), beide Joblogs je Lauf geprüft. 27.9c.7: drei neue Tests für ungültige historische Diagnosewerte/Settings/Netzblockade/Vollsicherung, rückwärts springende Uhr und abgelöste Lease, fehlenden Herkunftsanker und überholten Restore. Erwartet 293 Python + 5 Node je Matrixlauf; CI ausstehend. Uhrsprünge simuliert, kein realer Netzwerkabruf.
+
+28.1a: zwei neue Regressionstestmethoden für kompatible Re-Exports, HTML-/Preis-/URL-Hilfen, Einstellungen/CSRF und rein lesende temporäre Namenszählung (inkl. Symlink und Testverzeichnis). Erwartet 295 Python + 5 Node je Matrixlauf, CI ausstehend. Auslagerung soll bestehende HTTP-Tests unverändert bestehen; keine Browser-/Crash-/Ressourcenabnahme.

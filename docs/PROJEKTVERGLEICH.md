@@ -197,3 +197,5 @@ R33: Restore-Vergleiche nicht allein anhand SQL-Dump-Text, Zähler oder ungerahm
 R34: Bei paginierten persistenten Importen Zustandsautomaten und kontextbezogene Zuordnung zusätzlich zu SQLite-FKs prüfen; transiente Vorschauen strikt validieren und ohne Änderung der Nutzdaten neu erzeugbar halten. Für eShop-Kompass, VR-Navigator, Pokédex und Buch-Radar je nach Importarchitektur bewerten.
 
 R35/R36: historische Diagnosewerte vor Anzeige und Cool-down-Entscheidung prüfen; rückwärts springende Uhr und abgelöste Worker konservativ behandeln, keine stillschweigende Bereinigung. Reversible Zuordnungen auf vollständige Anker und unmittelbar vorangehende Undo-Referenzen prüfen, explizite Reimporte nicht mit Korruption verwechseln. Für Geschwisterprojekte eigenständig bewerten.
+
+28.1a: Monolith schrittweise entlang funktionaler Darstellungsgrenzen zerlegen, bisherige Schnittstellen per explizitem Re-Export erhalten und Regressionen vor weiteren Optimierungen nutzen. Für große UI-Dateien der Geschwisterprojekte unabhängig bewerten. Temporäre Backupnamen ohne Inhaltszugriff und automatische Löschung anzeigen; laufende Vorgänge nicht als verwaist behaupten.

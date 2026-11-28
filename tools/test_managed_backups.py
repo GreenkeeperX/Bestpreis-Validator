@@ -197,6 +197,29 @@ class Tests(unittest.TestCase):
             with closing(sqlite3.connect(root/name)) as saved:
                 self.assertEqual(saved.execute('SELECT title FROM wishes').fetchone()[0],'WAL')
 
+    def test_temporary_artifacts_reported_without_read_or_delete(self):
+        root,name=self.make()
+        parent_file=self.path.parent/'.bpv-interrupted.sqlite'
+        parent_file.write_bytes(b'old')
+        managed_file=root/'.test-interrupted'
+        managed_file.symlink_to(parent_file)
+        nested=root/'.restore-test-interrupted'
+        nested.mkdir()
+        (nested/'private.sqlite').write_bytes(b'keep')
+        ignored=root/'.other'
+        ignored.write_bytes(b'other')
+        self.assertEqual(backups.temporary_artifact_counts(self.path),(1,2))
+        status,_,body=self.request('GET','/settings')
+        self.assertEqual(status,200)
+        self.assertIn('Temporäre Sicherungsdateien prüfen',body)
+        self.assertIn('alle Datenbanken): 1 · eigener Sicherungsordner: 2',body)
+        self.assertNotIn('private.sqlite',body)
+        self.assertEqual(parent_file.read_bytes(),b'old')
+        self.assertTrue(managed_file.is_symlink())
+        self.assertEqual((nested/'private.sqlite').read_bytes(),b'keep')
+        self.assertEqual(ignored.read_bytes(),b'other')
+        self.assertTrue((root/name).exists())
+
     def test_backup_failure_does_not_publish(self):
         with patch('managed_backups.copy_checked',side_effect=OSError('disk full')):
             self.assertEqual(self.post('/backup-create')[0],400)
