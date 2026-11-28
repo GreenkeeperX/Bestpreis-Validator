@@ -5,6 +5,8 @@ import html
 import re
 import secrets
 import sqlite3
+import shutil
+import shlex
 from contextlib import closing
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,6 +24,7 @@ from browser_export import bookmarklet
 from collections import Counter
 import import_journal as journal
 import source_corrections as corrections
+import managed_backups as backups
 from wish_lifecycle import list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
 from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
 
@@ -228,7 +231,43 @@ def wish_table(db,rows,token,params):
     return body+'</tbody></table></div><p class="compact">¹ Niedrigster manuell erfasster vergleichbarer Preis einer hinterlegten Alternative, höchstens 24 Stunden alt; nicht live verifiziert. Variantenpreise in den Einzelheiten.</p>'
 
 
-def settings_panel(db,token):
+def backup_panel(path,token):
+    body='<details><summary>Sicherung und Wiederherstellung</summary><p>Vollständige private SQLite-Sicherung (unverschlüsselt), einschließlich Notizen, Preise, Import- und Korrekturjournale. Nur lokal, keine fremden Dateien hochladen. Wiederherstellen erzeugt eine separate Datei; die aktive Datenbank wird nie ersetzt.</p>'
+    hidden=f'<input type="hidden" name="csrf" value="{token}">'
+    def action(route,label,name=None,confirm=False):
+        extra='' if name is None else f'<input type="hidden" name="name" value="{esc(name)}">'
+        if confirm:
+            extra+='<label><input type="checkbox" name="confirm" value="1" required> Nur diese Sicherungs-/Kopiedatei endgültig entfernen</label>'
+        return f'<form method="post" action="{route}">{hidden}{extra}<button>{label}</button></form>'
+    try:
+        rows,receipt,current=backups.status(path)
+    except (OSError,ValueError):
+        return body+'<p>Sicherungsordner nicht verfügbar oder nicht privat (0700 erforderlich).</p></details>'
+    body+=action('/backup-create','Vollständige Sicherung erstellen')
+    body+=f'<p>{len(rows)}/{backups.MAX_FILES} Dateien · max. 128 MiB je Datei · keine automatische Löschung.</p>'
+    body+='<details><summary>Wiederherstellungstest (alle 30 Tage empfohlen)</summary>'
+    if receipt:
+        stamp=datetime.fromtimestamp(receipt['at'],timezone.utc).strftime('%d.%m.%Y %H:%M UTC')
+        body+=f'<p>Letzter Test: {stamp} · {"Bestanden" if receipt["status"]=="ok" else "Fehlgeschlagen"} · {esc(receipt["backup"])}</p>'
+    body+='<p>'+('Test aktuell.' if current else 'Test fällig oder noch nicht durchgeführt.')+' Manuell starten; noch keine automatische Zeitplanung. Testkopie wird anschließend entfernt.</p></details>'
+    for name,size,stamp,valid in rows[:backups.MAX_FILES]:
+        body+=f'<article><strong>{esc(name)}</strong>'
+        if not valid:
+            body+='<p>Datei ungültig oder nicht privat. Keine Aktion möglich.</p></article>'
+            continue
+        body+=f'<p>{size/1048576:.2f} MiB · {datetime.fromtimestamp(stamp,timezone.utc).strftime("%d.%m.%Y %H:%M UTC")}</p>'
+        if name.startswith('backup-'):
+            body+=action('/backup-download','Herunterladen',name)+action('/backup-restore','In separate Datei wiederherstellen',name)+action('/backup-test','Wiederherstellung testen',name)
+        else:
+            # No automatic switch. The shell example quotes the full local path.
+            restored=backups.private_dir(path)/name
+            cmd='python3 tools/web_preview.py --db '+shlex.quote(str(restored))+' --port 8789'
+            body+=f'<details><summary>Wiederhergestellte Kopie öffnen (manuell)</summary><p>Nur bei Bedarf aus dem Projektordner starten:</p><code>{esc(cmd)}</code></details>'
+        body+='<details><summary>Datei entfernen</summary>'+action('/backup-forget','Datei entfernen',name,True)+'</details></article>'
+    return body+'</details>'
+
+
+def settings_panel(db,token,path):
     rows={r['source_id']:r for r in db.execute('SELECT * FROM source_checks')}
     body='<h2>Einstellungen</h2><details open><summary>Betriebsstatus und Quellen</summary><p>Keine aktiven Live-Preisadapter. Verbindungstest nur auf ausdrücklichen Klick: feste öffentliche Hosts, DNS/TLS, HTTP HEAD ausschließlich am Referenzhost example.com. Keine Wunschdaten werden übertragen. Eine Prüfung gleichzeitig, mindestens 60 Sekunden Ruhezeit je Quelle.</p>'
     body+='<div class="table-wrap"><table><thead><tr><th>Quelle</th><th>Rolle / Zugriff</th><th>Letzter Versuch</th><th>Letzter Verbindungserfolg</th><th>Test</th></tr></thead><tbody>'
@@ -253,7 +292,7 @@ def settings_panel(db,token):
         body+='</td></tr>'
     body+='</tbody></table></div><p>Verbindungserfolg ist kein Beleg für Listenimport, Preisgenauigkeit oder Nutzungsrechte.</p></details>'
     body+=f'<details><summary>Lokale HTML-Extraktionsprobe</summary><p>Nur freigegebene lokale Produktseiten-Auszüge ohne private Daten einfügen. Keine Netzabfrage, kein Speichern, kein bestätigter Preis.</p><form method="post" action="/source-sample"><input type="hidden" name="csrf" value="{token}"><label>HTML<textarea name="sample" required maxlength="50000"></textarea></label><button>Extraktion prüfen</button></form></details>'
-    return body
+    return body+backup_panel(path,token)
 
 
 def make_server(path,port=0):
@@ -374,7 +413,7 @@ def make_server(path,port=0):
                 q=parse_qs(p.query)
                 with closing(open_web_db(path)) as db:
                     if p.path=='/settings':
-                        return self.reply(settings_panel(db,token))
+                        return self.reply(settings_panel(db,token,path))
                     if p.path=='/now':
                         offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
                         intent=q.get('intent',[''])[0]
@@ -476,6 +515,42 @@ def make_server(path,port=0):
                     return self.reply('Ungültiges Formularformat',400)
                 if not secrets.compare_digest(f.get('csrf','').encode('utf-8'),token.encode('ascii')):
                     return self.reply('Ungültige Formularfreigabe',403)
+                if self.path in ('/backup-create','/backup-download','/backup-restore','/backup-test','/backup-forget'):
+                    # No user-supplied filesystem path; selected IDs are validated in the manager.
+                    try:
+                        if self.path=='/backup-create':
+                            name=backups.create_backup(path)
+                            return self.reply(f'<h2>Sicherung erstellt</h2><p>{esc(name)}</p><a href="/settings">Einstellungen</a>')
+                        if self.path=='/backup-download':
+                            with backups.download(path,f['name']) as (stream,size):
+                                self.send_response(200)
+                                self.send_header('Content-Type','application/octet-stream')
+                                self.send_header('Content-Disposition',f'attachment; filename="{f["name"]}"')
+                                self.send_header('Content-Length',str(size))
+                                self.send_header('Cache-Control','no-store')
+                                self.send_header('X-Content-Type-Options','nosniff')
+                                self.send_header('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'")
+                                self.send_header('Referrer-Policy','no-referrer')
+                                self.end_headers()
+                                try:
+                                    shutil.copyfileobj(stream,self.wfile,length=65536)
+                                except OSError:
+                                    pass  # Interrupted download; never change the backup.
+                            return
+                        if self.path=='/backup-restore':
+                            name=backups.restore_copy(path,f['name'])
+                            return self.reply(f'<h2>Wiederhergestellte Kopie erstellt</h2><p>{esc(name)}. Aktive Datenbank unverändert.</p><a href="/settings">Einstellungen</a>')
+                        if self.path=='/backup-test':
+                            ok=backups.test_restore(path,f['name'])
+                            return self.reply('<h2>Wiederherstellungstest '+('bestanden' if ok else 'fehlgeschlagen')+'</h2><p>Aktive Datenbank unverändert.</p><a href="/settings">Einstellungen</a>',200 if ok else 400)
+                        if f.get('confirm')!='1':
+                            raise ValueError('confirmation missing')
+                        backups.forget(path,f['name'])
+                        return self.redirect('/settings')
+                    except backups.BusyError:
+                        return self.reply('Andere Sicherungsaktion läuft bereits.',409)
+                    except (OSError,ValueError,sqlite3.Error,KeyError):
+                        return self.reply('Sicherungsaktion abgebrochen. Bitte privaten Ordner, Dateilimit, freien Speicher und gewählte Datei prüfen. <a href="/settings">Einstellungen</a>',400)
                 with closing(open_web_db(path)) as db:
                     if self.path=='/source-check':
                         state=check_source(db,f['source_id'])

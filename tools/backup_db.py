@@ -6,6 +6,7 @@ import argparse
 import os
 import sqlite3
 import tempfile
+import time
 from contextlib import closing
 from pathlib import Path
 
@@ -70,7 +71,7 @@ def inspect(db):
     return version
 
 
-def snapshot(source, destination):
+def snapshot(source, destination, *, max_bytes=None, timeout=None):
     source, destination = Path(source).resolve(strict=True), Path(destination).absolute()
     if not source.is_file():
         raise ValueError('source is not a file')
@@ -81,11 +82,32 @@ def snapshot(source, destination):
     fd, name = tempfile.mkstemp(prefix='.bpv-',suffix='.sqlite',dir=destination.parent)
     os.close(fd)
     try:
-        with closing(sqlite3.connect(source.as_uri()+'?mode=ro',uri=True)) as src:
+        deadline=None if timeout is None else time.monotonic()+timeout
+        def expired():
+            return deadline is not None and time.monotonic()>=deadline
+        def progress(status,remaining,total):
+            if expired():
+                raise TimeoutError('snapshot time limit')
+            if max_bytes is not None and total*page_size>max_bytes:
+                raise ValueError('snapshot size limit')
+        with closing(sqlite3.connect(source.as_uri()+'?mode=ro',uri=True,timeout=5)) as src:
+            src.execute('PRAGMA trusted_schema=OFF')
+            src.set_progress_handler(lambda: int(expired()),1000)
+            # A single read snapshot for the preflight and backup, including WAL.
+            src.execute('BEGIN')
+            page_size=src.execute('PRAGMA page_size').fetchone()[0]
+            if max_bytes is not None and src.execute('PRAGMA page_count').fetchone()[0]*page_size>max_bytes:
+                raise ValueError('snapshot size limit')
             inspect(src)
-            with closing(sqlite3.connect(name)) as dst:
-                src.backup(dst)
+            with closing(sqlite3.connect(name,timeout=5)) as dst:
+                dst.execute('PRAGMA trusted_schema=OFF')
+                dst.set_progress_handler(lambda: int(expired()),1000)
+                src.backup(dst,pages=128,progress=progress,sleep=0.05)
                 inspect(dst)
+        if expired():
+            raise TimeoutError('snapshot time limit')
+        if max_bytes is not None and os.stat(name).st_size>max_bytes:
+            raise ValueError('snapshot size limit')
         with open(name,'rb') as f:
             os.fsync(f.fileno())
         # Atomic no-overwrite publish (same filesystem, Linux).

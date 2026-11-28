@@ -40,3 +40,4 @@ jobs:
       - run: node --test tools/test_browser_export.js
       - run: python tools/test_import_journal.py
       - run: python tools/test_source_corrections.py
+      - run: python tools/test_managed_backups.py

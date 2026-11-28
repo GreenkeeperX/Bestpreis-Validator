@@ -1,0 +1,144 @@
+"""Local UI backups, streaming download, copy-only restore, manual restore test."""
+import http.client
+import os
+import sqlite3
+import stat
+import unittest
+from contextlib import closing
+from unittest.mock import patch
+from urllib.parse import urlencode
+
+import test_web_preview
+import managed_backups as backups
+from backup_db import inspect,snapshot
+from web_preview import open_web_db
+from source_links import import_rows
+
+Base=test_web_preview.Tests
+
+
+class Tests(unittest.TestCase):
+    setUp=Base.setUp
+    request=Base.request
+    post=Base.post
+    add=Base.add
+
+    def make(self):
+        self.assertEqual(self.post('/backup-create')[0],200)
+        root=backups.private_dir(self.path)
+        return root,next(root.glob('backup-*.sqlite')).name
+
+    def test_settings_and_private_directory(self):
+        self.assertIn('Sicherung und Wiederherstellung',self.request('GET','/settings')[2])
+        self.assertIsNone(backups.private_dir(self.path))
+        self.add('Original')
+        root,name=self.make()
+        self.assertEqual(stat.S_IMODE(root.stat().st_mode),0o700)
+        self.assertEqual(stat.S_IMODE((root/name).stat().st_mode),0o600)
+        self.assertIn(name,self.request('GET','/settings')[2])
+        with closing(sqlite3.connect(root/name)) as db:
+            self.assertEqual(inspect(db),2)
+            self.assertEqual(db.execute('SELECT title FROM wishes').fetchone()[0],'Original')
+
+    def test_download_binary_and_post_only(self):
+        root,name=self.make()
+        self.assertEqual(self.request('GET','/backup-download?name='+name)[0],404)
+        c=http.client.HTTPConnection('127.0.0.1',self.server.server_port,timeout=5)
+        try:
+            c.request('POST','/backup-download',urlencode({'csrf':self.csrf,'name':name}),{'Content-Type':'application/x-www-form-urlencoded'})
+            response=c.getresponse()
+            self.assertEqual(response.status,200)
+            self.assertIn('attachment',response.getheader('Content-Disposition'))
+            self.assertEqual(response.getheader('Cache-Control'),'no-store')
+            self.assertEqual(response.read(),(root/name).read_bytes())
+        finally:
+            c.close()
+
+    def test_restore_copy_preserves_live_data(self):
+        self.add('Old')
+        root,name=self.make()
+        self.add('New')
+        self.assertEqual(self.post('/backup-restore',name=name)[0],200)
+        restored,=root.glob('restore-*.sqlite')
+        with closing(open_web_db(restored)) as db:
+            self.assertEqual([r[0] for r in db.execute('SELECT title FROM wishes')],['Old'])
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],2)
+        self.assertIn('--port 8789',self.request('GET','/settings')[2])
+
+    def test_restore_test_persistence_and_due(self):
+        self.add()
+        root,name=self.make()
+        self.assertEqual(self.post('/backup-test',name=name)[0],200)
+        self.assertEqual(list(root.glob('.restore-test-*')),[])
+        rows,receipt,current=backups.status(self.path)
+        self.assertTrue(current)
+        self.assertEqual(receipt['status'],'ok')
+        self.assertFalse(backups.status(self.path,now=receipt['at']+backups.MONTH)[2])
+        self.assertIn('Test aktuell',self.request('GET','/settings')[2])
+        self.assertEqual(self.post('/backup-forget',name=name,confirm='1')[0],303)
+        self.assertFalse(backups.status(self.path)[2])
+
+    def test_failed_restore_test_recorded(self):
+        root,name=self.make()
+        with patch('managed_backups.logical_digest',side_effect=[b'a',b'b']):
+            self.assertEqual(self.post('/backup-test',name=name)[0],400)
+        self.assertEqual(backups.status(self.path)[1]['status'],'failed')
+        self.assertFalse(backups.status(self.path)[2])
+        self.assertEqual(list(root.glob('.restore-test-*')),[])
+
+    def test_path_csrf_and_explicit_delete(self):
+        root,name=self.make()
+        for route in ('/backup-download','/backup-restore','/backup-test','/backup-forget'):
+            self.assertEqual(self.post(route,name='../'+self.path.name,confirm='1')[0],400)
+            self.assertEqual(self.request('POST',route,{'csrf':'bad','name':name})[0],403)
+        self.assertEqual(self.post('/backup-forget',name=name)[0],400)
+        self.assertTrue((root/name).exists())
+        self.assertEqual(self.post('/backup-forget',name=name,confirm='1')[0],303)
+        self.assertTrue(self.path.exists())
+        self.assertFalse((root/name).exists())
+
+    def test_symlinks_and_permissions_rejected(self):
+        root,name=self.make()
+        other=root/backups.new_name('backup')
+        other.symlink_to(self.path)
+        self.assertEqual(self.post('/backup-restore',name=other.name)[0],400)
+        self.assertEqual(self.post('/backup-forget',name=other.name,confirm='1')[0],400)
+        os.chmod(root/name,0o644)
+        self.assertEqual(self.post('/backup-download',name=name)[0],400)
+        os.chmod(root,0o755)
+        self.assertEqual(self.post('/backup-create')[0],400)
+        os.chmod(root,0o700)
+
+    def test_lock_and_capacity(self):
+        root,name=self.make()
+        with backups.locked(self.path):
+            self.assertEqual(self.post('/backup-create')[0],409)
+        with patch('managed_backups.MAX_FILES',1):
+            self.assertEqual(self.post('/backup-create')[0],400)
+            self.assertEqual(self.post('/backup-restore',name=name)[0],400)
+        self.assertEqual(len(list(root.glob('*.sqlite'))),1)
+
+    def test_snapshot_size_and_wal(self):
+        target=self.path.with_name('limited.sqlite')
+        with self.assertRaises(ValueError):
+            snapshot(self.path,target,max_bytes=1,timeout=10)
+        self.assertFalse(target.exists())
+        with closing(open_web_db(self.path)) as db:
+            db.execute('PRAGMA journal_mode=WAL')
+            db.execute('PRAGMA wal_autocheckpoint=0')
+            import_rows(db,[('https://shop.example/a','WAL','List')])
+            root,name=self.make()
+            with closing(sqlite3.connect(root/name)) as saved:
+                self.assertEqual(saved.execute('SELECT title FROM wishes').fetchone()[0],'WAL')
+
+    def test_backup_failure_does_not_publish(self):
+        with patch('managed_backups.copy_checked',side_effect=OSError('disk full')):
+            self.assertEqual(self.post('/backup-create')[0],400)
+        root=backups.private_dir(self.path)
+        self.assertEqual(list(root.glob('*.sqlite')),[])
+        self.assertTrue(self.path.exists())
+
+
+if __name__=='__main__':
+    unittest.main(defaultTest='Tests')

@@ -4,7 +4,7 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 
 ## Produktfokus und nächste Freigabe (P0)
 
-Stand nach Etappe 16: nächster arbeitsfähiger Meilenstein ist die manuelle Kaufzentrale auf einer abgesicherten lokalen Testkopie. Import-Grundpfad (inkl. Browserexport/Journal) vorhanden; reversible Herkunftsbelege und protokollierte Web-Archivaktionen umgesetzt; nächste Reihenfolge: GUI-Sicherung/Restore, Kategorien/Kaufprojekte und Budget/Übersicht, Sammelverbindungstest/Protokoll; echte Portalproben und Abgleichqueue parallel, danach automatisierte Preise und Deal-/Sparvorteile. Keine produktive Freigabe vor realer Abnahme. Bestehende Detailaufgaben unten bleiben maßgeblich; erledigte Teilschritte von offenen Resten trennen.
+Stand nach Etappe 17: nächster arbeitsfähiger Meilenstein ist die manuelle Kaufzentrale auf einer abgesicherten lokalen Testkopie. Import-Grundpfad (inkl. Browserexport/Journal) vorhanden; reversible Herkunftsbelege und protokollierte Web-Archivaktionen umgesetzt; GUI-Vollsicherung/Restore in neue Datei als Prototyp umgesetzt; nächste Reihenfolge: getrennte Datenexporte, Kategorien/Kaufprojekte und Budget/Übersicht, Sammelverbindungstest/Protokoll; echte Portalproben und Abgleichqueue parallel, danach automatisierte Preise und Deal-/Sparvorteile. Keine produktive Freigabe vor realer Abnahme. Bestehende Detailaufgaben unten bleiben maßgeblich; erledigte Teilschritte von offenen Resten trennen.
 
 Aktualisierte Freigabereihenfolge (parallele Stränge, keine zweite Aufgabenliste): 1. zentrale Vorhaben und echte Listenimporte; 2. Daten-/Betriebssicherheit; 3. externe Quellen und Preisabgleich; 4. Organisation/Planung; 5. Händler-/Deal-/Sparoptimierung (P1, Preis- und Bedingungsmodell früh P0); 6. Komfort/Details (P1/P2); 7. Sicherheits-, Ressourcen- und UI-Abnahme vor produktiver Nutzung (P0). Google Shopping dient Händlerentdeckung, mydealz der gezielten Deal-Suche; Cashback Optimizer (eigene Domain und Alias), TopCashback/Shoop und offizielle Gutscheinquellen priorisiert, PAYBACK/Corporate Benefits optional, CHECK24 nachrangig. Keine Pflichtabos, keine unbestätigten Effektivpreise als Bestpreis, keine Gutschein-Spam-Quellen. Detailaufgaben in den Abschnitten unten.
 
@@ -142,7 +142,8 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 
 ## 0.9 – Komfort und Betrieb (P1)
 - [ ] Browser-Erweiterung, PWA, optionale Benachrichtigungen.
-- [ ] Monatlicher automatisierter Wiederherstellungstest und kompakter Betriebsstatus in Einstellungen; manuelle CLI-Sicherung vorhanden.
+- [x] Manueller GUI-Wiederherstellungstest mit gespeichertem Ergebnis und 30-Tage-Fälligkeitsstatus.
+- [ ] Monatlicher automatisierter Wiederherstellungstest, unabhängige externe Sicherung.
 
 ## 1.0 – Stabilisierung (P0)
 - [ ] Reale und synthetische Bestände, Migrationen, Ausfälle, Sicherheit, Langzeittests.
@@ -177,7 +178,8 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [x] Etappe A3a (P0, experimentell): festes Quellenregister (inkl. Cashback/Deals, Alias), einklappbare Einstellungen, manuell ausgelöste DNS/TLS-Diagnose für feste öffentliche Hosts und HTTP HEAD am Referenzhost, persistenter letzter Versuch/Verbindungserfolg, globale Laufbegrenzung/Ruhezeit, lokale Extraktionsprobe ohne Preisübernahme. Web-Schema 1→2 mit Vorab-Sicherung; neun synthetische Tests, CI 46092029988 erfolgreich: 118 Tests je Python-Version.
 - [ ] Etappe A3b (P0): tatsächliche zulässige Listen-/Produktproben je Geizhals/Idealo/Amazon, HTTP-/Extraktionsadapter mit Quellenfreigabe; Test aller aktiven Quellen, Laufübersicht/Verlaufsprotokoll, Queue/Abgleich. TLS-Erfolg ist keine Adapterfreigabe.
 - [x] Etappe B1 (P0, experimentell): einheitlicher transaktionaler Web-Schema-Einstieg mit zentralem Versionsmarker (Basis-v2 beibehalten), automatischer Vorab-Sicherung bei v1/v2-Beständen, Ablehnung unbekannter/unvollständiger Komponenten und restriktiven Rechten für neue DB/Sicherungen. Neun Regressionstests (inkl. WAL, konkurrierende Verbindungen, Fehler/Rollback); CI 46091668561 erfolgreich, 109 Tests je Python-Version.
-- [ ] Etappe B2 (P0): GUI-Sicherung/Restore mit getrennten persönlichen und Abgleichsdaten, Mehrprozess- und reale Migrationsabnahme, Update-/Restore-Bedienung. Keine Produktionsfreigabe ohne diese Abnahme.
+- [x] Etappe B2a (P0, experimentell): vollständige lokale SQLite-Sicherung im privaten Ordner, Download, Wiederherstellen in neue Datei ohne Wechsel der aktiven DB, explizite Dateientfernung, manueller Restore-Test mit logischem Vergleich und 30-Tage-Status. 128 MiB/Datei, max. 30 Dateien, übergreifende Dateisperre, begrenzte Snapshot-Verarbeitung; zehn Regressionstests ergänzt.
+- [ ] Etappe B2b (P0): versionierte getrennte persönliche/Abgleichsdatenexporte und sichere Importvorschau mit Konfliktstrategie; keine fremden SQLite-Dateien als aktive DB. Automatischer monatlicher Restore-Test, externe Sicherung, realer Mehrprozess-/Update-/Restore- und Browser-Abnahmetest. Keine Produktionsfreigabe ohne diese Abnahme.
 - [ ] Nächste Etappe C (P0): Gruppierung, Kategorie/Projekt, gespeicherte Zustände, Massenaktionsvorschau, Planung/Budget; anschließend Angebotskorrekturen und weitere Preisverwaltung. Keine Detailrecherche als Blocker.
 - [ ] Unabhängiger Matching-Testbestand, externe Adaptervergleichsmessungen und zulässige Live-Quellenproben parallel fortführen.
 

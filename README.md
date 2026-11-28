@@ -61,7 +61,7 @@ In den Einzelheiten eines Kaufwunsches unter **Produktalternativen und Angebote*
 2. Pro Variante Händlerangebot mit Produkt-URL und Zustand anlegen.
 3. Artikelpreis, Versand, Verfügbarkeit und Rabattbedingungen als neue Beobachtung erfassen. Leere Preise bleiben unbekannt; Versand 0 nur bei tatsächlich kostenlosem Versand.
 
-Der manuelle Bestpreis wird je Variante aus der letzten Beobachtung jedes Angebots berechnet (maximal 24 Stunden alt, EUR, Neuware, verfügbar, keine Bedingungen, beide Preisbestandteile bekannt). Das historische Tief nutzt vergleichbare vergangene Beobachtungen, auch wenn das Angebot inzwischen nicht mehr verfügbar ist. Die letzten 30 Beobachtungen je Angebot und Zielpreisabstand sind in den Details sichtbar. Alle Angaben sind manuell, nicht live verifiziert. Keine automatische Zusammenführung von Produkten oder Händleridentitäten. Preisbeobachtungen sind noch nicht korrigierbar; weiter nur Testdaten verwenden. Die Preistabellen haben einen validierten Komponentenmarker und werden im zentralen Web-Migrationspfad initialisiert; GUI-Restore und reale Abnahme bleiben offen.
+Der manuelle Bestpreis wird je Variante aus der letzten Beobachtung jedes Angebots berechnet (maximal 24 Stunden alt, EUR, Neuware, verfügbar, keine Bedingungen, beide Preisbestandteile bekannt). Das historische Tief nutzt vergleichbare vergangene Beobachtungen, auch wenn das Angebot inzwischen nicht mehr verfügbar ist. Die letzten 30 Beobachtungen je Angebot und Zielpreisabstand sind in den Details sichtbar. Alle Angaben sind manuell, nicht live verifiziert. Keine automatische Zusammenführung von Produkten oder Händleridentitäten. Preisbeobachtungen sind noch nicht korrigierbar; weiter nur Testdaten verwenden. Die Preistabellen haben einen validierten Komponentenmarker und werden im zentralen Web-Migrationspfad initialisiert; GUI-Restore in neue Datei als Prototyp vorhanden; reale Abnahme bleibt offen.
 
 Tests: `python3 tools/test_manual_prices.py`.
 
@@ -95,7 +95,7 @@ Die Vorhabenansicht zeigt eine kompakte Tabelle. Klick auf Spaltenkopf sortiert 
 
 Unter **Zu erledigen** stehen aktive Vorhaben ohne persönliche Sichtung oder mit einer Sichtung vor mehr als 180 Tagen (vorläufige feste Frist). In den Einzelheiten Priorität und Entscheidung speichern. Behalten, Zurückstellen, Verwerfen, Erledigt, Archivieren und Reaktivieren sind getrennte Aktionen; keine Löschung. Massenentscheidung über ausdrücklich angekreuzte Einträge der sichtbaren Seite (maximal 50); bei einem Revisionskonflikt wird die gesamte Aktion abgebrochen. Archiv zeigt auch zurückgestellte, verworfene und erledigte Vorhaben; Jetzt nur aktive, nicht archivierte. Identischer URL-Wiederimport ändert keine Entscheidung.
 
-Neue additive versionierte Lebenszyklus-Tabellen; ältere v2-Bestände bleiben erhalten, ohne eine erfundene persönliche Sichtung. Backup-Werkzeug prüft auch diese Komponenten. Zentraler Web-Migrationspfad und automatische Vorab-Sicherung vorhanden; reale und Mehrprozess-Abnahme offen. Vorhandener Archiv-Haken in der Bearbeitungsmaske ist ein alter Weg und protokolliert nicht wie die neuen Entscheidungen; zum Reaktivieren nichtaktiver Vorhaben die explizite Entscheidung verwenden. Weiter nur Testdaten/Kopien verwenden.
+Neue additive versionierte Lebenszyklus-Tabellen; ältere v2-Bestände bleiben erhalten, ohne eine erfundene persönliche Sichtung. Backup-Werkzeug prüft auch diese Komponenten. Zentraler Web-Migrationspfad und automatische Vorab-Sicherung vorhanden; reale und Mehrprozess-Abnahme offen. Archivierung und Reaktivierung ausschließlich über explizite protokollierte Web-Entscheidungen; Bearbeiten erhält Archivstatus. Weiter nur Testdaten/Kopien verwenden.
 
 Tests: `python3 tools/test_lifecycle.py`.
 
@@ -123,7 +123,7 @@ Tests: `python3 tools/test_list_import.py`, `python3 tools/test_portal_import.py
 
 Die lokale Webvorschau benutzt jetzt einen gemeinsamen Migrationspfad: Basis-v1/v2, Import, Preise, Lebenszyklus und Quellen werden in einer SQLite-Transaktion migriert. Die Basis bleibt bei user_version=2; der Web-Versionsmarker web_schema=4 kennzeichnet die zusammenhängende Webmigration. Bei einer bestehenden unterstützten Datenbank mit älterem oder ohne diesen Marker entsteht vor Änderungen eine geprüfte SQLite-Sicherung neben der Datenbank: DATEINAME.pre-migration-<Zufall>.sqlite (Dateirechte 0600). Bei Sicherungs-/Migrationsfehlern bricht die Initialisierung ab; die Transaktion wird zurückgerollt. Bestehende unvollständige oder unbekannte Komponenten werden nicht stillschweigend neu angelegt. Neue Web-DBs werden mit 0600 angelegt; bestehende Dateirechte bleiben unverändert. Kein Rückwärtskompatibilitätsversprechen für alte Programme, diese vor Update beenden. Nur vertrauenswürdige lokale Dateien/Testdaten; Migrationen über eigenständige alte CLI-Prototypen nutzen den Web-Schutz nicht.
 
-Wiederherstellung weiterhin in eine **neue** Datei über backup_db.py bei gestoppter Anwendung; keine GUI-Wiederherstellung, kein automatischer Restore-Test und keine automatische Löschung der Vorab-Sicherungen. Reale Migrations-/Mehrprozessabnahme weiterhin offen.
+Wiederherstellung in eine **neue** Datei über backup_db.py bei gestoppter Anwendung oder GUI für eigene verwaltete Sicherungen (siehe unten); kein automatischer Restore-Test und keine automatische Löschung der Vorab-Sicherungen. Reale Migrations-/Mehrprozessabnahme weiterhin offen.
 
 Tests: `python3 tools/test_web_schema.py`.
 
@@ -156,6 +156,14 @@ Unter **Vorhaben → Quellenlinks und Herkunft → Zuordnung korrigieren** einen
 Archivierung und Reaktivierung ausschließlich über **Entscheidung** (auch Massenaktionen), nicht über das Bearbeitungsformular. Bearbeitung ändert den Archivstatus nicht. Alte eigenständige CLI bleibt separat. Kein Undo kompletter Importe oder Lebenszyklusentscheidungen.
 
 Tests: `python3 tools/test_source_corrections.py`. CI 46094953744: 151 Python- und 5 Node-Tests je Matrixlauf erfolgreich.
+
+### Sicherung und Wiederherstellung in den Einstellungen (experimentell, Linux)
+
+Unter **Einstellungen → Sicherung und Wiederherstellung** vollständige SQLite-Sicherung erstellen, herunterladen, in eine separate Datei wiederherstellen oder manuell testen. Der private Ordner neben der aktiven DB heißt DATEINAME.backups (0700), Dateien 0600; keine frei eingebbaren Dateipfade, keine fremden SQLite-Uploads, kein automatischer Wechsel der aktiven Datenbank. Es wird ausschließlich aus eigenen verwalteten Sicherungen wiederhergestellt. Zum separaten Start einer wiederhergestellten Kopie den angezeigten Terminalbefehl aus dem Projektordner verwenden; der bisherige Bestand bleibt unverändert. Keine Sicherung enthält Verschlüsselung; Kopien/Downloads privat und getrennt vom Repo aufbewahren. Betrieb setzt ein vertrauenswürdiges lokales Linux-Datenverzeichnis und einen einzelnen berechtigten OS-Nutzer voraus.
+
+Max. 30 Sicherungs-/Kopiedateien und 128 MiB pro Datei; Snapshot-Verarbeitung mit 30-Sekunden-Prüfdeadline und einer prozessübergreifenden Dateisperre. Keine automatische Löschung; nur einzelne verwaltete Dateien mit ausdrücklicher Bestätigung entfernen. Bestehende Migrationssicherungen bleiben separat. Der manuelle Wiederherstellungstest erstellt eine temporäre Kopie, prüft Integrität/Fremdschlüssel und vergleicht logische Inhalte; die Testkopie wird entfernt, letzter Teststatus lokal gespeichert. Nach 30 Tagen fällig, noch kein automatischer Zeitplan. Kein Test einer kompletten Anwendungsinstallation. Getrennte versionierte Datenexporte/-importe und sichere Vorschau, externe Sicherung und reale Abnahme bleiben offen.
+
+Tests: `python3 tools/test_managed_backups.py`.
 
 ## Datenschutz
 
