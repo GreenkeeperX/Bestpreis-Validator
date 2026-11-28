@@ -516,3 +516,13 @@ Referenzstand 62afc5c: PR-CI 46182036026 erfolgreich (Jobs 141093533277/14109353
 Übertragbarkeit: getrennte Proxy-/Backend-Mounts und automatisierte TLS-/Auth-Negativtests bei Web-Geschwisterprojekten separat prüfen. Keine Änderung anderer Projekte.
 
 Erster Proxy-Smoke 46192641927 wurde vor Jobstart abgewiesen (keine Jobs). Runner-spezifische Verzeichnisse nun im ersten Schritt über RUNNER_TEMP/GITHUB_ENV setzen, nicht im Job-env; Mount-Inventar unterscheidet tmpfs von Bind-/Datenmounts. Erneute CI offen; R48/R49 bleiben offen.
+
+29.3c.2: 7de22e2, PR-Offline 46192708749 erfolgreich (327 Python + 5 Node je Matrixlauf); PR-Proxy 46192708755 erfolgreich, Log 141126926215 bestätigt TLS/Auth/Origin/Uploadlimit. Push-Proxy 46192704405 und PR-Container 46192708836 erfolgreich. Push-Offline 46192704453 jedoch sporadischer BrokenPipeError in Testclient (Job 141126913523; 3.12 abgebrochen). R46–R48 im isolierten CI-Umfang nachgewiesen, R49 und reale Abnahme offen.
+
+## R50 – deterministische Negativtests und Pre-Push-Qualität (P1)
+Der Unix-Socket-Backend-Guard lehnt unerlaubte Origin bzw. fehlende Authentifizierung vor Body-Lektüre ab. http.client sendet Header und Body getrennt; bei bereits geschlossenem Socket ist der zweite Schreibzugriff zeitabhängig. Lokal mit getrenntem Header/Body und bewusst abgewartetem 403/EOF reproduziert. Negativtest prüft nun explizit Header-Ablehnung ohne Body; gültige POSTs behalten vollständige Body- und Datenbankprüfung. Keine Laufzeitänderung, kein Retry, keine Abschwächung der Status-Assertions. Lokal exakte Basis-Testdatei und betroffene HTTP/Auth-Module über Git-Blob-Hashes verifiziert; Python-Syntaxprüfung, 3/3 Proxy-Tests und 20/20 Wiederholungen des betroffenen Tests bestanden. Erneute CI offen. AGENTS.md erhält verbindliche Pre-Push-Prüfregeln; vollständiger Checkout und lokale Gesamtmatrix sowie Workflow-/Container-Werkzeuge fehlen weiterhin, daher keine neuen Funktionen oder Triggeränderungen. Übertragbarkeit: deterministische Sicherheits-Negativtests und Pre-Push-Qualitätsgrenze bei Geschwisterprojekten separat prüfen.
+
+| Datei | Basis | Prüftiefe | Befunde | Status |
+|---|---|---|---|---|
+| tools/test_web_proxy.py | 7de22e2 + Änderung | lokal reproduzierter Verbindungsabbruch, gezielte Regression und 20 Wiederholungen | R50 | lokal bestanden, CI offen |
+| AGENTS.md, ROADMAP.md | 7de22e2 + Änderung | Pre-Push-Vertrag, Blocker und Reihenfolge | R50 | dokumentiert |

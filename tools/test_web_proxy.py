@@ -59,13 +59,25 @@ class Tests(unittest.TestCase):
         self.addCleanup(server.shutdown)
         return server
 
-    def request(self,method,path,fields=None,headers=None):
+    def request(self,method,path,fields=None,headers=None,*,headers_only=False):
         c=UnixConnection(self.sock)
         h=dict(headers or {})
         if fields is not None:
             h['Content-Type']='application/x-www-form-urlencoded'
         try:
-            c.request(method,path,None if fields is None else urlencode(fields),h)
+            if headers_only:
+                # A rejected request need not transmit a body. In particular,
+                # Unix sockets can close before http.client sends its second
+                # write, yielding BrokenPipeError instead of the HTTP status.
+                if fields is None:
+                    raise AssertionError('headers_only requires form fields')
+                c.putrequest(method,path,skip_host='Host' in h)
+                for key,value in h.items():
+                    c.putheader(key,value)
+                c.putheader('Content-Length',str(len(urlencode(fields).encode('ascii'))))
+                c.endheaders()
+            else:
+                c.request(method,path,None if fields is None else urlencode(fields),h)
             r=c.getresponse()
             return r.status,dict(r.getheaders()),r.read().decode()
         finally:
@@ -121,7 +133,7 @@ class Tests(unittest.TestCase):
                             {'X-Forwarded-Host':HOST}):
                 self.assertEqual(self.request('GET','/',headers=headers)[0],403)
             self.assertEqual(self.request('GET','/')[0],303)
-        self.assertEqual(self.request('POST','/backup-download',{'csrf':'x'})[0],401)
+        self.assertEqual(self.request('POST','/backup-download',{'csrf':'x'},headers_only=True)[0],401)
         status,h,body=self.request('GET','/login')
         self.assertEqual(status,200)
         self.assertTrue(h['Set-Cookie'].startswith('__Host-BPVSession='))
@@ -130,7 +142,7 @@ class Tests(unittest.TestCase):
         csrf=re.search(r'name="csrf" value="([^"]+)"',body).group(1)
         fields={'csrf':csrf,'password':self.password}
         for origin in ('http://'+HOST,'https://evil.example.test','https://bpv.example.test'):
-            self.assertEqual(self.request('POST','/login',fields,{'Cookie':pending,'Origin':origin})[0],403)
+            self.assertEqual(self.request('POST','/login',fields,{'Cookie':pending,'Origin':origin},headers_only=True)[0],403)
         status,h,_=self.request('POST','/login',fields,{'Cookie':pending,'Origin':ORIGIN})
         self.assertEqual(status,303)
         active=h['Set-Cookie'].split(';')[0]
