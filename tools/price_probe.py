@@ -22,7 +22,7 @@ class Scripts(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         if tag == 'script':
-            self.active = dict(attrs).get('type', '').lower() == 'application/ld+json'
+            self.active = (dict(attrs).get('type') or '').lower() == 'application/ld+json'
             self.parts = []
 
     def handle_data(self, data):
@@ -66,6 +66,10 @@ def nodes(value):
             yield from (x for x in graph if isinstance(x, dict))
 
 
+def text_field(value):
+    return value if isinstance(value, str) else None
+
+
 def extract(html):
     if len(html.encode('utf-8')) > MAX_BYTES:
         raise ValueError('HTML exceeds limit')
@@ -91,9 +95,9 @@ def extract(html):
                     result['issues'].append('unknown_or_unsupported_price')
                     continue
                 result['candidates'].append({
-                    'name': product.get('name'), 'gtin': next((product[k] for k in ('gtin', 'gtin13', 'gtin14', 'gtin12', 'gtin8') if k in product), None),
-                    'mpn': product.get('mpn'), 'price_cents': price, 'currency': 'EUR',
-                    'availability': offer.get('availability'), 'condition': offer.get('itemCondition'),
+                    'name': text_field(product.get('name')), 'gtin': next((product[k] for k in ('gtin', 'gtin13', 'gtin14', 'gtin12', 'gtin8') if isinstance(product.get(k), str)), None),
+                    'mpn': text_field(product.get('mpn')), 'price_cents': price, 'currency': 'EUR',
+                    'availability': text_field(offer.get('availability')), 'condition': text_field(offer.get('itemCondition')),
                     'shipping_cents': None, 'verified': False,
                     'source': 'jsonld_product_offer',
                 })
@@ -144,6 +148,14 @@ class Tests(unittest.TestCase):
     def test_size(self):
         with self.assertRaises(ValueError):
             extract('x' * (MAX_BYTES + 1))
+
+    def test_malformed_metadata(self):
+        data = extract(self.page(self.offer(availability=1.5), name=1.5, gtin13=123))
+        self.assertIsNone(data['candidates'][0]['name'])
+        self.assertIsNone(data['candidates'][0]['gtin'])
+        self.assertIsNone(data['candidates'][0]['availability'])
+        json.dumps(data)
+        self.assertFalse(extract('<script type>bad</script>')['candidates'])
 
     def test_graph(self):
         payload = {'@graph': [{'@type': 'Product', 'offers': self.offer()}]}
