@@ -87,3 +87,13 @@ armanckeser/wishlist: README bestätigt AGPL-3.0, Budget und Abkühlzeit, tägli
 5. SearXNG, extruct, price-parser, RapidFuzz/Dedupe: Bibliotheks-/Dienstentscheidungen separat.
 
 Eine vollständige Installation aller Projekte ist in der aktuellen Umgebung nicht möglich: git ls-remote scheitert an DNS-Auflösung, Docker ist nicht vorhanden. GitHub-API-Quellcode und Dokumentation sind zugänglich. Deshalb keine numerische Gesamtwertung oder endgültige Vorlagenwahl. Die Auswahl ist auf relevante auffindbare Kandidaten begrenzt, kein Anspruch auf sämtliche GitHub-Repositories.
+
+## Vertiefung: Spezialbibliotheken und Produktmatching
+
+- Catalog Forge (pyproject.toml a4d5bb4a16bd9ba4f0315fa7f77f2545d20bba69, README 90527d5de9615666c3e50265f98dbaef5e6d07b3): Python >=3.12, MIT laut Metadaten, Polars/DuckDB/Scikit-learn/PyArrow u. a.; Embeddings/Torch optional. README meldet auf unterschiedlichen öffentlichen Produktpaar-Korpora Präzision etwa 0,639 bis 0,833. Nicht selbst reproduziert; reicht nicht für unkontrollierte automatische Zusammenführungen mit Ziel 99 %. Kandidatenvorschläge/Offline-Benchmark statt Pflichtabhängigkeit. Trainings-, Validierungs- und Testsplits getrennt.
+- product-matcher (package.json 93e8d0bc8b61b62866caea7e570a72b42256342c): MIT, TypeScript/Node >=18, fuzzball, Vitest. Als methodisches Vorbild für Normalisierung/Blocking/Attribute, nicht als Pflicht-Node-Dienst.
+- CommerceLens (pyproject.toml 0ad92a2ecea59bd5e7f2454a87a7a4cdf1f488ef): Apache-2.0, Python >=3.10, bs4/lxml/httpx/Pydantic/FastAPI; Browser/Postgres/LLM optional. Hohe Priorität für modularen Offline-Extraktorvergleich statt Komplettfork.
+- extruct (README.rst 01595119775f16f23ce1cb2e8ea32da499ae0428): JSON-LD, Microdata, OpenGraph, RDFa. Könnte eine konkret gemessene Lücke im eigenen Benchmark schließen; Metadaten sind keine bestätigten Angebote. Lizenzdatei und Adaptertests vor Integration.
+- price-parser (README.rst 519abf603c20111d7e6b01d7d92ef67eae502968): BSD-3-Clause laut README, Decimal, internationale Tausender-/Dezimaltrennzeichen; als Parser interessant, Preisart/Einheit/Bedingungen separat prüfen.
+
+Der erste gemeinsame Benchmark ist über tools/offline_pipeline.py exportierbar und kann Adapter mit normalisiertem Kandidatenformat auswerten. Keine externen Laufzeitergebnisse; keine endgültige Architekturentscheidung.
