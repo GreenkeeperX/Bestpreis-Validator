@@ -149,3 +149,7 @@ Ausgangsstand 670dbc3392087c2f0363686893a601614afb5224, CI 46095057518 erfolgrei
 ## Achtzehnte Etappe: getrennte Datenpakete
 
 Ausgangsstand 6b17a429f3b9f78d615b52dcb985e92c39570741, CI 46096456996 erfolgreich. Neun neue Tests: Datenbereichstrennung und persönlicher Roundtrip, Abgleich nur fehlender Quellen ohne laufende Prüfungen, Vorschau/Bestätigung/Replay, Abbruch/falscher Typ, ungültiges Schema/FK, Vorschau-Schlüssel/Sequenz, HTTP-Download/CSRF, ungültige Diagnose/Datentyp, geänderte Konfliktidentität bei gleicher Anzahl gegen die Kopie. Abschließender CI [46097216005](https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46097216005) für bdb61545f4fdee977b17260ca20e76ac16ad8e47 vollständig erfolgreich; beide Joblogs geprüft: 171 Python + 5 Node je Python-3.12/3.13-Matrixlauf (352 Ausführungen). Keine aktive Merge-Funktion, keine echten externen Preis-/Produktdaten, keine Browserabnahme. Web-Schema bleibt 4.
+
+## Neunzehnte Etappe: Organisation der Kaufvorhaben
+
+Ausgangsstand d698a13865c5dedf12e1b71c8257941e0cc25db7. Acht neue Tests: normalisierte Duplikate/Umbenennung, Audit/Revisionsschutz/No-op, globale Sortierung und Filter, Archiv-/Reaktivierungsgruppen, HTTP/CSRF, JSON-Paket-Roundtrip und v1-Kompatibilität, Web-Schema-4→5 mit Vorab-Sicherung, Taglimit und atomarer Rollback. Migrationstests angepasst, CI erweitert; Ausführung noch nicht bestätigt. Keine echte Browserabnahme, keine Massenorganisation, keine inline Gruppierung, keine produktive Freigabe.

@@ -4,7 +4,7 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 
 ## Produktfokus und nächste Freigabe (P0)
 
-Stand nach Etappe 18: nächster arbeitsfähiger Meilenstein ist die manuelle Kaufzentrale auf einer abgesicherten lokalen Testkopie. Import-Grundpfad (inkl. Browserexport/Journal) vorhanden; reversible Herkunftsbelege und protokollierte Web-Archivaktionen umgesetzt; GUI-Vollsicherung/Restore in neue Datei als Prototyp umgesetzt; getrennte JSON-Datenpakete mit Restore in separate Kopie als Prototyp umgesetzt; nächste Reihenfolge: Kategorien/Kaufprojekte und Budget/Übersicht, Sammelverbindungstest/Protokoll; echte Portalproben und Abgleichqueue parallel, danach automatisierte Preise und Deal-/Sparvorteile. Keine produktive Freigabe vor realer Abnahme. Bestehende Detailaufgaben unten bleiben maßgeblich; erledigte Teilschritte von offenen Resten trennen.
+Stand nach Etappe 19: nächster arbeitsfähiger Meilenstein ist die manuelle Kaufzentrale auf einer abgesicherten lokalen Testkopie. Import-Grundpfad (inkl. Browserexport/Journal) vorhanden; reversible Herkunftsbelege und protokollierte Web-Archivaktionen umgesetzt; GUI-Vollsicherung/Restore in neue Datei als Prototyp umgesetzt; getrennte JSON-Datenpakete mit Restore in separate Kopie als Prototyp umgesetzt; Kategorien/Tags/Kaufprojekte mit Filtern und Gruppenübersicht umgesetzt; nächste Reihenfolge: Wiedervorlage/Massenorganisation, Budget/Übersicht, Sammelverbindungstest/Protokoll; echte Portalproben und Abgleichqueue parallel, danach automatisierte Preise und Deal-/Sparvorteile. Keine produktive Freigabe vor realer Abnahme. Bestehende Detailaufgaben unten bleiben maßgeblich; erledigte Teilschritte von offenen Resten trennen.
 
 Aktualisierte Freigabereihenfolge (parallele Stränge, keine zweite Aufgabenliste): 1. zentrale Vorhaben und echte Listenimporte; 2. Daten-/Betriebssicherheit; 3. externe Quellen und Preisabgleich; 4. Organisation/Planung; 5. Händler-/Deal-/Sparoptimierung (P1, Preis- und Bedingungsmodell früh P0); 6. Komfort/Details (P1/P2); 7. Sicherheits-, Ressourcen- und UI-Abnahme vor produktiver Nutzung (P0). Google Shopping dient Händlerentdeckung, mydealz der gezielten Deal-Suche; Cashback Optimizer (eigene Domain und Alias), TopCashback/Shoop und offizielle Gutscheinquellen priorisiert, PAYBACK/Corporate Benefits optional, CHECK24 nachrangig. Keine Pflichtabos, keine unbestätigten Effektivpreise als Bestpreis, keine Gutschein-Spam-Quellen. Detailaufgaben in den Abschnitten unten.
 
@@ -68,7 +68,8 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [x] Deutschsprachige Browserformulare für Kaufabsicht, Recherche, Zielpreis und Notizen.
 - [x] Priorität und Zurückstellen im Lebenszyklus-Prototyp.
 - [ ] Kaufmenge, Dringlichkeit, Kaufzeitpunkt und getrennte Abgleichspausierung ergänzen.
-- [ ] Kategorien, Tags, Notizen, Filter, Massenbearbeitung und gespeicherte Ansichten.
+- [x] Kategorien, Tags, Kaufprojekte und Notizen, Einzelzuordnung, Filter und Gruppenübersicht (Prototyp).
+- [ ] Massenorganisation mit Vorschau, gespeicherte Ansichten und gemerkte Klappzustände.
 - [ ] Geizhals, Idealo, Amazon, Preiswecker soweit zugänglich; Browserimport für private Listen ohne serverseitige Passwortspeicherung.
 - [x] Offline-URL- und CSV-Textimport mit Vorschau, Bestätigung, Quelllabel, exakter URL-Deduplikation und Schutz bestehender manueller Felder.
 - [x] Mehrere Herkunftslabels je URL und Vorhaben, explizite Verknüpfung vorhandener/neuer Links, Mehrdeutigkeit bei mehreren Zuordnungen; kein automatisches Merge oder Reaktivieren.
@@ -115,7 +116,8 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [ ] P2: Rechercheaufträge mit Quellen, strukturiertem Import und Vorschau; KI optional.
 
 ## 0.8 – Planung (P0/P1)
-- [ ] P0: Kaufprojekte, Priorität, Zeitpunkte, Mengen und Budgetüberblick (Alternativen nicht doppelt zählen); P1: Abhängigkeiten und erweiterte Planung.
+- [x] P0: Kaufprojekte als freie Zuordnung und Priorität.
+- [ ] P0: Zeitpunkte, Mengen und Budgetüberblick (Alternativen nicht doppelt zählen); P1: Abhängigkeiten und erweiterte Planung.
 - [ ] Kaufhistorie, tatsächliche Endpreise, Alternativen nach Kauf pausieren, Archiv.
 
 ## Projektübergreifende Betriebs- und Oberflächenstandards (P0)
@@ -183,7 +185,8 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [x] Etappe B2a (P0, experimentell): vollständige lokale SQLite-Sicherung im privaten Ordner, Download, Wiederherstellen in neue Datei ohne Wechsel der aktiven DB, explizite Dateientfernung, manueller Restore-Test mit logischem Vergleich und 30-Tage-Status. 128 MiB/Datei, max. 30 Dateien, übergreifende Dateisperre, begrenzte Snapshot-Verarbeitung; elf Regressionstests ergänzt; wiederhergestellte Kopien nicht über GUI löschbar, Teststatus bei geänderter Sicherungsdatei ungültig. CI 46096338600: 162 Python + 5 Node je Matrixlauf erfolgreich.
 - [x] Etappe B2b1 (P0, experimentell): getrennte versionierte JSON-Datenpakete, persönliche Daten inkl. manueller Preise/Importjournal/Audit, Abgleich derzeit abgeschlossene Quellenprüfungen; Download, Upload/Vorschau, ausdrücklicher Restore in separate Datei, persönliche Wiederherstellung in leere DB, Abgleich ergänzt nur fehlende Quellen in Kopie des aktuellen Bestands. Keine aktiven Daten überschreiben, keine SQL-/SQLite-Uploads, 4 MiB/70.000 Zeilen, Vorschau 10 Minuten und einmalig. Neun Tests; Konfliktquellen namentlich sichtbar und gegen tatsächliche Wiederherstellungskopie geprüft. CI 46097216005: 171 Python + 5 Node je Matrixlauf erfolgreich.
 - [ ] Etappe B2b2 (P0): spätere echte Abgleichsdaten/Produktidentitäten in Paketformat aufnehmen, Konfliktvorschau je Entität und sichere aktive Zusammenführung erst nach Abnahme; automatische monatliche Restore-Prüfung, externe Sicherung, reale Mehrprozess-/Update-/Restore- und Browserabnahme. Keine Produktionsfreigabe ohne diese Abnahme.
-- [ ] Nächste Etappe C (P0): Gruppierung, Kategorie/Projekt, gespeicherte Zustände, Massenaktionsvorschau, Planung/Budget; anschließend Angebotskorrekturen und weitere Preisverwaltung. Keine Detailrecherche als Blocker.
+- [x] Etappe C1 (P0, experimentell): frei anlegbare/umbenennbare Kategorien, Kaufprojekte und Tags; je Vorhaben eine Kategorie/ein Projekt und bis 20 Tags, revisionsgeschützte Einzelzuordnung mit Audit, Filter und kompakte Gruppenübersicht, Kategorie-/Projektsortierung vor Pagination. Web-Schema 4→5, persönliche JSON-Pakete v2 mit v1-Lesekompatibilität. Acht Tests ergänzt.
+- [ ] Etappe C2 (P0): Wiedervorlage, Massenorganisationsvorschau, Gruppierung innerhalb der Tabelle, gespeicherte Zustände, Spaltenwahl; Planung/Budget, danach Angebotskorrekturen und weitere Preisverwaltung. Keine Detailrecherche als Blocker.
 - [ ] Unabhängiger Matching-Testbestand, externe Adaptervergleichsmessungen und zulässige Live-Quellenproben parallel fortführen.
 
 Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschränkungen und übertragbare Erkenntnisse.

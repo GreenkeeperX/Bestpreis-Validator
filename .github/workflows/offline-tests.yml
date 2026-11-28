@@ -42,3 +42,4 @@ jobs:
       - run: python tools/test_source_corrections.py
       - run: python tools/test_managed_backups.py
       - run: python tools/test_data_packages.py
+      - run: python tools/test_organization.py

@@ -21,7 +21,7 @@ from list_import import unique_object
 MAX_BYTES=4*1024*1024
 MAX_ROWS=70000
 FORMAT='bestpreis-validator.data'
-VERSION=1
+VERSION=2
 PERSONAL={
     'wishes':('id','title','intent','research','notes','archived','target_cents','revision'),
     'products':('id','manufacturer','model'),
@@ -37,21 +37,25 @@ PERSONAL={
     'import_batches':('id','created_at','updated_at','status','source','total','duplicates','rejected','row_count','offset','target_id','target_revision','preview_key','preview_hashes'),
     'import_entries':('batch_id','position','url','title','source','status','wish_id','decided_at'),
     'source_changes':('id','wish_id','url','source','imported_at','action','changed_at','undo_of'),
+    'organization_labels':('id','kind','name','name_key','revision'),
+    'wish_labels':('wish_id','label_id','kind'),
+    'organization_changes':('id','wish_id','label_id','action','changed_at'),
 }
 SYNC={'source_checks':('source_id','status','started_at','finished_at','last_success','next_at','duration_ms','http_status')}
 TABLES={'personal':PERSONAL,'sync':SYNC}
 MARKERS={'web_schema','price_component','lifecycle_component','source_component'}
-SEQUENCES={'import_batches','source_changes'}
+ORG_TABLES={'organization_labels','wish_labels','organization_changes'}
+SEQUENCES={'import_batches','source_changes','organization_labels','organization_changes'}
 TEXT_LIMIT={'title':2048,'notes':10000,'url':2048,'source':100,'manufacturer':200,'model':200,'description':200,'name':200,
             'gtin':14,'imported_at':40,'intent':30,'research':30,'state':30,'action':30,'old_state':30,'new_state':30,
-            'status':30,'condition':30,'availability':30,'source_id':40}
+            'status':30,'condition':30,'availability':30,'source_id':40,'kind':20,'name_key':240}
 TIMES={'created_at','updated_at','decided_at','reviewed_at','observed_at','changed_at','started_at','finished_at','last_success','next_at'}
 NULLABLE={'target_cents','gtin','price_cents','shipping_cents','conditional','priority','reviewed_at','target_id','target_revision',
           'preview_key','preview_hashes','wish_id','decided_at','undo_of','finished_at','last_success','duration_ms','http_status'}
 
 
 def schema_guard():
-    if WEB_VERSION!=4 or set(PERSONAL)|set(SYNC)|MARKERS!=COMPLETE:
+    if WEB_VERSION!=5 or set(PERSONAL)|set(SYNC)|MARKERS!=COMPLETE:
         raise ValueError('data package schema requires review')
 
 
@@ -161,6 +165,10 @@ def validate_row(table,columns,row):
                 raise ValueError('invalid timestamp')
         elif not valid_int(value,1 if col=='id' or col.endswith('_id') or col=='undo_of' else 0):
             raise ValueError('invalid integer')
+    if table=='organization_labels':
+        from organization import normalized,KINDS
+        if r['kind'] not in KINDS or normalized(r['name'])!=(r['name'],r['name_key']):
+            raise ValueError('invalid organization label')
     if table=='price_observations' and any(r[c] is not None and r[c]>MAX_CENTS for c in ('price_cents','shipping_cents')):
         raise ValueError('invalid price')
     if table=='wish_decisions' and (r['action'] not in ('keep','defer','discard','done','archive','restore') or any(r[c] not in ('active','deferred','done','discarded') for c in ('old_state','new_state')) or any(r[c] not in (0,1) for c in ('old_archived','new_archived'))):
@@ -180,10 +188,13 @@ def decode(raw,kind):
     if kind not in TABLES or not isinstance(raw,bytes) or not 0<len(raw)<=MAX_BYTES:
         raise ValueError('invalid package')
     data=json.loads(raw.decode('utf-8'),object_pairs_hook=unique_object)
-    if not isinstance(data,dict) or set(data)!={'format','version','web_schema','kind','created_at','tables','sequences'} or data['format']!=FORMAT or type(data['version']) is not int or data['version']!=VERSION or type(data['web_schema']) is not int or data['web_schema']!=WEB_VERSION or data['kind']!=kind or not valid_int(data['created_at'],0,253402300799):
+    if not isinstance(data,dict) or set(data)!={'format','version','web_schema','kind','created_at','tables','sequences'} or data['format']!=FORMAT or type(data['version']) is not int or type(data['web_schema']) is not int or (data['version'],data['web_schema']) not in ((1,4),(VERSION,WEB_VERSION)) or data['kind']!=kind or not valid_int(data['created_at'],0,253402300799):
         raise ValueError('unsupported manifest')
     tables=TABLES[kind]
-    if not isinstance(data['tables'],dict) or set(data['tables'])!=set(tables) or not isinstance(data['sequences'],dict) or set(data['sequences'])-(SEQUENCES if kind=='personal' else set()):
+    legacy=data['version']==1
+    if legacy and kind=='personal':
+        tables={k:v for k,v in tables.items() if k not in ORG_TABLES}
+    if not isinstance(data['tables'],dict) or set(data['tables'])!=set(tables) or not isinstance(data['sequences'],dict) or set(data['sequences'])-(({'import_batches','source_changes'} if legacy else SEQUENCES) if kind=='personal' else set()):
         raise ValueError('invalid table set')
     if any(not valid_int(v) for v in data['sequences'].values()):
         raise ValueError('invalid sequence')
@@ -201,6 +212,10 @@ def decode(raw,kind):
         rows=data['tables']['source_checks']
         if len({r[0] for r in rows})!=len(rows):
             raise ValueError('duplicate source')
+    if legacy:
+        if kind=='personal':
+            data['tables'].update({k:[] for k in ORG_TABLES})
+        data.update(version=VERSION,web_schema=WEB_VERSION)
     return data
 
 

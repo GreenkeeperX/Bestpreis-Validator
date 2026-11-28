@@ -91,15 +91,16 @@ def set_priority(db,wid,rev,priority):
             ON CONFLICT(wish_id) DO UPDATE SET priority=excluded.priority""",(wid,priority))
 
 
-def list_wishes(db, *, archived=False, review=False, search='', intent='', sort='id', direction='desc', offset=0, now=None, state=''):
-    if sort not in SORTS or direction not in ('asc','desc') or intent not in ('','must','want','maybe','observe') or state not in ('',*STATES,'archived'):
+def list_wishes(db, *, archived=False, review=False, search='', intent='', sort='id', direction='desc', offset=0, now=None, state='', organization=False, category='', project='', tag=''):
+    sorts=SORTS|({'category':"(SELECT o.name_key FROM wish_labels x JOIN organization_labels o ON o.id=x.label_id WHERE x.wish_id=w.id AND x.kind='category')",'project':"(SELECT o.name_key FROM wish_labels x JOIN organization_labels o ON o.id=x.label_id WHERE x.wish_id=w.id AND x.kind='project')"} if organization else {})
+    if sort not in sorts or direction not in ('asc','desc') or intent not in ('','must','want','maybe','observe') or state not in ('',*STATES,'archived'):
         raise ValueError('invalid filter or sort')
     if type(offset) is not int or offset<0:
         raise ValueError('invalid offset')
     now=int(time.time()) if now is None else now
     where=["(w.archived=1 OR COALESCE(l.state,'active')!='active')" if archived else "(w.archived=0 AND COALESCE(l.state,'active')='active')",
            "instr(casefold(w.title),casefold(?))>0"]
-    db.create_function('casefold',1,lambda s:s.casefold())
+    db.create_function('casefold',1,lambda s:s.casefold() if s is not None else None)
     args=[search]
     if intent:
         where.append('w.intent=?')
@@ -113,7 +114,20 @@ def list_wishes(db, *, archived=False, review=False, search='', intent='', sort=
     if review:
         where.append('(l.reviewed_at IS NULL OR l.reviewed_at<?)')
         args.append(now-180*86400)
-    expr=SORTS[sort]
+    extra=''
+    if organization:
+        for kind,value in [('category',category),('project',project),('tag',tag)]:
+            if value=='none' and kind!='tag':
+                where.append('NOT EXISTS(SELECT 1 FROM wish_labels x WHERE x.wish_id=w.id AND x.kind=?)')
+                args.append(kind)
+            elif value:
+                lid=int(value)
+                if lid<=0 or db.execute('SELECT 1 FROM organization_labels WHERE id=? AND kind=?',(lid,kind)).fetchone() is None:
+                    raise ValueError('unknown organization filter')
+                where.append('EXISTS(SELECT 1 FROM wish_labels x WHERE x.wish_id=w.id AND x.label_id=?)')
+                args.append(lid)
+        extra=",(SELECT o.name FROM wish_labels x JOIN organization_labels o ON o.id=x.label_id WHERE x.wish_id=w.id AND x.kind='category') AS category_name,(SELECT o.name FROM wish_labels x JOIN organization_labels o ON o.id=x.label_id WHERE x.wish_id=w.id AND x.kind='project') AS project_name"
+    expr=sorts[sort]
     if sort=='title':
         expr='casefold(w.title)'
     return db.execute(f"""SELECT w.*,COALESCE(l.state,'active') AS lifecycle,l.priority,l.reviewed_at,
@@ -121,6 +135,6 @@ def list_wishes(db, *, archived=False, review=False, search='', intent='', sort=
          JOIN manual_offers o ON o.variant_id=a.variant_id
          JOIN price_observations b ON b.id=(SELECT id FROM price_observations WHERE offer_id=o.id ORDER BY observed_at DESC,id DESC LIMIT 1)
          WHERE a.wish_id=w.id AND o.condition='new' AND b.availability='in_stock' AND b.conditional=0
-         AND b.price_cents IS NOT NULL AND b.shipping_cents IS NOT NULL AND b.observed_at BETWEEN ? AND ?) AS current_price
+         AND b.price_cents IS NOT NULL AND b.shipping_cents IS NOT NULL AND b.observed_at BETWEEN ? AND ?) AS current_price{extra}
         FROM wishes w LEFT JOIN wish_lifecycle l ON l.wish_id=w.id WHERE {' AND '.join(where)}
         ORDER BY ({expr} IS NULL),{expr} {direction},w.id DESC LIMIT 51 OFFSET ?""",(now-86400,now,*args,offset)).fetchall()

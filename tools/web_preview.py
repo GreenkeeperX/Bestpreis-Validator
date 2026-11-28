@@ -28,6 +28,7 @@ import import_journal as journal
 import source_corrections as corrections
 import managed_backups as backups
 import data_packages as packages
+import organization as org
 from wish_lifecycle import list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
 from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
 
@@ -203,11 +204,62 @@ def import_form(token, wish=None):
             '<small>Nur UTF-8; TXT, CSV, JSON und Netscape-Lesezeichenexport. Maximal 1.000.000 Bytes und 2.000 Listeneinträge, je 100 Links pro Vorschauseite. Direkte Zuordnung zu einem Vorhaben maximal 100 eindeutige Links. Nur selbst ausgewählte Produktlinks, keine Kontoarchive, Cookies oder vollständigen privaten Webseiten. Keine Webseitenabrufe. Dateiinhalte bleiben lokal; nur bestätigte Links und Herkunft werden gespeichert.</small>')
 
 
+def org_options(labels,kind,none='–'):
+    return {'':none,**{str(r['id']):r['name'] for r in labels if r['kind']==kind}}
+
+
+def organization_panel(db,w,token):
+    labels=org.labels(db)
+    assigned={r['label_id'] for r in db.execute('SELECT label_id FROM wish_labels WHERE wish_id=?',(w['id'],))}
+    body='<details><summary>Kategorie, Kaufprojekt und Tags</summary><p>Eine Kategorie, ein Kaufprojekt und bis zu 20 Tags. <a href="/organization">Gruppen verwalten</a></p>'
+    body+=f'<form method="post" action="/organization-assign"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="id" value="{w["id"]}"><input type="hidden" name="revision" value="{w["revision"]}">'
+    for kind in ('category','project'):
+        selected=next((str(r['id']) for r in labels if r['kind']==kind and r['id'] in assigned),'')
+        body+=f'<label>{org.KINDS[kind]}<select name="{kind}">{options(org_options(labels,kind),selected)}</select></label>'
+    body+='<details><summary>Tags auswählen</summary>'
+    for r in labels:
+        if r['kind']=='tag':
+            checked=' checked' if r['id'] in assigned else ''
+            body+=f'<label><input type="checkbox" name="tag" value="{r["id"]}"{checked}> {esc(r["name"])}</label>'
+    body+='</details><button>Zuordnungen speichern</button></form><details><summary>Letzte 30 Zuordnungsänderungen</summary>'
+    for r in db.execute('SELECT c.*,o.name FROM organization_changes c JOIN organization_labels o ON o.id=c.label_id WHERE c.wish_id=? ORDER BY c.id DESC LIMIT 30',(w['id'],)):
+        stamp=datetime.fromtimestamp(r['changed_at'],timezone.utc).strftime('%d.%m.%Y %H:%M UTC')
+        body+=f'<p>{stamp} · {"Hinzugefügt" if r["action"]=="add" else "Entfernt"} · {esc(r["name"])}</p>'
+    return body+'</details></details>'
+
+
+def organization_manager(db,token):
+    hidden=f'<input type="hidden" name="csrf" value="{token}">'
+    body='<h2>Kategorien, Kaufprojekte und Tags</h2><p>Frei anlegbar und umbenennbar. Zuordnungen am Vorhaben ändern. Keine automatische Klassifizierung oder Löschung.</p>'
+    all_labels=org.labels(db)
+    for kind,label in org.KINDS.items():
+        body+=f'<details open><summary>{label}</summary><form method="post" action="/organization-create">{hidden}<input type="hidden" name="kind" value="{kind}"><label>Name<input type="text" name="name" required maxlength="80"></label><button>Anlegen</button></form>'
+        for r in all_labels:
+            if r['kind']==kind:
+                body+=f'<form method="post" action="/organization-rename">{hidden}<input type="hidden" name="id" value="{r["id"]}"><input type="hidden" name="revision" value="{r["revision"]}"><label>Name<input type="text" name="name" value="{esc(r["name"])}" maxlength="80" required></label><button>Umbenennen</button></form>'
+        body+='</details>'
+    return body
+
+
+def group_panel(db,params):
+    rows=org.groups(db,bool(params['archived']))
+    body='<details><summary>Gruppenübersicht</summary><p>Anzahlen im gesamten aktiven bzw. Archivbestand, unabhängig von weiteren Filtern.</p><p><a href="/organization">Gruppen verwalten</a></p>'
+    for kind,label in org.KINDS.items():
+        body+=f'<details><summary>{label}</summary>'
+        if kind!='tag':
+            body+=f'<p><a href="/?{esc(urlencode(params|{kind:"none","offset":0}))}">Ohne {label}</a></p>'
+        for r in rows:
+            if r['kind']==kind:
+                body+=f'<p><a href="/?{esc(urlencode(params|{kind:str(r["id"]),"offset":0}))}">{esc(r["name"])}</a> · {r["count"]}</p>'
+        body+='</details>'
+    return body+'</details>'
+
+
 def wish_table(db,rows,token,params):
     body='<form id="bulk" method="post" action="/bulk">'
     body+=f'<input type="hidden" name="csrf" value="{token}"><label>Ausgewählte Einträge auf dieser Seite <select name="action">{options(ACTIONS,"keep")}</select></label><button>Auswahl bearbeiten</button></form>'
     body+='<div class="table-wrap"><table><thead><tr><th>Auswahl</th>'
-    for key,label in [('title','Vorhaben'),('intent','Kaufabsicht'),('state','Status'),('priority','Priorität'),('price','Preis¹'),('target','Zielpreis'),('reviewed','Persönlich geprüft')]:
+    for key,label in [('title','Vorhaben'),('category','Kategorie'),('project','Kaufprojekt'),('intent','Kaufabsicht'),('state','Status'),('priority','Priorität'),('price','Preis¹'),('target','Zielpreis'),('reviewed','Persönlich geprüft')]:
         active=params['sort']==key
         direction='desc' if active and params['dir']=='asc' else 'asc'
         url='/?'+urlencode(params|{'sort':key,'dir':direction,'offset':0})
@@ -228,7 +280,11 @@ def wish_table(db,rows,token,params):
             body+=f'<p>{source_link(l["url"],l["source"])}</p>'
         if count>10:
             body+=f'<a href="/wish?id={wid}">Alle Quellenlinks / Herkunftsbelege</a>'
+        tags=db.execute("SELECT o.name FROM wish_labels a JOIN organization_labels o ON o.id=a.label_id WHERE a.wish_id=? AND a.kind='tag' ORDER BY o.name_key",(wid,)).fetchall()
+        if tags:
+            body+='<p>Tags: '+esc(', '.join(t[0] for t in tags))+'</p>'
         body+='</details></td>'
+        body+=f'<td>{esc(w["category_name"] or "–")}</td><td>{esc(w["project_name"] or "–")}</td>'
         status=STATES[w['lifecycle']]+(' · Archiviert' if w['archived'] else '')
         body+=f'<td>{INTENTS[w["intent"]]}</td><td>{status}</td><td>{PRIORITIES.get(w["priority"],"–")}</td><td class="price {cls}">{money(current)}</td><td class="price">{money(w["target_cents"])}</td><td>{reviewed}</td></tr>'
     return body+'</tbody></table></div><p class="compact">¹ Niedrigster manuell erfasster vergleichbarer Preis einer hinterlegten Alternative, höchstens 24 Stunden alt; nicht live verifiziert. Variantenpreise in den Einzelheiten.</p>'
@@ -430,6 +486,8 @@ def make_server(path,port=0):
                 p=urlsplit(self.path)
                 q=parse_qs(p.query)
                 with closing(open_web_db(path)) as db:
+                    if p.path=='/organization':
+                        return self.reply(organization_manager(db,token))
                     if p.path=='/settings':
                         return self.reply(settings_panel(db,token,path))
                     if p.path=='/now':
@@ -457,7 +515,7 @@ def make_server(path,port=0):
                             return self.reply('Kaufwunsch nicht gefunden',404)
                         link_offset=max(0,min(1000000,int(q.get('link_offset',['0'])[0])))
                         links=db.execute('SELECT url,source,imported_at FROM source_evidence WHERE wish_id=? ORDER BY url,source LIMIT 51 OFFSET ?',(wid,link_offset)).fetchall()
-                        body='<h2>Kaufwunsch bearbeiten</h2>'+wish_form(token,dict(w))
+                        body='<h2>Kaufwunsch bearbeiten</h2>'+wish_form(token,dict(w))+organization_panel(db,w,token)
                         body+='<details><summary>Quellenlinks und Herkunft</summary>'
                         for l in links[:50]:
                             body+=f'<p>Quelle: {esc(l["source"])} · {source_link(l["url"],l["url"])} · {esc(l["imported_at"])} UTC</p>'
@@ -487,15 +545,22 @@ def make_server(path,port=0):
                     sort=q.get('sort',['id'])[0]
                     direction=q.get('dir',['desc'])[0]
                     state=q.get('state',[''])[0]
-                    params=dict(archived=int(archived),review=int(review),q=search,intent=intent,sort=sort,dir=direction,state=state)
-                    rows=list_wishes(db,archived=archived,review=review,search=search,intent=intent,sort=sort,direction=direction,offset=offset,state=state)
+                    category,project,tag=(q.get(k,[''])[0] for k in ('category','project','tag'))
+                    params=dict(archived=int(archived),review=int(review),q=search,intent=intent,sort=sort,dir=direction,state=state,category=category,project=project,tag=tag)
+                    rows=list_wishes(db,archived=archived,review=review,search=search,intent=intent,sort=sort,direction=direction,offset=offset,state=state,organization=True,category=category,project=project,tag=tag)
                     body='<h2>'+('Archiv' if archived else 'Zu erledigen – persönliche Sichtung' if review else 'Vorhaben')+'</h2>'
                     if review:
                         body+='<p>Ungesichtete oder seit mehr als 180 Tagen nicht persönlich geprüfte aktive Vorhaben.</p>'
-                    body+=f'<details {"open" if search or intent or state else ""}><summary>Filter und Suche</summary><form method="get"><input type="hidden" name="archived" value="{int(archived)}"><input type="hidden" name="review" value="{int(review)}"><input type="hidden" name="sort" value="{esc(sort)}"><input type="hidden" name="dir" value="{esc(direction)}"><div class="line"><label>Suche<input type="text" name="q" value="{esc(search)}"></label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label>'
+                    body+=f'<details {"open" if search or intent or state or category or project or tag else ""}><summary>Filter und Suche</summary><form method="get"><input type="hidden" name="archived" value="{int(archived)}"><input type="hidden" name="review" value="{int(review)}"><input type="hidden" name="sort" value="{esc(sort)}"><input type="hidden" name="dir" value="{esc(direction)}"><div class="line"><label>Suche<input type="text" name="q" value="{esc(search)}"></label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label>'
                     if archived:
                         body+=f'<label>Status<select name="state">{options({"":"Alle",**STATES,"archived":"Archiviert"},state)}</select></label>'
-                    body+='</div><button>Filtern</button></form></details>'
+                    labels=org.labels(db)
+                    for kind,value in [('category',category),('project',project),('tag',tag)]:
+                        choices=org_options(labels,kind,'Alle')
+                        if kind!='tag':
+                            choices={'':'Alle','none':'Ohne Zuordnung',**{k:v for k,v in choices.items() if k}}
+                        body+=f'<label>{org.KINDS[kind]}<select name="{kind}">{options(choices,value)}</select></label>'
+                    body+='</div><button>Filtern</button></form></details>'+group_panel(db,params)
                     if not archived and not review:
                         body+='<details><summary>Neuen Kaufwunsch anlegen</summary>'+wish_form(token)+'</details>'
                     if rows:
@@ -527,9 +592,9 @@ def make_server(path,port=0):
                     f=read_upload(self.headers.get('Content-Type'),self.rfile.read(n))
                     fields={}
                 elif self.path not in ('/preview-file','/package-preview') and kind=='application/x-www-form-urlencoded':
-                    max_fields=105 if self.path in ('/commit','/commit-selected') else 60
+                    max_fields=205 if self.path=='/organization-assign' else 105 if self.path in ('/commit','/commit-selected') else 60
                     fields=parse_qs(self.rfile.read(n).decode('utf-8'),keep_blank_values=True,max_num_fields=max_fields)
-                    if any(len(v)!=1 for k,v in fields.items() if not (self.path=='/bulk' and k=='selection') and not (self.path in ('/commit','/commit-selected') and k=='include')):
+                    if any(len(v)!=1 for k,v in fields.items() if not (self.path=='/bulk' and k=='selection') and not (self.path in ('/commit','/commit-selected') and k=='include') and not (self.path=='/organization-assign' and k=='tag')):
                         raise ValueError('Doppelte Formularfelder')
                     f={k:v[0] for k,v in fields.items()}
                 else:
@@ -644,6 +709,16 @@ def make_server(path,port=0):
                             raise ValueError('sample too large')
                         result=sample_summary(f['sample'])
                         return self.reply(f'<h2>Lokale Extraktionsprobe</h2><p>{result["count"]} unbestätigte Kandidaten · {result["eur"]} EUR · {result["shipping"]} mit Versand · {result["identity"]} mit Kennung · {result["issues"]} Hinweise</p><p>Keine Live-Verifikation oder Zuordnung. <a href="/settings">Einstellungen</a></p>')
+                    if self.path in ('/organization-create','/organization-rename','/organization-assign'):
+                        if self.path=='/organization-create':
+                            org.create(db,f['kind'],f['name'])
+                        elif self.path=='/organization-rename':
+                            org.rename(db,int(f['id']),int(f['revision']),f['name'])
+                        else:
+                            wid=int(f['id'])
+                            org.assign(db,wid,int(f['revision']),int(f['category']) if f['category'] else None,int(f['project']) if f['project'] else None,[int(x) for x in fields.get('tag',[])])
+                            return self.redirect(f'/wish?id={wid}')
+                        return self.redirect('/organization')
                     if self.path in ('/source-remove','/source-restore'):
                         wid,rev=int(f['id']),int(f['revision'])
                         if self.path=='/source-remove':
