@@ -436,3 +436,5 @@ Referenzstand 62afc5c: PR-CI 46182036026 erfolgreich (Jobs 141093533277/14109353
 | compose.backup.yaml, tools/external_backups.py, tools/test_managed_backups.py | e9a8350 | erneute gezielte Prüfung der Schnittstellen; beide Backup-Testschritte erfolgreich | R38/R39 | vollständige Matrix und erweiterte Container-CI offen |
 
 Übertragbarkeit: unabhängigen Restore ohne Zugriff auf den produktiven Speicher bei allen Geschwisterprojekten formatgerecht testen; keine Änderung anderer Projekte.
+
+29.2a/b: vollständige PR-Matrix 46189238784 und Push-Matrix 46189234015 erfolgreich; beide PR-Python-Logs mit jeweils 311 Tests ausgewertet. 29.2c: erster Workflow 46189491766 scheiterte vor Jobstart an fehlerhafter YAML-Einfügung; korrigiert und erneut eingereicht. R40 bleibt bis erfolgreicher Ausführung offen.

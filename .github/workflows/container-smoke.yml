@@ -183,26 +183,7 @@ jobs:
           if grep -qE '/data|/backup|Traceback' "$RUNNER_TEMP/backup-error.txt"; then exit 1; fi
           sudo chmod 0700 "$BPV_EXTERNAL_BACKUP_DIR"
           name="$(stack exec -T bestpreis python tools/external_backups.py --db /data/bestpreis.sqlite --backup-dir /backup)"
-          printf '%s\n' "$name" | grep -Eq '^backup-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{16}\.sqlite        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
-        with:
-          name: bpv-offline-amd64-${{ github.sha }}
-          path: |
-            ${{ runner.temp }}/bpv-image/bestpreis-image.tar.gz
-            ${{ runner.temp }}/bpv-image/metadata.json
-            ${{ runner.temp }}/bpv-image/os-packages.tsv
-            ${{ runner.temp }}/bpv-image/python-packages.json
-            ${{ runner.temp }}/bpv-image/SHA256SUMS
-          retention-days: 14
-          if-no-files-found: error
-          compression-level: 0
-      - name: Remove disposable CI volume
-        if: always()
-        run: docker compose down --volumes
-      - name: Remove disposable CI bind directories
-        if: always()
-        run: sudo rm -rf -- "$RUNNER_TEMP/bpv-external" "$RUNNER_TEMP/bpv-restore"
-
+          printf '%s\n' "$name" | grep -Eq '^backup-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{16}\.sqlite$'
           export BACKUP_NAME="$name"
           stack exec -T -e BACKUP_NAME bestpreis python - <<'PY'
           import os, stat
@@ -281,3 +262,6 @@ jobs:
       - name: Remove disposable CI volume
         if: always()
         run: docker compose down --volumes
+      - name: Remove disposable CI bind directories
+        if: always()
+        run: sudo rm -rf -- "$RUNNER_TEMP/bpv-external" "$RUNNER_TEMP/bpv-restore"
