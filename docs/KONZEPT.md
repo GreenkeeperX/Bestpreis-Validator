@@ -6,16 +6,16 @@ Stand: 28.11.2026. Arbeitstitel KaufKompass abgelöst; Ziel unverändert: ein lo
 
 | Bereich | Ziel | Aktueller Stand |
 |---|---|---|
-| Kaufwünsche | Muss/möchte/eventuell/beobachten, Kaufidee ohne Modell, Recherche unabhängig, Priorität, Dringlichkeit, Mengen, Zeitpunkte, Notizen, Kategorien, Tags | SQLite-Prototyp, Zielpreis, Archivierung und Revisionsschutz; Bedienoberfläche offen |
-| Import | Geizhals, Idealo, Amazon (Listen und Preiswecker), beliebige Händlerlinks, TXT/CSV/JSON/XLSX, Browser-Lesezeichen, Browserimport privater Listen ohne Passworttransfer; Vorschau und Herkunft, keine Duplikate oder Überschreibung manueller Änderungen | geplant; keine bestätigten Live-Adapter |
+| Kaufwünsche | Muss/möchte/eventuell/beobachten, Kaufidee ohne Modell, Recherche unabhängig, Priorität, Dringlichkeit, Mengen, Zeitpunkte, Notizen, Kategorien, Tags | SQLite-Prototyp, Zielpreis, Archivierung und Revisionsschutz; lokale Browser-Vorschau mit Bearbeitung, Suche und Filter |
+| Import | Geizhals, Idealo, Amazon (Listen und Preiswecker), beliebige Händlerlinks, TXT/CSV/JSON/XLSX, Browser-Lesezeichen, Browserimport privater Listen ohne Passworttransfer; Vorschau und Herkunft, keine Duplikate oder Überschreibung manueller Änderungen | URL-/CSV-Textimport mit Vorschau, Bestätigung, Quelllabel und exakter URL-Deduplikation; keine bestätigten Live-Adapter |
 | Produktidentität | Modell, Varianten, GTIN/EAN/ASIN/MPN, n:m-Kandidaten, vorsichtiges Matching, reversible Zusammenführung | GTIN-Prüfung und n:m-SQLite-Prototyp, keine automatische Zuordnung |
 | Preisquellen | Geizhals, Idealo, Amazon, Händler, Keepa optional, mydealz, Google Shopping/SearXNG, billiger.de, Hersteller, eBay; EU/Gebraucht später; offizielle/zulässige Zugriffe bevorzugen | Quellenübersicht und statische Vorlagenprüfung; offline JSON-LD/Microdata, manuelle Review-Pipeline |
 | Preise | Aktuell, letzter, Aufnahme, historische Tiefs 30/90/365 Tage, Median, Angebotsrhythmus, Datenabdeckung; Wunsch-, Sofortkauf-, Maximalpreis | Cent-Logik und konservative Validierungsprototypen; Historie, Regeln und Zeitplan fehlen |
 | Gesamtpreis | Versand, Zustand, Menge, Währung, Gutscheine, Cashback, Mitgliedschaft, Mindestbestellwert, Gebühren, Zubehör; regulärer vs persönlich erreichbarer Preis | EUR-Neuware, Stückzahl eins, bestätigte Versandkosten, Ausschluss erkannter Bedingungen; weiter offen |
 | Recherche | Anforderungen, gewichtete Kriterien, Kandidaten, Tests/Videos/Notizen, offene Fragen, optional KI mit nachvollziehbarer Importvorschau | Alternativenmodell vorhanden; Recherchefunktionen offen |
 | Planung | Kaufprojekte, Budget, Mengen, Kaufzeitpunkt, Abhängigkeiten, Kaufhistorie, Alternativen nach Kauf pausieren | offen |
-| Oberfläche | Jetzt, Wunschliste, Recherche, Preise, Planung, Archiv, Einlesen, Einstellungen; globale Suche, kompakte Tabellen und Karten, Filter, Zu erledigen | offen |
-| Betrieb | Linux, optional Docker/PWA, lokale Daten, keine Pflichtabos, kompakter einklappbarer Status in Einstellungen, keine aufdringlichen Benachrichtigungen, Backups monatlich wiederherstellen | CLI-Prototypen, CI unter Python 3.12/3.13; Betriebskonzept noch umzusetzen |
+| Oberfläche | Jetzt, Wunschliste, Recherche, Preise, Planung, Archiv, Einlesen, Einstellungen; globale Suche, kompakte Tabellen und Karten, Filter, Zu erledigen | Wunschliste, Archiv und Einlesen in lokaler Vorschau; weitere Reiter offen |
+| Betrieb | Linux, optional Docker/PWA, lokale Daten, keine Pflichtabos, kompakter einklappbarer Status in Einstellungen, keine aufdringlichen Benachrichtigungen, Backups monatlich wiederherstellen | CLI- und lokale HTTP-Prototypen, CI unter Python 3.12/3.13; Betriebskonzept noch umzusetzen |
 
 ## Entwicklungspfad
 
@@ -35,4 +35,4 @@ Phase 0.8–0.9: Kaufplanung, Budget, Kaufhistorie, Gutschein-/Deal-Integration,
 
 ## Grenzen
 
-Aktuell experimentelle Werkzeuge, keine installierbare Webanwendung. Kein eigener Live-Abruf. Die vollständigen praktischen Vorlagen- und Händlerprüfungen bleiben offen. Kein Pflicht-Cloud-Dienst, keine Sperrumgehung, keine automatische Kaufabwicklung. Private Daten ausschließlich lokal; öffentliches Repository. ROADMAP.md bleibt alleinige Aufgabenliste, TESTBERICHT.md dokumentiert tatsächliche Prüfungen.
+Aktuell experimentelle Werkzeuge und lokal startbare Webvorschau ohne zusätzliche Pakete; keine produktionsreife Installation oder LAN-Freigabe. Kein eigener Live-Abruf. Die vollständigen praktischen Vorlagen- und Händlerprüfungen bleiben offen. Kein Pflicht-Cloud-Dienst, keine Sperrumgehung, keine automatische Kaufabwicklung. Private Daten ausschließlich lokal; öffentliches Repository. ROADMAP.md bleibt alleinige Aufgabenliste, TESTBERICHT.md dokumentiert tatsächliche Prüfungen.
