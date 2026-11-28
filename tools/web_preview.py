@@ -981,7 +981,7 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
                         if (label=='Zurück' and offset>0) or (label=='Weiter' and len(rows)>50):
                             body+=f'<a href="/?{esc(urlencode(params|{"offset":off}))}">{label}</a> '
                     return self.reply(body)
-            except (ValueError,sqlite3.Error,UnicodeError):
+            except (ValueError,sqlite3.Error,UnicodeError,OverflowError):
                 return self.reply('Anfrage konnte nicht verarbeitet werden.',400)
 
         def do_POST(self):
@@ -1321,7 +1321,7 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
                 return self.reply('Nicht gefunden',404)
             except ImportInputError as error:
                 return self.reply(esc(error),400)
-            except (ValueError,KeyError,UnicodeError,csv.Error,sqlite3.Error,RecursionError):
+            except (ValueError,KeyError,UnicodeError,csv.Error,sqlite3.Error,RecursionError,OverflowError):
                 return self.reply('Eingabe ungültig oder Bearbeitungskonflikt. Bitte erneut prüfen.',400)
 
     return BoundedHTTPServer(('127.0.0.1',port),Handler,max_connections=max_connections)

@@ -4,24 +4,35 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 
 ## Produktfokus und nächste Freigabe (P0)
 
-Stand nach Etappe 25 (C3b.2 und Kaufhistorie CI-bestätigt, integrierter Budgetvergleich CI-bestätigt, Zwischenreview/Stabilisierung begonnen): nächster arbeitsfähiger Meilenstein ist die manuelle Kaufzentrale auf einer abgesicherten lokalen Testkopie. Import-Grundpfad (inkl. Browserexport/Journal) vorhanden; reversible Herkunftsbelege und protokollierte Web-Archivaktionen umgesetzt; GUI-Vollsicherung/Restore in neue Datei als Prototyp umgesetzt; getrennte JSON-Datenpakete mit Restore in separate Kopie als Prototyp umgesetzt; Kategorien/Tags/Kaufprojekte mit Filtern und Gruppenübersicht umgesetzt; nächste Reihenfolge: Zwischenreview und lokale Installations-/Sicherungsabnahme, Sammelverbindungstest/Protokoll; echte Portalproben und Abgleichqueue parallel, danach automatisierte Preise und Deal-/Sparvorteile. Keine produktive Freigabe vor realer Abnahme. Bestehende Detailaufgaben unten bleiben maßgeblich; erledigte Teilschritte von offenen Resten trennen.
+Stand nach Etappe 26 (Senior-Review, CI-Korrektur und aktualisierte Freigabereihenfolge): nächster arbeitsfähiger Meilenstein ist die manuelle Kaufzentrale auf einer abgesicherten lokalen Testkopie. Import-Grundpfad (inkl. Browserexport/Journal) vorhanden; reversible Herkunftsbelege und protokollierte Web-Archivaktionen umgesetzt; GUI-Vollsicherung/Restore in neue Datei als Prototyp umgesetzt; getrennte JSON-Datenpakete mit Restore in separate Kopie als Prototyp umgesetzt; Kategorien/Tags/Kaufprojekte mit Filtern und Gruppenübersicht umgesetzt; nächste Reihenfolge: Zwischenreview und lokale Installations-/Sicherungsabnahme, Sammelverbindungstest/Protokoll; echte Portalproben und Abgleichqueue parallel, danach automatisierte Preise und Deal-/Sparvorteile. Keine produktive Freigabe vor realer Abnahme. Bestehende Detailaufgaben unten bleiben maßgeblich; erledigte Teilschritte von offenen Resten trennen.
 
-Aktualisierte Freigabereihenfolge (parallele Stränge, keine zweite Aufgabenliste): 1. zentrale Vorhaben und echte Listenimporte; 2. Daten-/Betriebssicherheit; 3. externe Quellen und Preisabgleich; 4. Organisation/Planung; 5. Händler-/Deal-/Sparoptimierung (P1, Preis- und Bedingungsmodell früh P0); 6. Komfort/Details (P1/P2); 7. Sicherheits-, Ressourcen- und UI-Abnahme vor produktiver Nutzung (P0). Google Shopping dient Händlerentdeckung, mydealz der gezielten Deal-Suche; Cashback Optimizer (eigene Domain und Alias), TopCashback/Shoop und offizielle Gutscheinquellen priorisiert, PAYBACK/Corporate Benefits optional, CHECK24 nachrangig. Keine Pflichtabos, keine unbestätigten Effektivpreise als Bestpreis, keine Gutschein-Spam-Quellen. Detailaufgaben in den Abschnitten unten.
+Aktualisierte Freigabereihenfolge (verbindliche Priorisierung; Einzelaufgaben in den ursprünglichen Abschnitten und R-Befunden unten):
+1. P0: rote CI beheben und Review-Schutzmaßnahmen abnehmen (R04, R12–R14); dann Revisions-/Integritäts- und Detailgrenzen (R09/R11/R15).
+2. P0: lokale Installation, Update/Rollback, Migration, Sicherung und automatisierte monatliche Restore-Prüfung, externe Kopie (B/R06). Architektur/Performance R03/R05 und UI-/Ressourcenabnahme R08 in kleinen Schritten parallel. README konsolidieren R07.
+3. P0: reale Geizhals-/Idealo-/Amazon-Exporte, Import-/Identitätskonflikte und reversible Zusammenführung (A); unabhängiger Holdout und zulässige Quellenproben parallel. Erst lokale manuelle Testfreigabe ohne Live-Adapter, wenn Sicherheits-/Restore-/UI-Gates erfüllt sind.
+4. P0: Quellenverwaltung, Sammelverbindungstest, persistente Abgleichqueue, Pause/Resume/Cooldown/Protokoll und zulässige Preisadapter (D); getrennte echte Abgleichsdaten.
+5. P0/P1: Preisregeln, Verläufe, Preisbewertung, Preiswecker (E); kein verifizierter Bestpreis ohne Belege.
+6. P1: Google Shopping als Händlerentdeckung, mydealz als Deal-Hinweis, Cashback Optimizer (cashback-optimizer.de und GitLab-Pages-Alias), TopCashback/Shoop, offizielle Gutscheine; PAYBACK/Corporate Benefits optional, CHECK24 nachrangig (F). Preis-/Bedingungsmodell früh, tatsächliche Adapter erst bei Freigabe.
+7. P1/P2: generische Recherche-/Produktdetails, lokale Bilder, Tooltips, responsive Komfortfunktionen (G); keine kategoriespezifische Pflichtrecherche und keine erzwungenen Diagramme.
+8. P0: gestufte reale Freigaben H, nachgewiesene Import-/Preis-/Matchingqualität, Ressourcen-, Sicherheits- und Update-/Restore-Nachweise. Kein Merge/Release ohne Zustimmung.
 
 Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universeller Produktkatalog. Erfolg bedeutet, dass der Nutzer verstreute Listen zusammenführt, den Bestand schnell sichtet, priorisiert, überholte Pläne verwirft oder archiviert und relevante Anschaffungen samt Preis und Herkunft wiederfindet. Technische Produktdetails sind optional und keine Freigabevoraussetzung.
 
-- [ ] Eingangsbereich für neue/importierte und noch nicht gesichtete Wünsche; unmittelbare Übernahme aus Links ohne Pflicht zur Produkt-/Variantenpflege; Herkunft und direkte klickbare Preisvergleichs-/Händlerlinks erhalten.
-- [ ] Kaufvorhaben als zentrale Einheit, mit beliebig vielen Links/Alternativen und optional konkretem Produkt, Kategorien/Projekten, Kaufabsicht, Priorität, Zielpreis und Notizen; mehrere Alternativen eines Vorhabens nicht als mehrere geplante Ausgaben zählen.
+- [x] Eingangsbereich Zu erledigen für ungesichtete Vorhaben, Linkimport ohne Pflicht zur Produktpflege und klickbare Herkunftslinks (Prototyp). Offene Konflikt-/Duplikataufgaben und reale Portalabnahme siehe A.
+- [x] Kaufvorhaben als zentrale Einheit, mehrere Links/Alternativen, optionale Produktpflege, Kategorien/Projekte, Kaufabsicht/Priorität/Zielpreis/Notizen, keine doppelte Planung von Alternativen. Detailpagination und Korrekturen offen (R11/A).
 - [x] Lebenszyklus-Prototyp getrennt von Kaufabsicht/Recherche und Archivflag: aktiv, zurückgestellt, erledigt, verworfen, reaktivieren; Entscheidung mit Zeitpunkt protokolliert. Priorität und persönliche Sichtung gespeichert; Bestandsdaten bleiben erhalten.
 - [x] Web-Archivcheckbox durch explizite protokollierte Lebenszyklusaktionen ersetzt; normale Bearbeitung erhält Archivstatus. Alter eigenständiger CLI-Pfad nicht umgestellt.
-- [ ] Optionaler Entscheidungsgrund, Wiedervorlage und Undo von Lebenszyklusentscheidungen.
+- [x] Wiedervorlage mit Audit und Fälligkeitsansicht (C2a).
+- [ ] Optionaler Entscheidungsgrund und Undo von Lebenszyklusentscheidungen.
 - [x] Zu-erledigen-Ansicht für ungesichtete und >180 Tage nicht persönlich geprüfte aktive Vorhaben; Einzel-/Massenentscheidungen (max. 50 explizit ausgewählte, atomar, Revisionsschutz).
-- [ ] Einstellbare Sichtungsfrist, Wiedervorlage, weitere Filter, Gruppierung und Vorschau für Massenaktionen; keine automatische Löschung.
+- [x] Einstellbare Sichtungsfrist, Wiedervorlage, Filter, Gruppierung und Vorschau der Massenorganisation; keine automatische Löschung.
+- [ ] Vorschau/Undo bei Lebenszyklus-Massenentscheidungen prüfen.
 - [x] Identischer URL-Wiederimport reaktiviert verworfene/archivierte/erledigte Wünsche nicht; bestehende Zuordnung bleibt.
 - [ ] Stabile quellenspezifische Identität, mehrere Herkunftsbelege, produktbezogene Konflikte, reversibles Zusammenführen und explizite endgültige Löschung.
 
 - [x] Kompakte Vorhabentabelle mit sortierbaren Titel-, Kaufabsicht-, Status-, Prioritäts-, Preis-, Zielpreis- und Sichtungsspalten, unbekannt zuletzt, Sortierung vor Pagination; einklappbare Zeilen/Filter, klickbare Quellenlinks. Jetzt schließt nichtaktive Vorhaben aus.
-- [ ] Gruppierung, Spaltenwahl, gemerkte Klappzustände, Bilder, weitere Filter, aktive Planung/Abgleich und gemeinsame Zuordnungen vollständig absichern.
+- [x] Gruppierung, Spaltenwahl, gespeicherte Ansichten und explizite Standard-Klappzustände (C2c).
+- [ ] Reale UI-Abnahme, Komfort der Klappzustände, Bilder, gemeinsame aktive Abgleichzuordnungen und weitere Filter absichern.
 - [ ] Erste alltagstaugliche Version erst nach Backup-/Migrationssicherheit und Bedien-/Importtests. Automatische Preise, Quellenprüfung und Importe parallel weiterführen; keine Produktdetail-Vollständigkeit verlangen.
 
 ## 0.1 – Machbarkeit und Vorlagenwahl (P0)
@@ -67,9 +78,10 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [x] Kaufabsicht und Recherchestatus unabhängig sowie Kaufideen ohne Produkt im SQLite-Prototyp.
 - [x] Deutschsprachige Browserformulare für Kaufabsicht, Recherche, Zielpreis und Notizen.
 - [x] Priorität und Zurückstellen im Lebenszyklus-Prototyp.
-- [ ] Kaufmenge, Dringlichkeit, Kaufzeitpunkt und getrennte Abgleichspausierung ergänzen.
+- [x] Kaufmenge, Dringlichkeit und Kaufzeitpunkt (C3a).
+- [ ] Getrennte Abgleichspausierung.
 - [x] Kategorien, Tags, Kaufprojekte und Notizen, Einzelzuordnung, Filter und Gruppenübersicht (Prototyp).
-- [ ] Massenorganisation mit Vorschau, gespeicherte Ansichten und gemerkte Klappzustände.
+- [x] Massenorganisation mit Vorschau, gespeicherte Ansichten und explizite Standard-Klappzustände (C2b/c).
 - [ ] Geizhals, Idealo, Amazon, Preiswecker soweit zugänglich; Browserimport für private Listen ohne serverseitige Passwortspeicherung.
 - [x] Offline-URL- und CSV-Textimport mit Vorschau, Bestätigung, Quelllabel, exakter URL-Deduplikation und Schutz bestehender manueller Felder.
 - [x] Mehrere Herkunftslabels je URL und Vorhaben, explizite Verknüpfung vorhandener/neuer Links, Mehrdeutigkeit bei mehreren Zuordnungen; kein automatisches Merge oder Reaktivieren.
@@ -95,7 +107,8 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [ ] Neue Tiefstpreise, Verfügbarkeit und Preissturz filtern; zusätzliche Preisregeln, optionale und deduplizierte Alarme.
 
 ## 0.6 – Händlersuche (P1)
-- [ ] P1 Google Shopping: generische Suchlinks per EAN/MPN/Modell, manuelle Übernahme gefundener Händlerangebote; optional Drittanbieter-API nur nach Rechte-, Datenschutz-, Kosten- und Qualitätsprüfung, hartes Abrufbudget ohne automatische kostenpflichtige Verlängerung. Merchant API nicht als allgemeine Verbraucher-Such-API einplanen. Google-Preiswecker nur bei tatsächlich verfügbarer regionaler Funktion und zulässigem Export.
+- [x] P1 Google Shopping und mydealz: nutzerinitiierte Suchlinks anhand Vorhabentitel.
+- [ ] P1 Google Shopping: präzisere Suchlinks per EAN/MPN/Modell, manuelle Übernahme gefundener Händlerangebote; optional Drittanbieter-API nur nach Rechte-, Datenschutz-, Kosten- und Qualitätsprüfung, hartes Abrufbudget ohne automatische kostenpflichtige Verlängerung. Merchant API nicht als allgemeine Verbraucher-Such-API einplanen. Google-Preiswecker nur bei tatsächlich verfügbarer regionaler Funktion und zulässigem Export.
 - [ ] P1 mydealz-Integration: zulässige RSS-/Alarm- oder Exportwege praktisch prüfen, alternativ manuell Deal-URLs übernehmen. Deal-ID, Titel, Händler, Preis/Versand, Vergleichspreis, Zeit, Laufzeit, Temperatur, gesponsert/abgelaufen und Bedingungen soweit vorhanden erhalten. Relevante Deals zu aktiven Vorhaben vorschlagen, auch als alternative Produkte; keine automatische Anlage neuer Wünsche. Treffer per EAN/MPN/exaktem Modell bevorzugen, Ähnlichkeit nur Vorschlag; Dealpreis/Community-Temperatur kein verifizierter Preis bzw. Qualitätsurteil. Primärbeleg vor Bestpreisberechnung. Private Alarm-Feed-Adressen schützen; keine Fremdfeeds mit privaten Tokens verwenden.
 - [ ] P1/P2 Corporate Benefits: optionaler lokaler persönlicher Vorteilsdatensatz je Händler/Angebot mit Gültigkeit, Bedingungen und privater Herkunft; zunächst Handeingabe, autorisierten Export/Import nur nach Prüfung der konkreten Teilnahmebedingungen. Keine Weitergabe vertraulicher Codes, keine automatisierte Anmeldung oder Pflichtkonto.
 - [ ] P2 CHECK24 Elektronik & Haushalt: ergänzender manueller Suchlink und spätere Stichprobe auf zusätzliche Händler/Preisabdeckung; keine Tarif-/Versicherungs-/Reiseintegration im Produktkern. Adapter nur bei nachgewiesenem Mehrwert und zulässigem Zugriff.
@@ -117,8 +130,10 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 
 ## 0.8 – Planung (P0/P1)
 - [x] P0: Kaufprojekte als freie Zuordnung und Priorität.
-- [ ] P0: Zeitpunkte, Mengen und Budgetüberblick (Alternativen nicht doppelt zählen); P1: Abhängigkeiten und erweiterte Planung.
-- [ ] Kaufhistorie, tatsächliche Endpreise, Alternativen nach Kauf pausieren, Archiv.
+- [x] P0: Zeitpunkte, Mengen und Budgetüberblick ohne Doppelzählung (C3).
+- [ ] P1: Abhängigkeiten und erweiterte Planung.
+- [x] Kaufhistorie, tatsächliche Nettokosten, Restmengen, Budgets und Archiv (C3).
+- [ ] Alternativen nach Kauf gezielt pausieren; keine automatische Lebenszyklusentscheidung.
 
 ## Projektübergreifende Betriebs- und Oberflächenstandards (P0)
 
@@ -209,10 +224,23 @@ Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschrän
 
 Befundbasis: docs/ZWISCHENREVIEW.md (7d381b9). Keine produktive Abnahme.
 
-- [x] R01/R02: aktuelles Schema ohne Writer-Lock öffnen, Migration nach erneuter Prüfung weiterhin transaktional; HTTP-Handlerlimit, GET-Feldlimit, vollständige Body-Länge, strikte Dekodierung. Drei Tests ergänzt, CI ausstehend.
-- [x] R04: Quellen-/Tag-Abfragen je sichtbarer Seite gebündelt, maximal drei Zusatzabfragen statt bis zu 150, gleiche Vorschau-/Taggrenzen; Query-Count-Regression ergänzt, CI ausstehend.
+- [x] R01/R02: aktuelles Schema ohne Writer-Lock öffnen, Migration nach erneuter Prüfung weiterhin transaktional; HTTP-Handlerlimit, GET-Feldlimit, vollständige Body-Länge, strikte Dekodierung. CI 46103682517 erfolgreich.
+- [ ] R04: Quellen-/Tag-Abfragen je sichtbarer Seite gebündelt (max. drei statt bis zu 150), CI 46103725868 fehlgeschlagen: Testfixture ohne imported_links-Anker. Fixture korrigiert, erneute CI-Abnahme offen.
 - [ ] R03/R05: Web-UI schrittweise modularisieren, Restmengen-/Budgetabfragen messen und belegte Engpässe verbessern.
 - [ ] R06/R08: Migrationsgrenzen, Installation, Update/Rollback, monatliche Restore-Prüfung, externe Sicherung und reale Browser-/Mobil-/Tastatur-/Ressourcenabnahme.
 - [ ] R07: README und langfristige Dokumentation konsolidieren, Testbelege erhalten.
 - [ ] R09: Revisionen bei Kaufkorrektur und Restmengen-Auswirkungen prüfen.
 - [ ] R10: zulässige reale Portalexporte und getrennte Adapter-Holdouts, Abgleichqueue; keine Freigabe ohne Nachweis.
+
+## Ergänzung Senior-Review (Basis 1da9968)
+- [ ] R12 (P0): CI-Regression vollständig bestätigen; korrigierter Fremdschlüssel-Test plus neue Negativtests. Historische grüne Basis ist 1f5909e, nicht 1da9968.
+- [ ] R13 (P0): Legacy-CLI von Web-Datenbank getrennt halten; Schutz implementiert, CI offen. Gemeinsame Mutationsgrenzen überprüfen.
+- [ ] R14 (P0 vor Live-Preisen): doppelte JSON-LD-Schlüssel und nichtfinite Zahlen ablehnen; v2.2 implementiert, CI offen. Widersprüche zwischen Formaten, gemeinsam referenzierte Offers, Verkäufer/Varianten/Mengen und unabhängige Holdouts weiter prüfen.
+- [ ] R15 (P1): übergroße SQLite-IDs liefern HTTP 400 statt Verbindungsabbruch; implementiert, CI offen. Eingabe-/Paketvalidierung und Snapshot-Konsistenz systematisch prüfen.
+- [ ] R11 (P1): Varianten-/Angebotsdetail paginieren; Historien nur bei Bedarf, volle Bestpreis-/Tiefstpreissummen fachlich erhalten; Messung der Antwortgröße.
+- [ ] R16 (P1): Import nach manueller Quellenentfernung als Konflikt/Vorschlag statt stiller Neuanlage; explizite Wiederzuordnung erlauben, Historie schützen, Regression.
+- [ ] R17 (P1): Sicherungsrechte auch bei bestehender DB, dokumentierter privater Datenpfad, Schema-/Paket-Invarianten und Wiederherstellungsgrenzen prüfen; keine automatische Löschung von Sicherungen.
+- [ ] R18 (P1): CI-Fail-fast diagnostisch verbessern, einheitlicher Test-Runner/Discovery, explizite Node-Version, Actions-Versionen und Abhängigkeiten prüfen, Syntaxprüfung und Browser-E2E; unabhängige Holdouts statt nur eigener Fixtures. 
+- [ ] R19 (P1): nachvollziehbare Angebots-/Variantenkorrektur, fehlerhafte Beobachtungen reversibel aus Vergleich nehmen, Kaufkorrektur-Audit und Revisionen; keine stillschweigende Preis-/Bestandsänderung.
+- [ ] R20 (P2): vor LAN-/Mehrnutzerbetrieb separates Sicherheitsmodell, Authentifizierung und HTTPS/Proxy-Abnahme; bis dahin strikt Loopback.
+Siehe docs/ZWISCHENREVIEW.md für Belege und Grenzen. Die ursprünglichen 0.1–1.x-Abschnitte bleiben erhalten; offene Anforderungen nicht durch reine Prototyp-Tests als erledigt deklarieren.

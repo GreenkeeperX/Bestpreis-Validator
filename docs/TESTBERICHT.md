@@ -195,3 +195,5 @@ C3b.2 CI 46101921331 erfolgreich (217 Python + 5 Node je Matrixlauf); Kaufhistor
 C3b.3c: [CI 46103208989](https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46103208989) für 7d381b9 vollständig erfolgreich, beide Joblogs geprüft (225 Python + 5 Node je Matrixlauf, 460 Ausführungen). R01/R02: drei neue Tests für Lesen während Writer-Reservation, GET-Limit/ungültige UTF-8 und deterministische Handlerüberlast mit anschließender Erholung. CI ausstehend; keine reale Lastmessung.
 
 R04: Regression für 50 sichtbare Vorhaben, 51. ausgeschlossen, max. drei Zusatzabfragen, distinkte Quellenzahl trotz mehrfacher Herkunft, zehn Links je Vorhaben, deterministische Quelle und Tag-Reihenfolge. CI ausstehend; keine Laufzeitmessung auf Zielhardware.
+
+Senior-Review: CI 46103682517 für 1f5909e erfolgreich. CI 46103725868 für 1da9968 fehlgeschlagen: test_page_details_query_count_and_bounds (fehlender imported_links-Fremdschlüsselanker), Python 3.12 abgebrochen. Korrigierte Fixture, vier zusätzliche Testmethoden (SQLite-ID-Überlauf HTTP, Legacy-CLI-Webmarker, doppelte JSON-LD-Schlüssel/NaN in v1/v2); erneute CI offen. Kein lokaler Lauf oder Browser-E2E.

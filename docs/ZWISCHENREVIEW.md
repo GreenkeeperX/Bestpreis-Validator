@@ -19,4 +19,27 @@ Basis: Entwicklungsbranch, Commit 7d381b9b952bfe6398be8a2441803e3d888abd55. CI 4
 
 ## Abnahmereihenfolge
 
-R01/R02 CI, R04 Query-Bündelung, R03 modulare Extraktion mit Regression, R05 Messung, R06 Installations-/Sicherungsworkflow, R07 Dokumentation, R08 reale Abnahme und R10 parallel. R09 bei Revisionsreview mitprüfen. Prioritäten/Status verbindlich in ROADMAP.md; dieser Bericht dokumentiert nur Befunde. 
+R01/R02 CI, R04 Query-Bündelung, R03 modulare Extraktion mit Regression, R05 Messung, R06 Installations-/Sicherungsworkflow, R07 Dokumentation, R08 reale Abnahme und R10 parallel. R09 bei Revisionsreview mitprüfen. Prioritäten/Status verbindlich in ROADMAP.md; dieser Bericht dokumentiert nur Befunde.
+
+## Vertiefter Senior-Review – Basis 1da99684178f2d3f4f4fe22a0de4808b47cdbac8
+
+Repositoryinventar: 28 Python-/JavaScript-Quelldateien (inkl. eingebetteter Tests/Benchmarks) und 21 separate Testdateien, insgesamt 464.274 Bytes Python/JS. Tree vollständig gelistet. Funktions-/Architekturprüfung über alle Subsysteme, zentrale Pfade und ausgewählte Tests vertieft; keine vollständige Zeile-für-Zeile-Abnahme sämtlicher Dateien und kein eigener lokaler Testlauf. CI-Protokolle: 46103682517 erfolgreich; 46103725868 fehlgeschlagen (3.13 Fremdschlüssel-Testfixture, 3.12 abgebrochen). Grüne Basis vor R04, keine Freigabe.
+
+| ID | Priorität | Beleg am Basiscommit / Konsequenz |
+|---|---|---|
+| R12 | P0 | tools/test_web_preview.py:151, source_evidence.url verweist auf imported_links.url (source_links.py:34ff). Fixture fehlte Anker; 46103725868 rot. Anker im Test ergänzt, FK bleibt aktiv. |
+| R13 | P0 | store_v2.py:14–33 prüft nur user_version=2, das Web-Schema nutzt ebenfalls v2; Legacy-CLI öffnet daher Web-DB ohne Komponentenprüfung. CLI-Verbindung verweigert Webmarker, Regression ergänzt. |
+| R14 | P0 vor Live | price_probe.py:81 und extraction_v2.py:108 json.loads ohne object_pairs_hook, doppelte Preise/GTIN überschreiben frühere Angaben. Doppelte Schlüssel/NaN/Infinity nun abgelehnt, Review-Version v2.2; zwei Tests. Formatübergreifende Widersprüche und geteilte Referenzen bleiben offen. |
+| R15 | P1 | web_preview.py:908–910 und POST-ID-Parameter werden als int an SQLite gebunden; Werte > 2^63−1 lösen OverflowError aus, bislang nicht behandelt. HTTP 400 und Regression ergänzt. |
+| R11 | P1 | web_preview.py:106–139 lädt alle Varianten/Angebote, pro Angebot bis 30 Historieneinträge; native details verbirgt nur Darstellung. Pagination/bedarfsgerechtes Laden und Antwortgrößen messen, globale Bestpreisberechnung erhalten. |
+| R09 | P1 | purchase_history.py:65ff correct ändert Buchungsrevision, nicht Vorhabenrevision; Storno/Wiederaufnahme ändert Restmenge. Revisionssemantik und Audit klären, Regression für veraltete Vorhabenformulare/Preview. |
+| R16 | P1 | source_corrections.py:30–53 entfernt letzten Anker; source_links.py:99–115 kennt ohne aktiven Beleg frühere Entfernung nicht und kann beim Wiederimport einen neuen Wunsch erzeugen. Test deckt bislang explizite Wiederzuordnung ab, nicht Konfliktfall ohne Ziel. Historische Korrekturen als Konflikt behandeln; keine automatische Wiederanlage. |
+| R17 | P1 | web_schema.py open_web_db setzt 0600 bei Neuanlage, prüft bestehende Datei nicht auf Modus/Eigentümer; Migration ohne Snapshot-Größen-/Zeitlimit. backup_db.inspect prüft Integrität/FK/ausgewählte Fachregeln, nicht vollständige Schema-/Audit-Invarianten. Private Pfade, sichere Grenzen, Restore-Praxis und konsistente Validierung. |
+| R19 | P1 | manual_prices.py:55–101 bietet Add/Record, keine revisionsgebundenen Korrekturen oder reversible Aussonderung fehlerhafter Beobachtungen; offer validation und manuelle Preise bleiben getrennte Prototypen. Korrekturen und Quellversuche getrennt von gültigen Beobachtungen modellieren. |
+| R18 | P1 | .github/workflows/offline-tests.yml: explizite lange Testliste, fail-fast bricht zweite Matrix ab; Node nicht explizit eingerichtet, Runner warnt vor Node-20-Actions. Tests/Versionswahl/CI-Diagnostik prüfen; kein Browser-E2E oder unabhängiger Holdout. |
+| R05 | P1 | purchase_planning.py BOUGHT_SQL mehrfach korreliert; wish_lifecycle.py:168–175 Preis-/Gruppierungs-Subqueries über Filterbestand, personal_budgets.py streamt alle relevanten Pläne und Käufe. Keine Laufzeitbehauptung ohne Messung. |
+| R20 | P2 bis LAN | Webserver bindet Loopback, Hostprüfung/CSRF/CSP, keine Benutzeranmeldung. Gut für lokalen Test, nicht für LAN-Exposition. Keine Reverse-Proxy-Freigabe. |
+
+Positiv: transaktionale Migration mit Vorab-Sicherung, restriktive lokale Backupverwaltung, getrennte Datenpakete, Revisionsprüfung bei Massenaktionen, Cent-Berechnung, klare Unbekannt-/Bedingungsregeln, begrenzte sichtbare Listen, feste Diagnosehosts mit Cooldown und keine automatischen Käufe. Tatsächliche Preisadapter, Live-Qualität, Browser- und Ressourcenabnahme fehlen. Nicht alle fachlichen Invarianten sind unabhängig getestet. Review deckt keine realen Anbieterbedingungen oder Live-Daten ab.
+
+Entscheidung: keine neue Featurewelle. Erst CI grün, dann P0-Daten-/Betriebssicherheit und reale manuelle Testfreigabe; Quellenproben parallel. R03/R05/R07 modularisieren/messen/konsolidieren, keine Komplettneuentwicklung. Vollständige Roadmap mit Originalabschnitten aktualisiert. Keine Änderungen anderer Projekte.

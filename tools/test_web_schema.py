@@ -167,6 +167,15 @@ class Tests(unittest.TestCase):
             writer.rollback()
         self.assertEqual(self.backups(),[])
 
+    def test_legacy_cli_refuses_web_database(self):
+        with closing(open_web_db(self.path)) as db, db:
+            db.execute("INSERT INTO wishes(title,intent,research) VALUES ('Original','must','idea')")
+        with self.assertRaisesRegex(ValueError,'web database'):
+            connect(self.path)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT title FROM wishes').fetchone()[0],'Original')
+        self.assertEqual(self.backups(),[])
+
 
 if __name__=='__main__':
     unittest.main(defaultTest='Tests')

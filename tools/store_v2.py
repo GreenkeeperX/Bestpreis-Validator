@@ -23,6 +23,8 @@ def connect(path):
             db = open_db(path)
         db.execute('BEGIN IMMEDIATE')
         version = db.execute('PRAGMA user_version').fetchone()[0]
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_schema'").fetchone():
+            raise ValueError('web database: use the web application, not the legacy CLI')
         if version == 1:
             db.execute('ALTER TABLE wishes ADD COLUMN revision INTEGER NOT NULL DEFAULT 0')
             db.execute('CREATE INDEX alternatives_variant ON alternatives(variant_id)')

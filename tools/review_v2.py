@@ -9,7 +9,7 @@ from extraction_v2 import extract_v2
 from offline_pipeline import Snapshot, Review, NOW, GTIN, SCHEMA, page, offer
 from offer_validation import Offer, validate
 
-EXTRACTOR_VERSION = 'v2.1'
+EXTRACTOR_VERSION = 'v2.2'
 
 
 def review_key(snapshot, index, data):

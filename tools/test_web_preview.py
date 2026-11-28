@@ -148,6 +148,9 @@ class Tests(unittest.TestCase):
         with closing(open_web_db(self.path)) as db:
             with db:
                 db.executemany("INSERT INTO wishes(title,intent,research) VALUES (?,'want','idea')",[(str(i),) for i in range(51)])
+                # Each URL has an original anchor; additional owners/labels share it.
+                db.executemany("INSERT INTO imported_links(url,wish_id,source,imported_at) VALUES (?,1,'A','2020-01-01 00:00:00')",
+                               [(f'https://shop.example/{i:02}',) for i in range(12)])
                 db.executemany("INSERT INTO source_evidence(wish_id,url,source,imported_at) VALUES (?,?,?,'2020-01-01 00:00:00')",
                                [(wid,f'https://shop.example/{i:02}',source) for wid in (1,50,51) for i in range(12) for source in ('B','A')])
             z=create(db,'tag','Zulu')
@@ -169,6 +172,13 @@ class Tests(unittest.TestCase):
             self.assertEqual(wish_page_details(db,[]),{})
             with self.assertRaises(ValueError):
                 wish_page_details(db,db.execute('SELECT id FROM wishes').fetchall())
+
+    def test_out_of_range_sqlite_id_returns_validation_error(self):
+        self.add()
+        too_big=2**63
+        self.assertEqual(self.request('GET',f'/wish?id={too_big}')[0],400)
+        self.assertEqual(self.post('/edit',id=too_big,revision=0,title='Other',intent='must',research='idea',notes='',target='')[0],400)
+        self.assertIn('SSD',self.request('GET','/')[2])
 
 
 if __name__=='__main__':

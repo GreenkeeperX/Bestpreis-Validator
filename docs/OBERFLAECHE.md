@@ -1,6 +1,6 @@
 # Oberfläche und Bedienung – verbindlicher UI/UX-Leitfaden
 
-Stand 28.11.2026. Zielentwurf, noch nicht implementiert. Gilt für alle neuen und überarbeiteten Ansichten; ROADMAP.md bleibt Aufgabenliste. Orientierung an eShop-Kompass, VR-Navigator (docs/oberflaeche.md) und Pokédex; eigenständige Umsetzung.
+Stand 28.11.2026. Verbindlicher Zielentwurf mit bereits implementierten Prototypteilen; reale Abnahme offen. Gilt für alle neuen und überarbeiteten Ansichten; ROADMAP.md bleibt Aufgabenliste. Orientierung an eShop-Kompass, VR-Navigator (docs/oberflaeche.md) und Pokédex; eigenständige Umsetzung.
 
 ## Leitidee und Navigation
 

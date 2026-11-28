@@ -153,3 +153,5 @@ C3b.3c: Restmengen aus Gesamtziel und nicht stornierten Käufen statt doppelter 
 Zwischenreview R01/R02: eShop-Kompass, VR-Navigator, Pokédex, Buch-Radar und Webpage Analyzer auf unnötige Schreibsperren beim Lesen sowie begrenzte parallele lokale HTTP-Handler, Eingabe-/Body-Limits und datensparsame Fehlerprotokolle prüfen. Je nach Architektur separat bewerten; keine Änderungen anderer Projekte.
 
 R04: N+1-Abfragen in paginierten Tabellen bei allen fünf Geschwisterprojekten prüfen; seitenweise Bündelung bei unveränderten fachlichen Limits und Query-Count-Regression empfehlen, tatsächliche Laufzeit separat messen.
+
+Senior-Review: für alle fünf Geschwisterprojekte CI-Fehler vor Features, Schema-/Legacy-Zugangsschutz, reproduzierbare Fremdschlüssel-Fixtures, begrenzte Detailansichten und übergroße ID-Validierung prüfen. Für eShop-Kompass und Webpage Analyzer zusätzlich mehrdeutige JSON-/Quellenbelege und unabhängige Holdouts priorisieren; für VR-Navigator/Pokédex Detailpayload/Abfragen, für Buch-Radar sichere Bestands-/Restore-Invarianten. Jeweils eigene Implementierung; keine Änderungen anderer Repositories.
