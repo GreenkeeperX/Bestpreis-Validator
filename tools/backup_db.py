@@ -20,7 +20,7 @@ PRICE_TABLES = {'price_component','merchants','manual_offers','price_observation
 
 def inspect(db):
     version = db.execute('PRAGMA user_version').fetchone()[0]
-    tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
     if version not in (1,2) or not REQUIRED <= tables:
         raise ValueError('unsupported database')
     if tables & PRICE_TABLES:

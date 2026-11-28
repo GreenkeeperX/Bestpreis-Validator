@@ -82,6 +82,16 @@ class Tests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],100)
             self.assertEqual(db.execute('SELECT count(*) FROM import_entries').fetchone()[0],0)
 
+    def test_old_batch_actions_cannot_affect_new_import(self):
+        k=self.preview()
+        self.post('/commit',key=k)
+        self.assertEqual(self.post('/import-forget',id=1)[0],200)
+        self.preview()
+        self.assertEqual(self.post('/import-abandon',id=1)[0],400)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(journal.batch(db,2)['status'],'open')
+            self.assertEqual(journal.counts(db,2)['pending'],3)
+
     def test_open_limit_no_eviction(self):
         for _ in range(4):
             self.preview()

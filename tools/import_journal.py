@@ -16,7 +16,7 @@ def init_journal(db):
     if not db.in_transaction:
         raise ValueError('migration transaction required')
     db.execute("""CREATE TABLE import_batches(
-        id INTEGER PRIMARY KEY, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+        id INTEGER PRIMARY KEY AUTOINCREMENT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
         status TEXT NOT NULL CHECK(status IN ('open','done','cancelled')),
         source TEXT NOT NULL, total INTEGER NOT NULL, duplicates INTEGER NOT NULL,
         rejected INTEGER NOT NULL, row_count INTEGER NOT NULL CHECK(row_count BETWEEN 1 AND 2000),

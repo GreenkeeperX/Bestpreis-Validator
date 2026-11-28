@@ -278,7 +278,8 @@ def make_server(path,port=0):
         for b in db.execute('SELECT * FROM import_batches ORDER BY updated_at DESC,id DESC LIMIT 30'):
             c=journal.counts(db,b['id'])
             bid=b['id']
-            body+=f'<article><strong>#{bid} {esc(b["source"])}</strong> · {esc({"open":"Offen","done":"Abgeschlossen","cancelled":"Abgebrochen"}[b["status"]])}<p>{b["offset"]}/{b["row_count"]} · {c["new"]} neu · {c["existing"]} vorhanden · {c["ambiguous"]} mehrdeutig · {c["skipped"]+c["cancelled"]} übersprungen</p><a href="/import-detail?id={bid}">Einträge ansehen</a>'
+            stamp=datetime.fromtimestamp(b['updated_at'],timezone.utc).strftime('%d.%m.%Y %H:%M UTC')
+            body+=f'<article><strong>#{bid} {esc(b["source"])}</strong> · {esc({"open":"Offen","done":"Abgeschlossen","cancelled":"Abgebrochen"}[b["status"]])}<p><small>Letzte Bearbeitung: {stamp}</small></p><p>{b["offset"]}/{b["row_count"]} · {c["new"]} neu · {c["existing"]} vorhanden · {c["ambiguous"]} mehrdeutig · {c["skipped"]+c["cancelled"]} übersprungen</p><a href="/import-detail?id={bid}">Einträge ansehen</a>'
             actions=[('/import-resume','Fortsetzen'),('/import-abandon','Rest abbrechen')] if b['status']=='open' else [('/import-forget','Nur Journal entfernen')]
             for action,label in actions:
                 body+=f'<form method="post" action="{action}"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="id" value="{bid}"><button>{label}</button></form>'
@@ -291,6 +292,9 @@ def make_server(path,port=0):
         rows=db.execute('SELECT * FROM import_entries WHERE batch_id=? ORDER BY position LIMIT 101 OFFSET ?',(bid,offset)).fetchall()
         for r in rows[:100]:
             body+=f'<article>{esc(r["title"])}<p>{esc(r["url"])}</p><small>{esc(journal.STATES[r["status"]])}</small>'
+            if r['decided_at'] is not None:
+                stamp=datetime.fromtimestamp(r['decided_at'],timezone.utc).strftime('%d.%m.%Y %H:%M UTC')
+                body+=f' · <small>{stamp}</small>'
             if r['wish_id'] is not None:
                 body+=f' · <a href="/wish?id={r["wish_id"]}">Vorhaben #{r["wish_id"]}</a>'
             body+='</article>'
