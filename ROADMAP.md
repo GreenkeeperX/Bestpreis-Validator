@@ -2,6 +2,19 @@
 
 Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Prototypen sind keine produktiven Features. Gesamtziel und Reihenfolge: docs/KONZEPT.md. Vorlagen-/Live-Prüfung parallel zu unabhängigem Datenmodell, Import und UI; endgültige Architektur bleibt offen.
 
+## Produktfokus und nächste Freigabe (P0)
+
+Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universeller Produktkatalog. Erfolg bedeutet, dass der Nutzer verstreute Listen zusammenführt, den Bestand schnell sichtet, priorisiert, überholte Pläne verwirft oder archiviert und relevante Anschaffungen samt Preis und Herkunft wiederfindet. Technische Produktdetails sind optional und keine Freigabevoraussetzung.
+
+- [ ] Eingangsbereich für neue/importierte und noch nicht gesichtete Wünsche; unmittelbare Übernahme aus Links ohne Pflicht zur Produkt-/Variantenpflege; Herkunft und direkte klickbare Preisvergleichs-/Händlerlinks erhalten.
+- [ ] Kaufvorhaben als zentrale Einheit, mit beliebig vielen Links/Alternativen und optional konkretem Produkt, Kategorien/Projekten, Kaufabsicht, Priorität, Zielpreis und Notizen; mehrere Alternativen eines Vorhabens nicht als mehrere geplante Ausgaben zählen.
+- [ ] Lebenszyklus getrennt von Kaufabsicht und Recherchestatus: aktiv, zurückgestellt, gekauft/erledigt, verworfen; archivieren und reaktivieren mit Erhalt von Notizen, Links, Historie und Entscheidungen. Grund und Zeitpunkt optional sichtbar. Bestehende Archivfunktion ist nur erster Teilschritt.
+- [ ] Schnellsichtung: alte/ungesichtete Wünsche, letzte persönliche Prüfung getrennt vom letzten Datenabruf, optional Wiedervorlage/Filter, schnelle Einzel- und Massenaktionen für Behalten, Zurückstellen, Archivieren, Verwerfen und Wiederherstellen; keine automatische Löschung wegen Alter oder Quellenänderung.
+- [ ] Wiederimport darf archivierte/verworfene/erledigte Wünsche nicht automatisch reaktivieren; stabile Quellidentität und Zuordnungen behalten; unklare Treffer zur Prüfung, Änderungen und endgültige Löschung transparent und explizit.
+
+- [ ] Kompakte Vorhabenübersicht (Liste/Tabelle als Standard, Bilder optional), Gruppierung, Suche, Filter, sortierbare Priorität, Status, Preis/Zielpreis, Alter, Herkunft und offene Entscheidung. Archive standardmäßig aus Jetzt, aktiver Planung und Abgleich ausschließen, sofern keine andere aktive Zuordnung besteht; manuelle Reaktivierung möglich.
+- [ ] Erste alltagstaugliche Version erst nach Backup-/Migrationssicherheit und Bedien-/Importtests. Automatische Preise, Quellenprüfung und Importe parallel weiterführen; keine Produktdetail-Vollständigkeit verlangen.
+
 ## 0.1 – Machbarkeit und Vorlagenwahl (P0)
 - [x] Repository initialisieren und Projektziel definieren.
 - [x] Erste Kandidaten und Übernahmepotentiale aus eigenen Projekten identifizieren.
@@ -69,13 +82,14 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 - [ ] Weitere Bezugsquellen über Produktkennungen suchen; Treffer validieren.
 - [ ] Historische Daten importieren, Händlerfilter, Gutscheine und mydealz.
 
-## 0.7 – Recherche und Alternativen (P1)
-- [ ] Anforderungen, Alternativen, gewichtete Vergleichskriterien, Tests, Videos, Notizen; generische dynamische Eigenschaftstabellen aus belegten Daten, keine Pflichtadapter je Produktkategorie.
+## 0.7 – Recherche und Alternativen (P1/P2)
+- [ ] P0: einfache Alternativen, Notizen, klickbare Quellen-/Testlinks und offene Recherchefragen direkt am Vorhaben.
+- [ ] P2: optionale gewichtete Vergleichskriterien, technische Eigenschaftstabellen und ausführliche Tests; nur vorhandene belegte Daten nutzen, keine Pflichtadapter je Produktkategorie.
 - [ ] Optionale Netzdiagramme (P2) ausschließlich bei geeigneten, vergleichbaren, ausreichend belegten und transparent normalisierten Kriterien, insbesondere aus gezielter Recherche; fehlende Werte nicht als null oder Schätzung ausgeben. Ohne geeignete Daten Tabellen/Balken oder keine Bewertung. Kein Pflichtbestandteil von Hover-Karten und kein Blocker für die Grundanwendung.
-- [ ] Rechercheaufträge mit Quellen, strukturiertem Import und Vorschau; KI optional.
+- [ ] P2: Rechercheaufträge mit Quellen, strukturiertem Import und Vorschau; KI optional.
 
-## 0.8 – Planung (P1)
-- [ ] Kaufprojekte, Mengen, Budget, Zeitpunkte und Abhängigkeiten.
+## 0.8 – Planung (P0/P1)
+- [ ] P0: Kaufprojekte, Priorität, Zeitpunkte, Mengen und Budgetüberblick (Alternativen nicht doppelt zählen); P1: Abhängigkeiten und erweiterte Planung.
 - [ ] Kaufhistorie, tatsächliche Endpreise, Alternativen nach Kauf pausieren, Archiv.
 
 ## Projektübergreifende Betriebs- und Oberflächenstandards (P0)
@@ -118,7 +132,7 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 - [ ] Angebot/Alternative bearbeiten, pausieren, bestehende Variante verknüpfen und Korrekturen historischer Fehlbeobachtungen protokollieren.
 - [x] Erste Jetzt-Ansicht und manuelles Backup/Restore-Werkzeug implementiert.
 - [ ] Preisregel- und Abrufversuchsmodell, automatische Preisabfragen und versionierte Import-/Preisschema-Migrationen.
-- [ ] Priorität für nächste Etappe: Migration/Backup-Integration, Angebotskorrekturen und Pausierung; parallel Quellenimport und zulässige Live-Proben vorbereiten.
+- [ ] Priorität für nächste Etappe: Migration/Backup-Integration, Vorhaben-Lebenszyklus und Schnellsichtung/Massenaktionen, klickbare Links und Eingangsbereich; parallel Quellenimport und zulässige Live-Proben. Danach Angebotskorrekturen und weitere Preisverwaltung. Keine Detailrecherche als Blocker.
 - [ ] Unabhängiger Matching-Testbestand, externe Adaptervergleichsmessungen und zulässige Live-Quellenproben parallel fortführen.
 
 Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschränkungen und übertragbare Erkenntnisse.
