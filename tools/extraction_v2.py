@@ -64,7 +64,11 @@ class Microdata(HTMLParser):
             if typed(scope, 'Product') and parent is None:
                 self.products.append(scope)
             elif parent is not None and typed(parent, 'Product') and prop == 'offers':
-                parent.setdefault('offers', []).append(scope)
+                existing = parent.setdefault('offers', [])
+                if isinstance(existing, list):
+                    existing.append(scope)
+                else:
+                    self.invalid = True
             # Unknown nested scopes isolate their properties from their parent.
         elif parent is not None and tag in ('meta', 'link') and prop:
             val = attrs.get('content' if tag == 'meta' else 'href')
@@ -176,6 +180,10 @@ class Tests(unittest.TestCase):
 
     def test_duplicate_property(self):
         html = '<div itemscope itemtype="https://schema.org/Product"><div itemprop="offers" itemscope itemtype="https://schema.org/Offer"><meta itemprop="price" content="1.00"><meta itemprop="price" content="2.00"><meta itemprop="priceCurrency" content="EUR"></div></div>'
+        self.assertFalse(extract_v2(html)['candidates'])
+
+    def test_scalar_offers(self):
+        html = '<div itemscope itemtype="https://schema.org/Product"><meta itemprop="offers" content="bad"><div itemprop="offers" itemscope itemtype="https://schema.org/Offer"><meta itemprop="price" content="1.00"><meta itemprop="priceCurrency" content="EUR"></div></div>'
         self.assertFalse(extract_v2(html)['candidates'])
 
     def test_no_cross_product(self):
