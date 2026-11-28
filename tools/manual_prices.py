@@ -4,10 +4,107 @@ import time
 from offer_validation import normalize_gtin
 from revision_guard import MAX_REVISION, NEXT_REVISION
 from import_journal import transaction
+from source_links import checked_url
 
 MAX_CENTS = 99_999_999_999
 MAX_AGE = 86400
 PRICE_AUDIT_TABLES={'observation_changes'}
+OFFER_AUDIT_TABLES={'offer_changes'}
+OFFER_STATES={'active':'Aktiv','paused':'Pausiert','invalid':'Fehlerhaft ersetzt'}
+
+
+def offer_state(alias):
+    return f"COALESCE((SELECT c.state FROM offer_changes c WHERE c.offer_id={alias}.id ORDER BY c.revision_after DESC LIMIT 1),'active')"
+
+
+def init_offer_changes(db):
+    if not db.in_transaction:
+        raise ValueError('migration transaction required')
+    db.execute("""CREATE TABLE offer_changes(
+        offer_id INTEGER NOT NULL REFERENCES manual_offers(id),
+        revision_after INTEGER NOT NULL CHECK(typeof(revision_after)='integer' AND revision_after>0),
+        state TEXT NOT NULL CHECK(state IN ('active','paused','invalid')),
+        replacement_id INTEGER REFERENCES manual_offers(id),
+        changed_at INTEGER NOT NULL CHECK(typeof(changed_at)='integer' AND changed_at BETWEEN 0 AND 253402300799),
+        reason TEXT NOT NULL CHECK(length(trim(reason)) BETWEEN 1 AND 500),
+        CHECK((state='invalid')=(replacement_id IS NOT NULL)),
+        CHECK(replacement_id IS NULL OR replacement_id!=offer_id),
+        PRIMARY KEY(offer_id,revision_after))""")
+
+
+def offer_revision(db,oid):
+    row=db.execute('SELECT revision_after,state FROM offer_changes WHERE offer_id=? ORDER BY revision_after DESC LIMIT 1',(oid,)).fetchone()
+    return tuple(row) if row else (0,'active')
+
+
+def _offer_for_change(db,wid,oid,revision):
+    if any(type(v) is not int or v<=0 for v in (wid,oid)) or type(revision) is not int or not 0<=revision<MAX_REVISION:
+        raise ValueError('invalid offer revision')
+    row=db.execute('SELECT * FROM manual_offers WHERE id=?',(oid,)).fetchone()
+    if row is None:
+        raise ValueError('unknown offer')
+    require_variant(db,wid,row['variant_id'])
+    current,state=offer_revision(db,oid)
+    if revision!=current:
+        raise ValueError('stale offer')
+    return row,state
+
+
+def _offer_event(db,oid,revision,state,replacement,reason,variant):
+    db.execute('INSERT INTO offer_changes VALUES (?,?,?,?,?,?)',(oid,revision+1,state,replacement,int(time.time()),reason))
+    db.execute(f'UPDATE wishes SET revision={NEXT_REVISION} WHERE id IN (SELECT wish_id FROM alternatives WHERE variant_id=?)',(variant,))
+
+
+def change_offer_state(db,wid,oid,revision,state,reason):
+    if state not in ('active','paused'):
+        raise ValueError('invalid offer state')
+    reason=validate_reason(reason)
+    with transaction(db):
+        row,old=_offer_for_change(db,wid,oid,revision)
+        if old==state or (old=='invalid' and state=='paused'):
+            raise ValueError('invalid or unchanged transition')
+        _offer_event(db,oid,revision,state,None,reason,row['variant_id'])
+
+
+def replace_offer(db,wid,oid,revision,merchant,url,condition,reason):
+    """Correct an identity by creating a new offer, never reassign observations."""
+    reason=validate_reason(reason)
+    merchant,url,condition=offer_fields(merchant,url,condition)
+    with transaction(db):
+        row,old=_offer_for_change(db,wid,oid,revision)
+        if old=='invalid':
+            raise ValueError('offer already replaced')
+        new_id=_insert_offer(db,row['variant_id'],merchant,url,condition)
+        _offer_event(db,oid,revision,'invalid',new_id,reason,row['variant_id'])
+        return new_id
+
+
+def inspect_offer_changes(db):
+    previous_id=None
+    revision=0
+    state='active'
+    for oid,rev,new,replacement,stamp,reason,variant,new_variant in db.execute("""SELECT c.offer_id,c.revision_after,c.state,c.replacement_id,c.changed_at,c.reason,o.variant_id,r.variant_id
+        FROM offer_changes c JOIN manual_offers o ON o.id=c.offer_id
+        LEFT JOIN manual_offers r ON r.id=c.replacement_id ORDER BY c.offer_id,c.revision_after"""):
+        if oid!=previous_id:
+            revision=0
+            state='active'
+            previous_id=oid
+        if (any(type(v) is not int for v in (oid,rev,stamp)) or oid<=0 or rev!=revision+1 or new not in OFFER_STATES or new==state
+            or (state=='invalid' and new!='active') or not 0<=stamp<=253402300799 or validate_reason(reason)!=reason
+            or (new=='invalid' and (type(replacement) is not int or replacement==oid or new_variant!=variant))
+            or (new!='invalid' and replacement is not None)):
+            raise ValueError('invalid offer correction history')
+        revision,state=rev,new
+
+
+def offer_changes(db,wid,oid,offset=0):
+    row=db.execute('SELECT * FROM manual_offers WHERE id=?',(oid,)).fetchone()
+    if row is None:
+        raise ValueError('unknown offer')
+    require_variant(db,wid,row['variant_id'])
+    return row,db.execute('SELECT * FROM offer_changes WHERE offer_id=? ORDER BY revision_after DESC LIMIT 51 OFFSET ?',(oid,offset)).fetchall()
+
 # SQL fragments use only application-owned aliases, never user input.
 def included(alias):
     return f"COALESCE((SELECT c.excluded FROM observation_changes c WHERE c.observation_id={alias}.id ORDER BY c.revision_after DESC LIMIT 1),0)=0"
@@ -129,20 +226,28 @@ def require_variant(db,wish_id,variant_id):
         raise ValueError('variant not linked to wish')
 
 
-def add_offer(db,wish_id,variant_id,merchant,url,condition):
-    require_variant(db,wish_id,variant_id)
+def offer_fields(merchant,url,condition):
     merchant=text_value(merchant)
-    if condition not in CONDITIONS or not isinstance(url,str) or not url or len(url)>2048:
+    if condition not in CONDITIONS or not isinstance(url,str) or checked_url(url)!=url:
         raise ValueError('invalid offer')
-    # URL syntax is checked by the web boundary; never fetched here.
-    with db:
-        db.execute('INSERT INTO merchants(name) VALUES (?) ON CONFLICT(name) DO NOTHING',(merchant,))
-        mid=db.execute('SELECT id FROM merchants WHERE name=?',(merchant,)).fetchone()[0]
-        return db.execute('INSERT INTO manual_offers(variant_id,merchant_id,url,condition) VALUES (?,?,?,?)',
-                          (variant_id,mid,url,condition)).lastrowid
+    return merchant,url,condition
 
 
-def record(db,wish_id,offer_id,price,shipping,availability,conditional,now=None):
+def _insert_offer(db,variant_id,merchant,url,condition):
+    db.execute('INSERT INTO merchants(name) VALUES (?) ON CONFLICT(name) DO NOTHING',(merchant,))
+    mid=db.execute('SELECT id FROM merchants WHERE name=?',(merchant,)).fetchone()[0]
+    return db.execute('INSERT INTO manual_offers(variant_id,merchant_id,url,condition) VALUES (?,?,?,?)',
+                      (variant_id,mid,url,condition)).lastrowid
+
+
+def add_offer(db,wish_id,variant_id,merchant,url,condition):
+    merchant,url,condition=offer_fields(merchant,url,condition)
+    with transaction(db):
+        require_variant(db,wish_id,variant_id)
+        return _insert_offer(db,variant_id,merchant,url,condition)
+
+
+def record(db,wish_id,offer_id,price,shipping,availability,conditional,now=None,*,expected_revision=None):
     for amount in (price,shipping):
         if amount is not None and (type(amount) is not int or not 0<=amount<=MAX_CENTS):
             raise ValueError('invalid amount')
@@ -151,11 +256,16 @@ def record(db,wish_id,offer_id,price,shipping,availability,conditional,now=None)
     now=int(time.time()) if now is None else now
     if type(now) is not int or not 0<=now<=253402300799:
         raise ValueError('invalid timestamp')
-    with db:
+    with transaction(db):
         row=db.execute('SELECT variant_id FROM manual_offers WHERE id=?',(offer_id,)).fetchone()
         if row is None:
             raise ValueError('unknown offer')
         require_variant(db,wish_id,row[0])
+        # Legacy pre-web fixtures may record before this component exists.
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='offer_changes'").fetchone():
+            revision,state=offer_revision(db,offer_id)
+            if state!='active' or (expected_revision is not None and expected_revision!=revision):
+                raise ValueError('inactive or stale offer')
         return db.execute("""INSERT INTO price_observations(offer_id,observed_at,price_cents,shipping_cents,availability,conditional)
             VALUES (?,?,?,?,?,?)""",(offer_id,now,price,shipping,availability,conditional)).lastrowid
 
@@ -171,7 +281,9 @@ def overview(db,wish_id,variant_id,now=None):
     require_variant(db,wish_id,variant_id)
     now=int(time.time()) if now is None else now
     rows=[dict(r) for r in db.execute(f"""SELECT o.id AS offer_id,o.condition,o.url,m.name AS merchant,
-        p.id AS observation_id,p.observed_at,p.price_cents,p.shipping_cents,p.availability,p.conditional
+        p.id AS observation_id,p.observed_at,p.price_cents,p.shipping_cents,p.availability,p.conditional,
+        {offer_state('o')} AS offer_state,
+        COALESCE((SELECT MAX(revision_after) FROM offer_changes WHERE offer_id=o.id),0) AS offer_revision
         FROM manual_offers o JOIN merchants m ON m.id=o.merchant_id
         LEFT JOIN price_observations p ON p.id=(SELECT q.id FROM price_observations q
             WHERE q.offer_id=o.id AND {included('q')} ORDER BY q.observed_at DESC,q.id DESC LIMIT 1)
@@ -180,12 +292,12 @@ def overview(db,wish_id,variant_id,now=None):
     for r in rows:
         r['total']=total(r)
         r['fresh']=r['observed_at'] is not None and 0<=now-r['observed_at']<=MAX_AGE
-        if r['total'] is not None and r['fresh']:
+        if r['offer_state']=='active' and r['total'] is not None and r['fresh']:
             eligible.append(r['total'])
     # Historical lows only include comparable observations, not unknown shipping or other conditions.
     low=db.execute(f"""SELECT MIN(p.price_cents+p.shipping_cents) FROM price_observations p
         JOIN manual_offers o ON o.id=p.offer_id WHERE o.variant_id=? AND o.condition='new'
-        AND p.availability='in_stock' AND p.conditional=0 AND p.observed_at<=? AND {included('p')}""",(variant_id,now)).fetchone()[0]
+        AND p.availability='in_stock' AND p.conditional=0 AND p.observed_at<=? AND {included('p')} AND {offer_state('o')}!='invalid'""",(variant_id,now)).fetchone()[0]
     return {'offers':rows,'best':min(eligible,default=None),'low':low}
 
 
@@ -232,7 +344,7 @@ def reached_targets(db, now=None, offset=0, limit=50, intent=None):
         JOIN price_observations b ON b.id=(SELECT q.id FROM price_observations q
             WHERE q.offer_id=o.id AND {included('q')} ORDER BY q.observed_at DESC,q.id DESC LIMIT 1)
         WHERE w.archived=0 AND COALESCE(l.state,'active')='active' AND w.target_cents IS NOT NULL AND (? IS NULL OR w.intent=?)
-          AND o.condition='new' AND b.availability='in_stock' AND b.conditional=0
+          AND {offer_state('o')}='active' AND o.condition='new' AND b.availability='in_stock' AND b.conditional=0
           AND b.price_cents IS NOT NULL AND b.shipping_cents IS NOT NULL
           AND b.observed_at BETWEEN ? AND ? AND b.price_cents+b.shipping_cents<=w.target_cents
         ) SELECT * FROM eligible WHERE rank=1 ORDER BY

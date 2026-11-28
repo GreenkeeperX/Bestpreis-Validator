@@ -64,6 +64,7 @@ class Tests(unittest.TestCase):
         del data['tables']['saved_views']
         del data['tables']['purchase_plans']
         del data['tables']['personal_budgets']
+        del data['tables']['offer_changes']
         del data['tables']['observation_changes']
         del data['tables']['purchase_changes']
         del data['tables']['purchase_history']
@@ -76,6 +77,7 @@ class Tests(unittest.TestCase):
         with closing(open_web_db(self.path)):
             pass
         with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE offer_changes')
             db.execute('DROP TABLE observation_changes')
             db.execute('DROP TABLE purchase_changes')
             db.execute('DROP TABLE purchase_history')
@@ -90,7 +92,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],6)
             self.assertEqual(inspect(db),2)
         with closing(open_web_db(self.path)) as db:
-            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],12)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],13)
             self.assertEqual(db.execute('SELECT count(*) FROM saved_views').fetchone()[0],0)
         for backup in self.path.parent.glob('*.pre-migration-*.sqlite'):
             with closing(sqlite3.connect(backup)) as db:

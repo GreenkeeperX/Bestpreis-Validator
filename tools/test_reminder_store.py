@@ -59,7 +59,7 @@ class Tests(unittest.TestCase):
         for version,schema in [(2,5),(1,4)]:
             legacy=packages.decode(packages.encode(data),'personal')
             legacy.update(version=version,web_schema=schema)
-            removed=packages.REMINDER_TABLES | packages.VIEW_TABLES | packages.PLANNING_TABLES | packages.BUDGET_TABLES | packages.HISTORY_TABLES | packages.PURCHASE_AUDIT_TABLES | packages.PRICE_AUDIT_TABLES | (packages.ORG_TABLES if version==1 else set())
+            removed=packages.REMINDER_TABLES | packages.VIEW_TABLES | packages.PLANNING_TABLES | packages.BUDGET_TABLES | packages.HISTORY_TABLES | packages.PURCHASE_AUDIT_TABLES | packages.PRICE_AUDIT_TABLES | packages.OFFER_AUDIT_TABLES | (packages.ORG_TABLES if version==1 else set())
             for table in removed:
                 del legacy['tables'][table]
             legacy['sequences']={k:v for k,v in legacy['sequences'].items() if k not in removed}
@@ -69,7 +69,7 @@ class Tests(unittest.TestCase):
 
     def test_migration_backup_and_rollback(self):
         with closing(sqlite3.connect(self.path)) as db, db:
-            for table in ('observation_changes','purchase_changes','purchase_history','personal_budgets','purchase_plans','saved_views','wish_reminders','reminder_changes','reminder_preferences'):
+            for table in ('offer_changes','observation_changes','purchase_changes','purchase_history','personal_budgets','purchase_plans','saved_views','wish_reminders','reminder_changes','reminder_preferences'):
                 db.execute('DROP TABLE '+table)
             db.execute('UPDATE web_schema SET version=5')
         with patch('web_schema.init_reminders',side_effect=RuntimeError('simulated failure')):
@@ -79,7 +79,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],5)
             self.assertEqual(inspect(db),2)
         with closing(open_web_db(self.path)) as db:
-            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],12)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],13)
             self.assertEqual(get_review_days(db),180)
             self.assertEqual(db.execute('SELECT title FROM wishes').fetchone()[0],'Test')
         for before in self.path.parent.glob('*.pre-migration-*.sqlite'):
