@@ -19,6 +19,7 @@ def connect(path):
         version = db.execute('PRAGMA user_version').fetchone()[0]
         if version == 0:
             db.close()
+            db = None
             db = open_db(path)
         db.execute('BEGIN IMMEDIATE')
         version = db.execute('PRAGMA user_version').fetchone()[0]
@@ -31,8 +32,9 @@ def connect(path):
         db.commit()
         return db
     except BaseException:
-        db.rollback()
-        db.close()
+        if db is not None:
+            db.rollback()
+            db.close()
         raise
 
 
@@ -121,6 +123,13 @@ class Tests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             add_existing_variant(self.db,999,'Blue')
         self.assertEqual(detail(self.db,self.w)['revision'],0)
+
+    def test_unrelated_db(self):
+        path = self.path.with_name("other.sqlite")
+        with closing(sqlite3.connect(path)) as db:
+            db.execute("CREATE TABLE unrelated (x TEXT)")
+        with self.assertRaisesRegex(ValueError, "unrelated database"):
+            connect(path)
 
     def test_future_schema(self):
         self.db.execute('PRAGMA user_version=99')
