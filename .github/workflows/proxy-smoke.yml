@@ -27,14 +27,16 @@ jobs:
       COMPOSE_PROJECT_NAME: bpv-proxy-ci
       BPV_IMAGE: bestpreis-validator:proxy-test
       BPV_PUBLIC_ORIGIN: https://127.0.0.1:8443
-      BPV_SOCKET_DIR: ${{ runner.temp }}/bpv-proxy-socket
-      BPV_AUTH_DIR: ${{ runner.temp }}/bpv-proxy-auth
-      BPV_TLS_DIR: ${{ runner.temp }}/bpv-proxy-tls
-      BPV_CLIENT_DIR: ${{ runner.temp }}/bpv-proxy-client
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Define disposable runner directories
+        run: |
+          printf 'BPV_SOCKET_DIR=%s/bpv-proxy-socket\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'BPV_AUTH_DIR=%s/bpv-proxy-auth\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'BPV_TLS_DIR=%s/bpv-proxy-tls\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'BPV_CLIENT_DIR=%s/bpv-proxy-client\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - name: Prepare disposable images and credentials
         run: |
           set -eu
@@ -73,7 +75,7 @@ jobs:
             test "$(docker inspect -f '{{.Config.User}}' "$cid")" = 10001:10001
             test -z "$(docker port "$cid")"
           done
-          docker inspect "$app" "$proxy" | python -c 'import json,sys; a,p=json.load(sys.stdin); am={x["Destination"]:x for x in a["Mounts"]}; pm={x["Destination"]:x for x in p["Mounts"]}; assert set(am)=={"/data","/auth","/run/bpv"} and set(pm)=={"/etc/nginx/nginx.conf","/tls","/run/bpv"}; assert not pm["/run/bpv"]["RW"] and am["/run/bpv"]["RW"] and not am["/auth"]["RW"] and not pm["/tls"]["RW"]; assert am["/run/bpv"]["Source"]==pm["/run/bpv"]["Source"]'
+          docker inspect "$app" "$proxy" | python -c 'import json,sys; a,p=json.load(sys.stdin); am={x["Destination"]:x for x in a["Mounts"] if x["Type"]!="tmpfs"}; pm={x["Destination"]:x for x in p["Mounts"] if x["Type"]!="tmpfs"}; assert set(am)=={"/data","/auth","/run/bpv"} and set(pm)=={"/etc/nginx/nginx.conf","/tls","/run/bpv"}; assert not pm["/run/bpv"]["RW"] and am["/run/bpv"]["RW"] and not am["/auth"]["RW"] and not pm["/tls"]["RW"]; assert am["/run/bpv"]["Source"]==pm["/run/bpv"]["Source"]'
           docker exec -i "$app" python - <<'PY'
           import socket,stat
           from pathlib import Path
@@ -164,4 +166,4 @@ jobs:
         run: |
           export BPV_PROXY_IMAGE="${BPV_PROXY_IMAGE:-nginx:stable-alpine}"
           docker compose -f compose.proxy-test.yaml down --volumes || true
-          sudo rm -rf -- "$BPV_SOCKET_DIR" "$BPV_AUTH_DIR" "$BPV_TLS_DIR" "$BPV_CLIENT_DIR"
+          sudo rm -rf -- "$RUNNER_TEMP/bpv-proxy-socket" "$RUNNER_TEMP/bpv-proxy-auth" "$RUNNER_TEMP/bpv-proxy-tls" "$RUNNER_TEMP/bpv-proxy-client"

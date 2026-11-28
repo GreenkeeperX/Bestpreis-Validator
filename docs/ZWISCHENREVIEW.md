@@ -514,3 +514,5 @@ Referenzstand 62afc5c: PR-CI 46182036026 erfolgreich (Jobs 141093533277/14109353
 | .github/workflows/proxy-smoke.yml, tools/test_web_proxy.py | c233907 + Änderung | E2E-Prüfvertrag und Row-Fixture-Korrektur | R46–R49 | CI offen |
 
 Übertragbarkeit: getrennte Proxy-/Backend-Mounts und automatisierte TLS-/Auth-Negativtests bei Web-Geschwisterprojekten separat prüfen. Keine Änderung anderer Projekte.
+
+Erster Proxy-Smoke 46192641927 wurde vor Jobstart abgewiesen (keine Jobs). Runner-spezifische Verzeichnisse nun im ersten Schritt über RUNNER_TEMP/GITHUB_ENV setzen, nicht im Job-env; Mount-Inventar unterscheidet tmpfs von Bind-/Datenmounts. Erneute CI offen; R48/R49 bleiben offen.

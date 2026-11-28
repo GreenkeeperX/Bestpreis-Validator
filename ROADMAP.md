@@ -331,7 +331,7 @@ Benchmark 46170222040 erfolgreich, 4 Größen/14 Routen, Rohdaten docs/performan
     - [x] 29.3c.1 Authentifizierungspflichtiger direkter TLS-Loopback-Modus, sichere Cookies, private TLS-Konfiguration; Offline-CI 46191822304 bestätigt.
     - [ ] 29.3c.2 Konkreter Proxy-/Container-Transport, explizite externe Origin, isolierter Backend-Zugang, Zertifikatsbereitstellung, Negativtests. Keine ungeprüfte Freigabe.
       - [ ] 29.3c.2a Privater Unix-Socket-Backendmodus, verpflichtende HTTPS-Origin und Authentifizierung, Secure-Cookies, drei Regressionen eingereicht; SQLite-Row-Testvergleich korrigiert, erneute CI offen.
-      - [ ] 29.3c.2b Optionaler isolierter Compose-Backendstack und konkreter Proxy mit TLS-Terminierung, Zertifikatsprüfung, Header-/Body-/Timeout-Vertrag, synthetischer End-to-End-Test und direkter Umgehungsschutz. Kein öffentlicher Port. Isolierter nginx-Teststack und E2E-Workflow eingereicht; CI offen, Produktionskonfiguration und Zertifikatserneuerung separat.
+      - [ ] 29.3c.2b Optionaler isolierter Compose-Backendstack und konkreter Proxy mit TLS-Terminierung, Zertifikatsprüfung, Header-/Body-/Timeout-Vertrag, synthetischer End-to-End-Test und direkter Umgehungsschutz. Kein öffentlicher Port. Isolierter nginx-Teststack und E2E-Workflow eingereicht; Workflow-Initialisierung korrigiert, CI offen, Produktionskonfiguration und Zertifikatserneuerung separat.
   - [ ] 29.3d Isolierte Container-/Browser-/LAN-/VPN-Abnahme; keine automatische Internetfreigabe.
 - [ ] 29.4 Update/Rollback, Migrationsbackup, SIGTERM/Abbruchtest, Neustartpolitik, Readiness vs. Liveness.
 - [ ] 29.5 Automatisierter monatlicher Restore-Test, kompakter Einstellungsstatus und externe Sicherung.
