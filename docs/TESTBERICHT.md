@@ -159,3 +159,5 @@ Ausgangsstand d698a13865c5dedf12e1b71c8257941e0cc25db7. Acht neue Tests: normali
 28bb939ed3ae791a76b7c7142a2e812885416298: vier Testmethoden für inklusive Datumsgrenzen, Lebenszyklusausschlüsse, ungültige Daten/Schaltjahr und Sichtungsfrist. CI-Einbindung 0698c8357eb47884a619fa16172b1e7323e99578. Ergebnis noch nicht verifiziert. Keine Persistenz-, HTTP- oder Migrationstests in diesem Teilstand; keine produktive Funktion.
 
 C2a.2a: fünf neue Regressionstestmethoden für Revision/Audit/No-op/Lebenszyklus, Rollback/Datumsvalidierung, Einstellung und Paket-Roundtrip v1/v2/v3, Migration 5→6 mit Vorab-Sicherung und simuliertem Fehler, Snapshot und ungültiges Datum. CI-Ergebnis ausstehend. Keine HTTP-/Browserabnahme.
+
+C2a.2b: zwei zusätzliche Testmethoden (Abfrage und HTTP) für Fälligkeit inklusive heute, zurückgestellt/archiviert/erledigt, Sortierung fehlender Termine, Filter, Sichtungsfrist, CSRF, ungültiges Datum, stale Revision und Entfernen. CI noch nicht verifiziert.

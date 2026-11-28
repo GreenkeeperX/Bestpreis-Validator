@@ -196,3 +196,6 @@ Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschrän
 
 - [x] C2a.2a: persistente Wiedervorlage mit Revision/Audit, persönliche Sichtungsfrist, Web-Schema 6 und Paketformat 3 (v1/v2 lesbar); fünf Regressionstestmethoden in CI, Ergebnis ausstehend.
 - [ ] C2a.2b: Fälligkeitsabfrage, Filter, Sortierung, Bedienoberfläche, HTTP-Tests und reale Abnahme. C2b/C2c/C3 unverändert offen.
+
+- [x] C2a.2b: Wiedervorlage im Vorhabendetail, Fälligkeitsanzeige und Filter/Sortierung vor Pagination, fällige zurückgestellte Vorhaben unter Zu erledigen, persönliche Sichtungsfrist unter Einstellungen. Zwei zusätzliche Abfrage-/HTTP-Tests; CI noch ausstehend.
+- [ ] C2a Abnahme: CI beider Matrixläufe prüfen; reale Browser-/Mobil-/Tastaturabnahme offen. Danach C2b Massenorganisation mit Vorschau.

@@ -29,6 +29,7 @@ import source_corrections as corrections
 import managed_backups as backups
 import data_packages as packages
 import organization as org
+import review_reminders as reminders
 from wish_lifecycle import list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
 from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
 
@@ -146,6 +147,13 @@ def decision_panel(db,w,token):
     body=f'<p>Status: {STATES[state]}{" · Archiviert" if w["archived"] else ""}</p>'
     body+=f'<form method="post" action="/priority">{hidden}<label>Priorität<select name="priority">{options({"":"Unbekannt",**{str(k):v for k,v in PRIORITIES.items()}},"" if priority is None else str(priority))}</select></label><button>Priorität speichern</button></form>'
     body+=f'<form method="post" action="/decision">{hidden}<label>Entscheidung<select name="action">{options(ACTIONS,"keep" if state=="active" and not w["archived"] else "restore")}</select></label><button>Entscheidung speichern</button></form>'
+    reminder=db.execute('SELECT due_date FROM wish_reminders WHERE wish_id=?',(w['id'],)).fetchone()
+    value=reminder[0] if reminder else ''
+    body+=f'<details><summary>Wiedervorlage: {esc(value or "Kein Termin")}</summary><p>Lokales Kalenderdatum; fällige aktive und zurückgestellte Vorhaben erscheinen unter Zu erledigen. Kein automatischer Statuswechsel. Leeres Datum entfernt den Termin.</p><form method="post" action="/reminder">{hidden}<label>Wiedervorlagedatum<input type="date" name="due_date" value="{esc(value)}"></label><button>Termin speichern / entfernen</button></form><details><summary>Terminänderungen (letzte 30)</summary>'
+    for h in db.execute('SELECT * FROM reminder_changes WHERE wish_id=? ORDER BY id DESC LIMIT 30',(w['id'],)):
+        stamp=datetime.fromtimestamp(h['changed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+        body+=f'<p>{stamp} · {esc(h["old_date"] or "–")} → {esc(h["new_date"] or "–")}</p>'
+    body+='</details></details>'
     body+='<details><summary>Entscheidungsprotokoll</summary>'
     for h in db.execute('SELECT * FROM wish_decisions WHERE wish_id=? ORDER BY id DESC LIMIT 30',(w['id'],)):
         stamp=datetime.fromtimestamp(h['decided_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
@@ -259,7 +267,7 @@ def wish_table(db,rows,token,params):
     body='<form id="bulk" method="post" action="/bulk">'
     body+=f'<input type="hidden" name="csrf" value="{token}"><label>Ausgewählte Einträge auf dieser Seite <select name="action">{options(ACTIONS,"keep")}</select></label><button>Auswahl bearbeiten</button></form>'
     body+='<div class="table-wrap"><table><thead><tr><th>Auswahl</th>'
-    for key,label in [('title','Vorhaben'),('category','Kategorie'),('project','Kaufprojekt'),('intent','Kaufabsicht'),('state','Status'),('priority','Priorität'),('price','Preis¹'),('target','Zielpreis'),('reviewed','Persönlich geprüft')]:
+    for key,label in [('title','Vorhaben'),('category','Kategorie'),('project','Kaufprojekt'),('intent','Kaufabsicht'),('state','Status'),('priority','Priorität'),('price','Preis¹'),('target','Zielpreis'),('reviewed','Persönlich geprüft'),('reminder','Wiedervorlage')]:
         active=params['sort']==key
         direction='desc' if active and params['dir']=='asc' else 'asc'
         url='/?'+urlencode(params|{'sort':key,'dir':direction,'offset':0})
@@ -286,7 +294,9 @@ def wish_table(db,rows,token,params):
         body+='</details></td>'
         body+=f'<td>{esc(w["category_name"] or "–")}</td><td>{esc(w["project_name"] or "–")}</td>'
         status=STATES[w['lifecycle']]+(' · Archiviert' if w['archived'] else '')
-        body+=f'<td>{INTENTS[w["intent"]]}</td><td>{status}</td><td>{PRIORITIES.get(w["priority"],"–")}</td><td class="price {cls}">{money(current)}</td><td class="price">{money(w["target_cents"])}</td><td>{reviewed}</td></tr>'
+        due=w['reminder_date']
+        reminder_text=(due+' · fällig' if reminders.reminder_due(due,w['lifecycle'],w['archived']) else due or '–')
+        body+=f'<td>{INTENTS[w["intent"]]}</td><td>{status}</td><td>{PRIORITIES.get(w["priority"],"–")}</td><td class="price {cls}">{money(current)}</td><td class="price">{money(w["target_cents"])}</td><td>{reviewed}</td><td>{esc(reminder_text)}</td></tr>'
     return body+'</tbody></table></div><p class="compact">¹ Niedrigster manuell erfasster vergleichbarer Preis einer hinterlegten Alternative, höchstens 24 Stunden alt; nicht live verifiziert. Variantenpreise in den Einzelheiten.</p>'
 
 
@@ -364,6 +374,7 @@ def settings_panel(db,token,path):
         body+='</td></tr>'
     body+='</tbody></table></div><p>Verbindungserfolg ist kein Beleg für Listenimport, Preisgenauigkeit oder Nutzungsrechte. Gesicherte oder importierte Ergebnisse sind historische Prüfungen, keine aktuelle Bestätigung für dieses Gerät.</p></details>'
     body+=f'<details><summary>Lokale HTML-Extraktionsprobe</summary><p>Nur freigegebene lokale Produktseiten-Auszüge ohne private Daten einfügen. Keine Netzabfrage, kein Speichern, kein bestätigter Preis.</p><form method="post" action="/source-sample"><input type="hidden" name="csrf" value="{token}"><label>HTML<textarea name="sample" required maxlength="50000"></textarea></label><button>Extraktion prüfen</button></form></details>'
+    body+=f'<details><summary>Persönliche Sichtungsfrist</summary><form method="post" action="/review-days"><input type="hidden" name="csrf" value="{token}"><label>Tage seit letzter persönlicher Sichtung<input type="number" name="days" min="1" max="3650" required value="{reminders.get_review_days(db)}"></label><button>Sichtungsfrist speichern</button></form><p>Keine automatische Benachrichtigung; ungesichtete Vorhaben bleiben sichtbar.</p></details>'
     return body+backup_panel(path,token)+package_panel(token)
 
 
@@ -546,14 +557,16 @@ def make_server(path,port=0):
                     direction=q.get('dir',['desc'])[0]
                     state=q.get('state',[''])[0]
                     category,project,tag=(q.get(k,[''])[0] for k in ('category','project','tag'))
-                    params=dict(archived=int(archived),review=int(review),q=search,intent=intent,sort=sort,dir=direction,state=state,category=category,project=project,tag=tag)
-                    rows=list_wishes(db,archived=archived,review=review,search=search,intent=intent,sort=sort,direction=direction,offset=offset,state=state,organization=True,category=category,project=project,tag=tag)
+                    reminder_filter=q.get('reminder',[''])[0]
+                    params=dict(archived=int(archived),review=int(review),q=search,intent=intent,sort=sort,dir=direction,state=state,category=category,project=project,tag=tag,reminder=reminder_filter)
+                    rows=list_wishes(db,archived=archived,review=review,search=search,intent=intent,sort=sort,direction=direction,offset=offset,state=state,organization=True,category=category,project=project,tag=tag,reminders=True,reminder_filter=reminder_filter)
                     body='<h2>'+('Archiv' if archived else 'Zu erledigen – persönliche Sichtung' if review else 'Vorhaben')+'</h2>'
                     if review:
-                        body+='<p>Ungesichtete oder seit mehr als 180 Tagen nicht persönlich geprüfte aktive Vorhaben.</p>'
-                    body+=f'<details {"open" if search or intent or state or category or project or tag else ""}><summary>Filter und Suche</summary><form method="get"><input type="hidden" name="archived" value="{int(archived)}"><input type="hidden" name="review" value="{int(review)}"><input type="hidden" name="sort" value="{esc(sort)}"><input type="hidden" name="dir" value="{esc(direction)}"><div class="line"><label>Suche<input type="text" name="q" value="{esc(search)}"></label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label>'
+                        body+=f'<p>Ungesichtete oder seit mehr als {reminders.get_review_days(db)} Tagen nicht persönlich geprüfte aktive Vorhaben sowie fällige Wiedervorlagen (aktiv oder zurückgestellt).</p>'
+                    body+=f'<details {"open" if search or intent or state or category or project or tag or reminder_filter else ""}><summary>Filter und Suche</summary><form method="get"><input type="hidden" name="archived" value="{int(archived)}"><input type="hidden" name="review" value="{int(review)}"><input type="hidden" name="sort" value="{esc(sort)}"><input type="hidden" name="dir" value="{esc(direction)}"><div class="line"><label>Suche<input type="text" name="q" value="{esc(search)}"></label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label>'
                     if archived:
                         body+=f'<label>Status<select name="state">{options({"":"Alle",**STATES,"archived":"Archiviert"},state)}</select></label>'
+                    body+=f'<label>Wiedervorlage<select name="reminder">{options({"":"Alle","due":"Fällig","future":"Termin in Zukunft","none":"Ohne Termin"},reminder_filter)}</select></label>'
                     labels=org.labels(db)
                     for kind,value in [('category',category),('project',project),('tag',tag)]:
                         choices=org_options(labels,kind,'Alle')
@@ -709,6 +722,13 @@ def make_server(path,port=0):
                             raise ValueError('sample too large')
                         result=sample_summary(f['sample'])
                         return self.reply(f'<h2>Lokale Extraktionsprobe</h2><p>{result["count"]} unbestätigte Kandidaten · {result["eur"]} EUR · {result["shipping"]} mit Versand · {result["identity"]} mit Kennung · {result["issues"]} Hinweise</p><p>Keine Live-Verifikation oder Zuordnung. <a href="/settings">Einstellungen</a></p>')
+                    if self.path=='/reminder':
+                        wid=int(f['id'])
+                        reminders.set_reminder(db,wid,int(f['revision']),f['due_date'])
+                        return self.redirect(f'/wish?id={wid}')
+                    if self.path=='/review-days':
+                        reminders.set_review_days(db,int(f['days']))
+                        return self.redirect('/settings')
                     if self.path in ('/organization-create','/organization-rename','/organization-assign'):
                         if self.path=='/organization-create':
                             org.create(db,f['kind'],f['name'])

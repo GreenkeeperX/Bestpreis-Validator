@@ -10,7 +10,8 @@ import data_packages as packages
 from backup_db import inspect, snapshot
 from web_schema import open_web_db
 from review_reminders import set_reminder, get_review_days, set_review_days
-from wish_lifecycle import decide
+from wish_lifecycle import decide, list_wishes
+import test_web_preview
 
 
 class Tests(unittest.TestCase):
@@ -96,6 +97,51 @@ class Tests(unittest.TestCase):
                 db.execute("UPDATE wish_reminders SET due_date='2026-02-30'")
             with self.assertRaises(ValueError):
                 inspect(db)
+
+    def test_due_query_and_sort(self):
+        from datetime import datetime
+        now=int(datetime(2026,11,28,12).timestamp())
+        with closing(open_web_db(self.path)) as db:
+            with db:
+                db.executemany("INSERT INTO wishes(title,intent,research) VALUES(?,'must','idea')",[(x,) for x in ('Deferred','Done','Archived','Future','Missing')])
+            for wid,day in [(1,'2026-11-28'),(2,'2026-11-27'),(3,'2026-11-27'),(4,'2026-11-27'),(5,'2026-11-29')]:
+                set_reminder(db,wid,0,day,now=now)
+            decide(db,[(1,1),(5,1)],'keep',now=now)
+            decide(db,[(2,1)],'defer',now=now)
+            decide(db,[(3,1)],'done',now=now)
+            decide(db,[(4,1)],'archive',now=now)
+            ids=lambda **kw: [r['id'] for r in list_wishes(db,reminders=True,now=now,**kw)]
+            self.assertEqual(set(ids(review=True)),{1,2,6})
+            self.assertEqual(set(ids(review=True,reminder_filter='due')),{1,2})
+            self.assertEqual(ids(reminder_filter='future'),[5])
+            self.assertEqual(ids(reminder_filter='none'),[6])
+            for direction in ('asc','desc'):
+                self.assertEqual(ids(sort='reminder',direction=direction)[-1],6)
+            set_review_days(db,1)
+            decide(db,[(5,2)],'keep',now=now-2*86400)
+            self.assertIn(5,ids(review=True))
+
+
+class HTTPTests(unittest.TestCase):
+    setUp=test_web_preview.Tests.setUp
+    request=test_web_preview.Tests.request
+    post=test_web_preview.Tests.post
+    add=test_web_preview.Tests.add
+
+    def test_http_reminder_and_settings(self):
+        self.assertEqual(self.add('Wiedervorlage-Test')[0],303)
+        self.assertEqual(self.request('POST','/reminder',{'csrf':'bad'})[0],403)
+        self.assertEqual(self.post('/reminder',id=1,revision=0,due_date='2026-02-30')[0],400)
+        self.assertEqual(self.post('/reminder',id=1,revision=0,due_date='2000-01-01')[0],303)
+        self.assertEqual(self.post('/reminder',id=1,revision=0,due_date='')[0],400)
+        self.assertEqual(self.post('/decision',id=1,revision=1,action='defer')[0],303)
+        self.assertIn('Wiedervorlage-Test',self.request('GET','/?review=1&reminder=due')[2])
+        self.assertIn('2000-01-01',self.request('GET','/wish?id=1')[2])
+        self.assertEqual(self.post('/review-days',days=0)[0],400)
+        self.assertEqual(self.post('/review-days',days=60)[0],303)
+        self.assertIn('60 Tagen',self.request('GET','/?review=1')[2])
+        self.assertEqual(self.post('/reminder',id=1,revision=2,due_date='')[0],303)
+        self.assertNotIn('Wiedervorlage-Test',self.request('GET','/?review=1&reminder=due')[2])
 
 
 if __name__=='__main__':
