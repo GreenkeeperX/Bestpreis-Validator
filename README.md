@@ -288,3 +288,5 @@ Aus dem Repository: `python tools/benchmark_web.py --sizes 100 1000 5000 10000 -
 ## Zielumgebung hq / Portainer
 
 Docker/Portainer auf SGIN M15 Pro (Celeron J4105) ist verbindliches Bereitstellungsziel. Der erste abgeschottete Compose-Prototyp dient ausschließlich synthetischen Tests (keine Ports, kein Netzwerk, noch keine Browserfreigabe). Siehe [Bereitstellung und Grenzen](docs/DEPLOYMENT.md). 28.2b.4 CI 46174403566 bestätigt, 29.1a Container-Smoke ausstehend.
+
+28.3a: kontrollierter SQL-Referenzvergleich `tools/benchmark_list.py` (32/32 gleiche Ergebnisse), Standardliste bei 10.000 Vorhaben 38,117→0,472 ms reine SQL-Abfrage, 1698000→11000 approximierte VM-Schritte. Gruppierung und Preissortierung ebenfalls verbessert; Titelsortierung/Suche geringfügig langsamer. Rohdaten docs/performance/list-comparison-28.3a.json. CI-Hardware, keine hq-Abnahme; vollständige Offline-/Container-CI noch nicht vollständig geprüft.

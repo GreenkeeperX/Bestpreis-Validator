@@ -221,3 +221,5 @@ R35/R36: historische Diagnosewerte vor Anzeige und Cool-down-Entscheidung prüfe
 29.1a: minimale Container-Images, strikte Build-Kontext-Positivliste, nicht privilegierte Prozesse, persistentes Volume, liveness getrennt von Datenintegrität und sicheren Ingress separat abnehmen. Für Geschwisterprojekte unabhängig prüfen; keine automatische Änderung.
 
 28.3a: schmale SQL-Seitenauswahl vor teurer Anzeige-Aggregation, Preis-Sortierung dagegen über vollständigen gefilterten Bestand; kontrollierte Paritäts-/VM-Schritt-/Abfrageplanmessung gegen fixierte Referenz. Für Geschwisterprojekte nach Messung eigenständig bewerten.
+
+28.3a Messnachweis: kontrollierter Vergleich 32/32 gleiche Ergebnisse, insbesondere Nicht-Preis-ID-Sortierung reduziert VM-Aufwand stark. Titel-/Suchzeiten leicht schlechter, daher keine pauschale Übertragung ohne eigene Messung. SQL-/HTTP-Rohdaten in docs/performance.
