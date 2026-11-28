@@ -3,6 +3,9 @@ import html
 import re
 from source_links import checked_url
 
+INTENTS = {'must':'Muss ich kaufen','want':'Möchte ich kaufen','maybe':'Eventuell kaufen','observe':'Nur beobachten'}
+RESEARCH = {'idea':'Kaufidee','research':'Recherche offen','shortlist':'Engere Auswahl','decided':'Entschieden'}
+
 
 def esc(x):
     return html.escape(str(x),quote=True)

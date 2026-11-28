@@ -260,3 +260,5 @@ Etappe 27.9b.1 (in Arbeit): Basistextgrenzen, Legacy-Zielpreis und Entscheidungs
 27.9c.6 CI 46166861430 bestätigt (290 Python + 5 Node je Matrixlauf). 27.9c.7: ungültige historische Quellenprüfungen im Betriebsstatus sichtbar; keine neuen Verbindungstests bis Prüfung, Vollsicherung bleibt möglich. Rückwärts springende Uhr wird als Diagnosefehler mit konservativem Cool-down behandelt. Herkunftsanker/Restore-Audit zusätzlich geprüft. CI ausstehend.
 
 28.1a: gemeinsame HTML-/Preis-Hilfen in tools/web_common.py, Einstellungen/Backup-/Paketdarstellung in tools/web_settings.py. Einstieg weiterhin tools/web_preview.py, unveränderte URLs. Temporäre Sicherungsnamen werden in den Einstellungen bei Bedarf ausgeklappt angezeigt, niemals automatisch bereinigt. CI ausstehend.
+
+28.1b/c: Preis-/Varianten-/Angebotsdarstellung in tools/web_prices.py, Kaufhistorie in tools/web_purchases.py und Kaufplanung/Kostenübersichten/Budgets in tools/web_planning.py. Start und Routen unverändert; keine Schema-/Paketänderung. CI nach korrigiertem R36-Testaufbau ausstehend.

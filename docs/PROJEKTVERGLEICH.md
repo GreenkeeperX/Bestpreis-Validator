@@ -199,3 +199,5 @@ R34: Bei paginierten persistenten Importen Zustandsautomaten und kontextbezogene
 R35/R36: historische Diagnosewerte vor Anzeige und Cool-down-Entscheidung prüfen; rückwärts springende Uhr und abgelöste Worker konservativ behandeln, keine stillschweigende Bereinigung. Reversible Zuordnungen auf vollständige Anker und unmittelbar vorangehende Undo-Referenzen prüfen, explizite Reimporte nicht mit Korruption verwechseln. Für Geschwisterprojekte eigenständig bewerten.
 
 28.1a: Monolith schrittweise entlang funktionaler Darstellungsgrenzen zerlegen, bisherige Schnittstellen per explizitem Re-Export erhalten und Regressionen vor weiteren Optimierungen nutzen. Für große UI-Dateien der Geschwisterprojekte unabhängig bewerten. Temporäre Backupnamen ohne Inhaltszugriff und automatische Löschung anzeigen; laufende Vorgänge nicht als verwaist behaupten.
+
+28.1b/c: fachliche Renderer separat von HTTP-Schreibpfaden auslagern, öffentliche Imports vorerst kompatibel halten; query_only-Regression und bestehende HTTP-Tests gegen unbeabsichtigte Mutationen. Keine Performancebehauptung aus geringerer Größe der Hauptdatei. Bei Geschwisterprojekten unabhängig prüfen.

@@ -317,3 +317,16 @@ Prüftiefe: source_registry, source_corrections, backup_db, web_preview und betr
 Weitere Fachrenderer und HTTP-Handler getrennt auslagern, Baseline vor Optimierungen, keine pauschale Performancezusage. Keine Schema-/Paketänderung, kein realer Browser-/Crash-Test, keine lokale Vollausführung.
 
 R36-Testkorrektur (Basis e866fdf): beide CI-Läufe 46167377013/46167469798 rot, da die bestehende FK-Definition source_evidence.url REFERENCES imported_links(url) den simulierten Defekt schon beim DELETE verhindert. Der zusätzliche Reverse-Anker-Inspect ist somit eine gezielte Fehlermeldung für beschädigte/extern bearbeitete Dateien, kein bislang fehlender Schutz bei normalen FK-aktiven Schreibzugriffen. Test prüft erst reguläre FK-Ablehnung und danach Inspect unter transaktional aufgeschobenen FK-Prüfungen, mit Rollback. Produktionscode unverändert.
+
+## 28.1b/c – R03: Preise, Kaufhistorie und Planung
+
+13 Renderer unverändert aus web_preview.py nach web_prices.py (5), web_purchases.py (4), web_planning.py (4) verschoben. INTENTS/RESEARCH in web_common.py als gemeinsame UI-Labels; explizite kompatible Re-Exports. Keine Änderung der Routen, Transaktionen, SQL-Statements, Preisberechnungen oder Formfelder. Mutationen bleiben beim HTTP-/Fachlayer. Neue Prüfung der Re-Exports und read-only Renderer mit query_only und unverändertem Dump; vorhandene fachliche HTTP-/Korrekturtests weiterhin maßgeblich. Basis 16b58ee; CI offen. R03 teilweise, weitere Auslagerung und Baseline/Ressourcenmessung offen.
+
+| Datei | Zeilen (inkl. abschließendem Zeilenumbruch) | Status |
+|---|---:|---|
+| web_preview.py | 1075 (vorher 1425) | Teilmodularisierung |
+| web_prices.py | 154 | neuer Renderer |
+| web_purchases.py | 88 | neuer Renderer |
+| web_planning.py | 127 | neuer Renderer |
+
+Keine vollständige lokale Ausführung oder praktische Browserabnahme; keine Leistungszusage aus Zeilenzahlen.

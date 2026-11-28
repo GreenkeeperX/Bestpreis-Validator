@@ -64,6 +64,53 @@ class Tests(unittest.TestCase):
         self.assertIn('Getrennte Datenpakete (JSON)',body)
         self.assertIn('name="csrf" value="'+self.csrf+'"',body)
 
+    def test_extracted_price_purchase_planning_renderers(self):
+        import web_preview as web
+        import web_prices
+        import web_purchases
+        import web_planning
+        import web_common
+        for module,names in (
+            (web_prices,('price_panel','variant_manage_page','offer_manage_page','price_history_page','observation_changes_page')),
+            (web_purchases,('purchase_record_table','purchase_history_panel','purchase_history_page','purchase_changes_page')),
+            (web_planning,('planning_panel','planning_page','planning_summary_page','budget_page')),
+            (web_common,('INTENTS','RESEARCH')),
+        ):
+            for name in names:
+                self.assertIs(getattr(web,name),getattr(module,name))
+        self.assertEqual(self.add('<Test>')[0],303)
+        with closing(open_web_db(self.path)) as db:
+            from manual_prices import add_alternative, add_offer, record
+            vid=add_alternative(db,1,'Maker','Model','Variant')
+            oid=add_offer(db,1,vid,'Shop','https://shop.example/a','new')
+            record(db,1,oid,1000,200,'in_stock',False,100)
+            obs=db.execute('SELECT id FROM price_observations').fetchone()[0]
+            w=dict(db.execute('SELECT * FROM wishes WHERE id=1').fetchone())
+            db.execute('PRAGMA query_only=ON')
+            before=list(db.iterdump())
+            for body,fragment in (
+                (web_prices.price_panel(db,1,self.csrf,None),'Produktalternativen und Angebote'),
+                (web_prices.variant_manage_page(db,{'wish_id':['1'],'variant_id':[str(vid)]},self.csrf),'Variante'),
+                (web_prices.offer_manage_page(db,{'wish_id':['1'],'offer_id':[str(oid)]},self.csrf),'variant_revision'),
+                (web_prices.price_history_page(db,{'wish_id':['1'],'offer_id':[str(oid)]},self.csrf),'variant_revision'),
+                (web_prices.observation_changes_page(db,{'wish_id':['1'],'id':[str(obs)]}),'Änderungshistorie'),
+                (web_purchases.purchase_history_panel(db,w,self.csrf),'Kaufhistorie'),
+                (web_purchases.purchase_history_page(db,{},self.csrf),'Kaufhistorie'),
+                (web_planning.planning_panel(db,w,self.csrf),'Kaufplanung'),
+                (web_planning.planning_page(db,{}),'Kaufplanung'),
+                (web_planning.planning_summary_page(db,{}),'Kostenübersichten'),
+                (web_planning.budget_page(db,{},self.csrf),'Persönliche Budgets'),
+            ):
+                self.assertIn(fragment,body)
+            self.assertEqual(list(db.iterdump()),before)
+        for route in ('/wish?id=1','/variant-manage?wish_id=1&variant_id='+str(vid),
+                      '/offer-manage?wish_id=1&offer_id='+str(oid),
+                      '/price-history?wish_id=1&offer_id='+str(oid),
+                      '/observation-changes?wish_id=1&id='+str(obs),
+                      '/purchase-history','/planning','/planning-summary','/budgets'):
+            with self.subTest(route=route):
+                self.assertEqual(self.request('GET',route)[0],200)
+
     def test_add_edit_archive(self):
         self.assertEqual(self.add()[0],303)
         self.assertIn('110,99',self.request('GET','/')[2])
