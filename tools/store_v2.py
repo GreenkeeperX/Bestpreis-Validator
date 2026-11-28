@@ -38,7 +38,7 @@ def connect(path):
         raise
 
 
-def update_wish(db, wish_id, revision, *, title, intent, research, notes='', target_cents=None, archived=None):
+def update_wish(db, wish_id, revision, *, title, intent, research, notes='', target_cents=None, archived=False):
     if not isinstance(title, str) or not title.strip() or not isinstance(notes, str):
         raise ValueError('invalid text')
     if target_cents is not None and (type(target_cents) is not int or target_cents < 0):

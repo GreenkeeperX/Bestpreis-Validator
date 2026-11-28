@@ -520,7 +520,7 @@ def make_server(path,port=0):
                         else:
                             if 'archived' in f:
                                 raise ValueError('use explicit lifecycle action')
-                            update_wish(db,int(f['id']),int(f['revision']),title=title,intent=f['intent'],research=f['research'],notes=notes,target_cents=target)
+                            update_wish(db,int(f['id']),int(f['revision']),title=title,intent=f['intent'],research=f['research'],notes=notes,target_cents=target,archived=None)
                             return self.redirect(f'/wish?id={int(f["id"])}')
                         return self.redirect('/')
                     if self.path in ('/alternative','/offer','/observation'):
