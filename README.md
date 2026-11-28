@@ -13,6 +13,8 @@ Persönlicher, selbst gehosteter Kauf- und Produktmanager: Kaufideen, Wunschlist
 
 ## Entwicklungsstand
 
+[Fortgeschriebenes Gesamtkonzept](docs/KONZEPT.md) · [Roadmap](ROADMAP.md)
+
 Phase 0: Vorlagen- und Quellenprüfung. Erste Codebefunde und vorläufige Architekturentscheidung in [Projektvergleich](docs/PROJEKTVERGLEICH.md), Quellenstatus in [Quellenprüfung](docs/QUELLEN.md). Noch keine nutzbare Anwendung oder bestätigten Live-Adapter. Die endgültige technische Basis wird erst nach dem praktischen Vergleich ausgewählt.
 
 ### Offline-Prototyp
@@ -31,6 +33,12 @@ python3 tools/wish_store.py list
 ```
 
 Die CLI speichert Kaufwünsche in `data/wishes.sqlite` (optional `--db PFAD` vor dem Unterbefehl). Zielpreis in Cent; die Kaufabsicht und der Recherchestatus sind getrennt. Dies ist ein Wegwerf-Prototyp ohne zugesicherte Migration, kein produktiver Wunschlistenspeicher. Extraktor v2 unterstützt eingeschränkte Microdata und lokale JSON-LD-Referenzen, bleibt aber von der bisherigen Validierung getrennt. Keine Live-Quellen.
+
+### Weitere experimentelle Bausteine
+
+`python3 tools/store_v2.py test` prüft Schema-Migration 1→2, Bearbeitung/Archiv und mehrere Varianten. `python3 tools/store_v2.py add "Kaufidee"` und `python3 tools/store_v2.py list` nutzen standardmäßig eine getrennte experimentelle Datenbank `data/wishes-v2.sqlite`. Eine bestehende v1-Datenbank nur als Kopie mit `--db PFAD` testen: Migration ist nicht rückwärtskompatibel; Backup-/Restore-Stresstests fehlen.
+
+`python3 tools/review_v2.py` prüft die integrierte konservative Angebotsprüfung. Keine Live-Daten oder automatische Freigabe. Details im [Testbericht](docs/TESTBERICHT.md).
 
 ## Datenschutz
 
