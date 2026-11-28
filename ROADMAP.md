@@ -144,7 +144,7 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [x] Erste Jetzt-Ansicht und manuelles Backup/Restore-Werkzeug implementiert.
 - [ ] Preisregel- und Abrufversuchsmodell, automatische Preisabfragen und versionierte Import-/Preisschema-Migrationen.
 - [x] Vorhaben-Lebenszyklus, Priorität, Schnellsichtung, erste Massenaktionen, klickbare Links und sortierbare Tabelle als Prototyp; versionierte additive Lebenszykluskomponente und Backup-Prüfung.
-- [x] Etappe A1 (P0, experimentell): mehrere Links je Vorhaben, mehrere Herkunftslabels je URL, explizite gemeinsame Zuordnung, Konfliktvorschau und atomarer Revisionsschutz; additive Bestandsübernahme und erweiterte Backup-Prüfung. Neue Regressionstests in test_source_links.py, CI-Nachweis separat im Testbericht.
+- [x] Etappe A1 (P0, experimentell): mehrere Links je Vorhaben, mehrere Herkunftslabels je URL, explizite gemeinsame Zuordnung, Konfliktvorschau und atomarer Revisionsschutz; additive Bestandsübernahme und erweiterte Backup-Prüfung. Acht neue Regressionstests in test_source_links.py, CI 46090702824 erfolgreich: 92 Tests je Python 3.12/3.13.
 - [ ] Etappe A2 (P0): Datei-/Browserlistenimport, stabile quellenspezifische IDs und reversible Zuordnungsänderungen; zulässige Live-Proben und Verbindungstest parallel (kein weiterer reiner UI-Ausbau als Ersatz).
 - [ ] Nächste Etappe B (P0): Einheitliche Migrationen/Backup-Integration und GUI-Sicherung/Restore; Migrationsabnahme vor Produktivnutzung.
 - [ ] Nächste Etappe C (P0): Gruppierung, Kategorie/Projekt, gespeicherte Zustände, Massenaktionsvorschau, Planung/Budget; anschließend Angebotskorrekturen und weitere Preisverwaltung. Keine Detailrecherche als Blocker.
