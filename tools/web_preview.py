@@ -8,6 +8,7 @@ import secrets
 import sqlite3
 import threading
 from contextlib import closing
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit, urlencode
@@ -172,11 +173,11 @@ def price_panel(db,wid,token,target):
             body+=f'<article><strong>{esc(o["merchant"])}</strong> · {CONDITIONS[o["condition"]]}<p>{esc(o["url"])}</p>'
             body+=f'<p>Artikel: {money(o["price_cents"])} · Versand: {money(o["shipping_cents"])} · Gesamt (vergleichbar): {money(o["total"])}</p>'
             if o['observed_at'] is not None:
-                body+=f'<small>{AVAILABILITY[o["availability"]]} · {"Aktuell erfasst" if o["fresh"] else "Veraltet"} · manuelle Beobachtung</small>'
+                stamp=datetime.fromtimestamp(o['observed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+                body+=f'<small>{AVAILABILITY[o["availability"]]} · {"Aktuell erfasst" if o["fresh"] else "Veraltet"} · manuelle Beobachtung: {stamp}</small>'
             body+=f'<details><summary>Preisbeobachtung erfassen</summary><form class="panel" method="post" action="/observation">{hidden}<input type="hidden" name="offer_id" value="{oid}"><label>Artikelpreis (€)<input name="price" inputmode="decimal"></label><label>Versand (€; 0 nur wenn kostenlos)<input name="shipping" inputmode="decimal"></label><label>Verfügbarkeit<select name="availability">{options(AVAILABILITY,"unknown")}</select></label><label>Rabattbedingungen<select name="conditional"><option value="">Unbekannt</option><option value="0">Keine</option><option value="1">Bedingt</option></select></label><button>Beobachtung speichern</button></form></details>'
             body+='<details><summary>Letzte 30 Beobachtungen</summary>'
             for h in history(db,wid,oid):
-                from datetime import datetime, timezone
                 stamp=datetime.fromtimestamp(h['observed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
                 body+=f'<p>{stamp} · Artikel {money(h["price_cents"])} · Versand {money(h["shipping_cents"])} · {AVAILABILITY[h["availability"]]} · Bedingungen: { {None:"unbekannt",0:"keine",1:"bedingt"}[h["conditional"]] }</p>'
             body+='</details></article>'
@@ -258,7 +259,7 @@ def make_server(path,port=0):
                     if not archived:
                         body+='<details><summary>Neuen Kaufwunsch anlegen</summary>'+wish_form(token)+'</details>'
                     for w in rows[:50]:
-                        body+=f'<article><a href="/wish?id={w["id"]}">{esc(w["title"])}</a><p>{INTENTS[w["intent"]]} · {RESEARCH[w["research"]]} · Ziel: {price_text(w["target_cents"]) or "–"} €</p><small>Aktueller Preis: nicht ermittelt</small></article>'
+                        body+=f'<article><a href="/wish?id={w["id"]}">{esc(w["title"])}</a><p>{INTENTS[w["intent"]]} · {RESEARCH[w["research"]]} · Ziel: {price_text(w["target_cents"]) or "–"} €</p><small>Manuelle Preise je Variante in den Einzelheiten</small></article>'
                     if not rows:
                         body+='<p>Keine Einträge.</p>'
                     for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
