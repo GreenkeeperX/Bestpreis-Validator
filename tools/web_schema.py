@@ -10,7 +10,8 @@ import sqlite3
 from pathlib import Path
 
 from backup_db import (snapshot, inspect, REQUIRED, PRICE_TABLES,
-                       LIFECYCLE_TABLES, SOURCE_TABLES, WEB_TABLES, CHECK_TABLES)
+                       LIFECYCLE_TABLES, SOURCE_TABLES, WEB_TABLES, CHECK_TABLES, JOURNAL_TABLES)
+from import_journal import init_journal
 from source_registry import init_checks
 from manual_prices import init_prices
 from source_links import init_sources
@@ -20,8 +21,9 @@ from wish_store import SCHEMA
 IMPORT_TABLES={'imported_links'}
 COMPLETE=REQUIRED | PRICE_TABLES | LIFECYCLE_TABLES | SOURCE_TABLES | IMPORT_TABLES | WEB_TABLES
 BASE_COMPLETE=COMPLETE
-COMPLETE=BASE_COMPLETE | CHECK_TABLES
-WEB_VERSION=2
+V2_COMPLETE=BASE_COMPLETE | CHECK_TABLES
+COMPLETE=V2_COMPLETE | JOURNAL_TABLES
+WEB_VERSION=3
 
 
 def table_names(db):
@@ -47,10 +49,10 @@ def check_layout(db, version, tables):
         raise ValueError('missing original import table')
     if tables & WEB_TABLES:
         marker=[tuple(r) for r in db.execute('SELECT id,version FROM web_schema')]
-        if version!=2 or not ((marker==[(1,1)] and tables==BASE_COMPLETE) or (marker==[(1,WEB_VERSION)] and tables==COMPLETE)):
+        if version!=2 or not ((marker==[(1,1)] and tables==BASE_COMPLETE) or (marker==[(1,2)] and tables==V2_COMPLETE) or (marker==[(1,WEB_VERSION)] and tables==COMPLETE)):
             raise ValueError('incomplete or unsupported web schema')
-    elif tables & CHECK_TABLES:
-        raise ValueError('orphan source checks')
+    elif tables & (CHECK_TABLES | JOURNAL_TABLES):
+        raise ValueError('orphan web component')
 
 
 def open_web_db(path):
@@ -106,7 +108,10 @@ def open_web_db(path):
                 init_sources(db,managed=True)
                 db.execute('CREATE TABLE web_schema(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL)')
                 db.execute('INSERT INTO web_schema VALUES(1,1)')
-            init_checks(db)
+            if marker<2:
+                init_checks(db)
+            if marker<3:
+                init_journal(db)
             db.execute('UPDATE web_schema SET version=? WHERE id=1',(WEB_VERSION,))
             check_layout(db,2,table_names(db))
             inspect(db)

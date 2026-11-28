@@ -14,6 +14,7 @@ LIFECYCLE_TABLES = {'lifecycle_component','wish_lifecycle','wish_decisions'}
 SOURCE_TABLES = {'source_component','source_evidence'}
 WEB_TABLES = {'web_schema'}
 CHECK_TABLES = {'source_checks'}
+JOURNAL_TABLES = {'import_batches','import_entries'}
 PRICE_TABLES = {'price_component','merchants','manual_offers','price_observations'}
 
 
@@ -40,10 +41,21 @@ def inspect(db):
     if tables & WEB_TABLES:
         expected=REQUIRED | PRICE_TABLES | LIFECYCLE_TABLES | SOURCE_TABLES | WEB_TABLES | {'imported_links'}
         marker=[tuple(r) for r in db.execute('SELECT id,version FROM web_schema')]
-        if version!=2 or not expected<=tables or marker not in ([(1,1)],[(1,2)]) or (marker==[(1,2)])!=(CHECK_TABLES<=tables):
+        layouts={1:expected,2:expected | CHECK_TABLES,3:expected | CHECK_TABLES | JOURNAL_TABLES}
+        if version!=2 or len(marker)!=1 or marker[0][0]!=1 or marker[0][1] not in layouts or tables!=layouts[marker[0][1]]:
             raise ValueError('incomplete or unsupported web schema')
-    elif tables & CHECK_TABLES:
-        raise ValueError('orphan source checks')
+        if marker==[(1,3)]:
+            if db.execute("""SELECT 1 FROM import_batches b WHERE
+                b.row_count!=(SELECT count(*) FROM import_entries e WHERE e.batch_id=b.id)
+                OR b.offset!=(SELECT count(*) FROM import_entries e WHERE e.batch_id=b.id AND e.status!='pending')
+                OR (b.status='open')!=(b.offset<b.row_count)
+                OR EXISTS(SELECT 1 FROM import_entries e WHERE e.batch_id=b.id AND
+                    (e.position<0 OR e.position>=b.row_count OR (e.position<b.offset)=(e.status='pending')
+                     OR (e.status IN ('new','existing'))!=(e.wish_id IS NOT NULL)
+                     OR (e.status='pending')!=(e.decided_at IS NULL))) LIMIT 1""").fetchone():
+                raise ValueError('inconsistent import journal')
+    elif tables & (CHECK_TABLES | JOURNAL_TABLES):
+        raise ValueError('orphan web component')
     if [tuple(r) for r in db.execute('PRAGMA integrity_check')] != [('ok',)]:
         raise ValueError('integrity check failed')
     if db.execute('PRAGMA foreign_key_check').fetchone() is not None:

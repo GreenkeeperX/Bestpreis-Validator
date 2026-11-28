@@ -5,7 +5,6 @@ import html
 import re
 import secrets
 import sqlite3
-import threading
 from contextlib import closing
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -21,6 +20,7 @@ from list_import import parse_list, read_upload, ImportInputError
 from portal_links import product_key, key_label
 from browser_export import bookmarklet
 from collections import Counter
+import import_journal as journal
 from wish_lifecycle import list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
 from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
 
@@ -231,27 +231,21 @@ def settings_panel(db,token):
 
 def make_server(path,port=0):
     token = secrets.token_urlsafe(32)
-    previews = {}
-    lock = threading.Lock()
-
-    def preview_page(db, rows, stats, target, offset=0, progress=(0,0,0), notice=''):
-        page_rows=rows[offset:offset+IMPORT_PAGE]
-        planned=plan_import(db,page_rows,target)
-        key=secrets.token_urlsafe(24)
-        with lock:
-            # Bound total retained batches. Never store the original uploaded HTML.
-            if len(previews)>=4:
-                previews.pop(next(iter(previews)))
-            previews[key]=(rows,stats,target,offset,progress,planned)
+    def preview_page(db,bid,notice=''):
+        b,page_rows,planned,key,c=journal.preview(db,bid)
+        target=journal.target_of(b)
+        offset=b['offset']
+        stats=b
+        progress=(c['new'],c['existing']+c['ambiguous'],c['skipped']+c['cancelled'])
         body='<h2>Importvorschau</h2>'
         if notice:
             body+=f'<p>{esc(notice)}</p>'
-        body+=f'<p>{stats["total"]} Listeneinträge · {len(rows)} gültige eindeutige Links · {stats["duplicates"]} doppelte · {stats["rejected"]} abgewiesene Links.</p>'
-        body+=f'<p>Einträge {offset+1}–{offset+len(page_rows)} von {len(rows)} · {progress[0]} neu, {progress[1]} ohne neues Vorhaben, {progress[2]} übersprungen.</p>'
+        body+=f'<p>{stats["total"]} Listeneinträge · {b["row_count"]} gültige eindeutige Links · {stats["duplicates"]} doppelte · {stats["rejected"]} abgewiesene Links.</p>'
+        body+=f'<p>Einträge {offset+1}–{offset+len(page_rows)} von {b["row_count"]} · {progress[0]} neu, {progress[1]} ohne neues Vorhaben, {progress[2]} übersprungen.</p>'
         if target is not None:
             chosen=db.execute('SELECT title FROM wishes WHERE id=?',(target[0],)).fetchone()
             body+=f'<p>Explizite Zuordnung zu #{target[0]}: {esc(chosen[0])}. Andere Zuordnungen bleiben erhalten.</p>'
-        keys=Counter(product_key(r[0]) for r in rows)
+        keys=Counter(product_key(r[0]) for r in db.execute('SELECT url FROM import_entries WHERE batch_id=?',(bid,)))
         body+=f'<form method="post" action="/commit-selected"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="key" value="{key}"><p>Nur markierte Links übernehmen oder die ganze Seite ausdrücklich bestätigen.</p>'
         for index,((url,title,source),owners) in enumerate(zip(page_rows,planned)):
             if target is not None:
@@ -276,7 +270,40 @@ def make_server(path,port=0):
         body+='<button>Nur markierte Links übernehmen</button> <button formaction="/commit">Alle Links dieser Seite bestätigen</button></form>'
         for action,label in [("/import-skip","Diese Seite überspringen"),("/import-cancel","Rest abbrechen")]:
             body+=f'<form method="post" action="{action}"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="key" value="{key}"><button>{label}</button></form>'
+        body+='<p><a href="/import">Später fortsetzen / Importjournal</a></p>'
         return body
+
+    def journal_panel(db):
+        body='<details open><summary>Importjournal</summary><p>Maximal vier offene und 30 gespeicherte Importe. Nur bestätigte Links ändern Vorhaben; offene und abgeschlossene Einträge bleiben lokal gespeichert. Abgeschlossene Journale können ausdrücklich entfernt werden, ohne Vorhaben zu löschen.</p>'
+        for b in db.execute('SELECT * FROM import_batches ORDER BY updated_at DESC,id DESC LIMIT 30'):
+            c=journal.counts(db,b['id'])
+            bid=b['id']
+            body+=f'<article><strong>#{bid} {esc(b["source"])}</strong> · {esc({"open":"Offen","done":"Abgeschlossen","cancelled":"Abgebrochen"}[b["status"]])}<p>{b["offset"]}/{b["row_count"]} · {c["new"]} neu · {c["existing"]} vorhanden · {c["ambiguous"]} mehrdeutig · {c["skipped"]+c["cancelled"]} übersprungen</p><a href="/import-detail?id={bid}">Einträge ansehen</a>'
+            actions=[('/import-resume','Fortsetzen'),('/import-abandon','Rest abbrechen')] if b['status']=='open' else [('/import-forget','Nur Journal entfernen')]
+            for action,label in actions:
+                body+=f'<form method="post" action="{action}"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="id" value="{bid}"><button>{label}</button></form>'
+            body+='</article>'
+        return body+'</details>'
+
+    def import_detail(db,bid,offset):
+        b=journal.batch(db,bid)
+        body=f'<h2>Importjournal #{bid}: {esc(b["source"])}</h2><p>{b["offset"]}/{b["row_count"]} · {b["duplicates"]} doppelte · {b["rejected"]} abgewiesene Links. <a href="/import">Zurück</a></p>'
+        rows=db.execute('SELECT * FROM import_entries WHERE batch_id=? ORDER BY position LIMIT 101 OFFSET ?',(bid,offset)).fetchall()
+        for r in rows[:100]:
+            body+=f'<article>{esc(r["title"])}<p>{esc(r["url"])}</p><small>{esc(journal.STATES[r["status"]])}</small>'
+            if r['wish_id'] is not None:
+                body+=f' · <a href="/wish?id={r["wish_id"]}">Vorhaben #{r["wish_id"]}</a>'
+            body+='</article>'
+        if offset:
+            body+=f'<a href="/import-detail?id={bid}&amp;offset={max(0,offset-100)}">Zurück</a> '
+        if len(rows)>100:
+            body+=f'<a href="/import-detail?id={bid}&amp;offset={offset+100}">Weiter</a>'
+        return body
+
+    def result_page(db,bid,notice):
+        c=journal.counts(db,bid)
+        b=journal.batch(db,bid)
+        return f'<h2>{"Rest abgebrochen" if b["status"]=="cancelled" else "Import abgeschlossen"}</h2><p>{esc(notice)}</p><p>Gesamt: {c["new"]} neu, {c["existing"]+c["ambiguous"]} ohne neues Vorhaben, {c["skipped"]+c["cancelled"]} bewusst übersprungen.</p><a href="/import-detail?id={bid}">Importjournal</a> · <a href="/">Wunschliste öffnen</a>'
 
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
@@ -332,7 +359,9 @@ def make_server(path,port=0):
                                 body+=f'<a href="/now?{esc(urlencode(dict(intent=intent,offset=off)))}">{label}</a> '
                         return self.reply(body)
                     if p.path=='/import':
-                        return self.reply('<h2>Links einlesen</h2>'+browser_export_panel()+import_form(token))
+                        return self.reply('<h2>Links einlesen</h2>'+browser_export_panel()+import_form(token)+journal_panel(db))
+                    if p.path=='/import-detail':
+                        return self.reply(import_detail(db,int(q.get('id',['0'])[0]),max(0,min(2000,int(q.get('offset',['0'])[0])))))
                     if p.path=='/wish':
                         wid=int(q.get('id',['0'])[0])
                         w=db.execute('SELECT * FROM wishes WHERE id=?',(wid,)).fetchone()
@@ -466,54 +495,47 @@ def make_server(path,port=0):
                         target=(int(f['target_id']),int(f['target_revision'])) if 'target_id' in f else None
                         if target is not None and len(rows)>IMPORT_PAGE:
                             raise ImportInputError('Direkte Zuordnung zu einem Vorhaben: höchstens 100 Links pro Import.')
-                        return self.reply(preview_page(db,rows,stats,target))
-                    if self.path in ('/commit','/commit-selected','/import-skip','/import-cancel'):
-                        with lock:
-                            preview=previews.get(f.get('key',''))
-                            if preview is None:
-                                return self.reply('Vorschau abgelaufen oder bereits verwendet',409)
-                            rows,stats,target,offset,progress,planned=preview
-                            page_rows=rows[offset:offset+IMPORT_PAGE]
-                            picked=fields.get('include',[])
-                            if self.path in ('/commit','/commit-selected'):
-                                if any(not re.fullmatch(r'0|[1-9][0-9]?',x) for x in picked):
-                                    raise ValueError('invalid selection')
-                                indices=[int(x) for x in picked]
-                                if len(indices)!=len(set(indices)) or any(i>=len(page_rows) for i in indices):
-                                    raise ValueError('invalid selection')
-                                if self.path=='/commit-selected' and not indices:
-                                    return self.reply('Keine Links markiert. Bitte zur Vorschau zurückkehren.',400)
-                            previews.pop(f.get('key',''))
-                        page_count=len(page_rows)
-                        if self.path=='/import-cancel':
-                            return self.reply(f'<h2>Rest abgebrochen</h2><p>{progress[0]} neu, {progress[1]} ohne neues Vorhaben, {progress[2]+len(rows)-offset} übersprungen. Bereits bestätigte Seiten bleiben erhalten.</p><a href="/import">Einlesen</a>')
-                        if self.path in ('/commit','/commit-selected'):
-                            if self.path=='/commit-selected':
-                                indices=sorted(indices)
-                                chosen_rows=[page_rows[i] for i in indices]
-                                chosen_plan=tuple(planned[i] for i in indices)
+                        with journal.transaction(db):
+                            if db.execute("SELECT count(*) FROM import_batches WHERE status='open'").fetchone()[0]>=journal.MAX_OPEN:
+                                raise ImportInputError('Vier offene Importe: bitte einen fortsetzen oder abbrechen.')
+                            if db.execute('SELECT count(*) FROM import_batches').fetchone()[0]>=journal.MAX_BATCHES:
+                                raise ImportInputError('Importjournal voll: bitte ein abgeschlossenes Journal entfernen.')
+                            bid=journal.create(db,rows,stats,target)
+                            body=preview_page(db,bid)
+                        return self.reply(body)
+                    if self.path in ('/import-resume','/import-abandon','/import-forget'):
+                        bid=int(f['id'])
+                        with journal.transaction(db):
+                            if self.path=='/import-resume':
+                                try:
+                                    body=preview_page(db,bid)
+                                except ValueError:
+                                    return self.reply('Vorhaben geändert oder Import abgeschlossen. Rest ggf. im <a href="/import">Importjournal</a> abbrechen.',409)
+                            elif self.path=='/import-abandon':
+                                journal.cancel(db,bid)
+                                body=result_page(db,bid,'Rest abgebrochen. Bereits bestätigte Seiten bleiben erhalten.')
                             else:
-                                chosen_rows,chosen_plan=page_rows,planned
-                            try:
-                                new,skipped=import_rows(db,chosen_rows,target=target,expected=chosen_plan)
-                            except ValueError:
-                                # No commit on stale preview. For global imports offer a new
-                                # preview of the same page, never silently confirm again.
-                                if target is None:
-                                    return self.reply(preview_page(db,rows,stats,target,offset,progress,'Zuordnung geändert. Bitte neue Vorschau ausdrücklich bestätigen.'),409)
-                                return self.reply('Zuordnung oder Vorhaben geändert. Bitte neue Vorschau erstellen.',409)
-                            ambiguous=sum(len(o)>1 for o in chosen_plan) if target is None else 0
-                            unselected=page_count-len(chosen_rows)
-                            progress=(progress[0]+new,progress[1]+skipped,progress[2]+unselected)
-                            notice=f'{new} neu, {skipped} ohne neues Vorhaben (davon {ambiguous} mehrdeutig übersprungen). {unselected} nicht ausgewählt. Herkunft und explizite Zuordnungen ggf. ergänzt.'
-                        else:
-                            progress=(progress[0],progress[1],progress[2]+len(page_rows))
-                            notice=f'{len(page_rows)} Links dieser Seite übersprungen.'
-                        offset+=len(page_rows)
-                        if offset<len(rows):
-                            return self.reply(preview_page(db,rows,stats,target,offset,progress,notice))
-                        link=f'<a href="/wish?id={target[0]}">Vorhaben öffnen</a>' if target is not None else '<a href="/">Wunschliste öffnen</a>'
-                        return self.reply(f'<h2>Import abgeschlossen</h2><p>{esc(notice)}</p><p>Gesamt: {progress[0]} neu, {progress[1]} ohne neues Vorhaben, {progress[2]} bewusst übersprungen.</p>'+link)
+                                journal.forget(db,bid)
+                                body='<h2>Journal entfernt</h2><p>Vorhaben und Quellenbelege bleiben erhalten.</p><a href="/import">Einlesen</a>'
+                        return self.reply(body)
+                    if self.path in ('/commit','/commit-selected','/import-skip','/import-cancel'):
+                        action={'/commit':'all','/commit-selected':'selected','/import-skip':'skip','/import-cancel':'cancel'}[self.path]
+                        picked=fields.get('include',[])
+                        if any(not re.fullmatch(r'0|[1-9][0-9]?',x) for x in picked):
+                            raise ValueError('invalid selection')
+                        with journal.transaction(db):
+                            bid,notice,conflict=journal.apply(db,f.get('key',''),action,[int(x) for x in picked])
+                            if bid is None:
+                                body=esc(notice)
+                            elif journal.batch(db,bid)['status']=='open':
+                                try:
+                                    body=preview_page(db,bid,notice)
+                                except ValueError:
+                                    body=esc(notice)+' <a href="/import">Importjournal</a>'
+                                    conflict=True
+                            else:
+                                body=result_page(db,bid,notice)
+                        return self.reply(body,409 if conflict else 200)
                 return self.reply('Nicht gefunden',404)
             except ImportInputError as error:
                 return self.reply(esc(error),400)

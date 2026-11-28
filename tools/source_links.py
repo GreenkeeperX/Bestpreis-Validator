@@ -69,45 +69,54 @@ def plan_import(db, rows, target=None):
     return tuple(plan)
 
 
-def import_rows(db, rows, *, target=None, expected=None):
+def import_rows(db, rows, *, target=None, expected=None, managed=False):
     """Return (new wishes, rows without a new wish). Never change personal fields.
 
     Unknown URL: new wish unless explicitly assigned. Known unique URL: retain
     its owner, append source evidence. Multiple owners: no implicit assignment.
     Explicit target can share a URL without merging or moving existing wishes.
     """
-    new=existing=0
-    changed=set()
+    if managed:
+        if not db.in_transaction:
+            raise ValueError('import transaction required')
+        return _import_rows(db,rows,target,expected)
     try:
         db.execute('BEGIN IMMEDIATE')
-        actual=plan_import(db,rows,target)
-        if expected is not None and actual!=expected:
-            raise ValueError('import preview changed')
-        for (url,title,source),owners in zip(rows,actual):
-            if target is not None:
-                wid=target[0]
-                existing+=1
-            elif len(owners)>1:
-                existing+=1
-                continue
-            elif owners:
-                wid=owners[0][0]
-                existing+=1
-            else:
-                wid=db.execute("INSERT INTO wishes(title,intent,research) VALUES (?,'maybe','idea')",(title,)).lastrowid
-                new+=1
-            legacy=db.execute('INSERT INTO imported_links(url,wish_id,source) VALUES (?,?,?) ON CONFLICT(url) DO NOTHING',(url,wid,source))
-            if legacy.rowcount:
-                # Copy the exact timestamp even across a clock-second boundary.
-                cur=db.execute('INSERT INTO source_evidence SELECT wish_id,url,source,imported_at FROM imported_links WHERE url=?',(url,))
-            else:
-                cur=db.execute('INSERT INTO source_evidence(wish_id,url,source) VALUES (?,?,?) ON CONFLICT(wish_id,url,source) DO NOTHING',(wid,url,source))
-            if cur.rowcount and (target is not None or owners):
-                changed.add(wid)
-        for wid in changed:
-            db.execute('UPDATE wishes SET revision=revision+1 WHERE id=?',(wid,))
+        result=_import_rows(db,rows,target,expected)
         db.commit()
+        return result
     except BaseException:
         db.rollback()
         raise
+
+
+def _import_rows(db,rows,target,expected):
+    new=existing=0
+    changed=set()
+    actual=plan_import(db,rows,target)
+    if expected is not None and actual!=expected:
+        raise ValueError('import preview changed')
+    for (url,title,source),owners in zip(rows,actual):
+        if target is not None:
+            wid=target[0]
+            existing+=1
+        elif len(owners)>1:
+            existing+=1
+            continue
+        elif owners:
+            wid=owners[0][0]
+            existing+=1
+        else:
+            wid=db.execute("INSERT INTO wishes(title,intent,research) VALUES (?,'maybe','idea')",(title,)).lastrowid
+            new+=1
+        legacy=db.execute('INSERT INTO imported_links(url,wish_id,source) VALUES (?,?,?) ON CONFLICT(url) DO NOTHING',(url,wid,source))
+        if legacy.rowcount:
+            # Copy the exact timestamp even across a clock-second boundary.
+            cur=db.execute('INSERT INTO source_evidence SELECT wish_id,url,source,imported_at FROM imported_links WHERE url=?',(url,))
+        else:
+            cur=db.execute('INSERT INTO source_evidence(wish_id,url,source) VALUES (?,?,?) ON CONFLICT(wish_id,url,source) DO NOTHING',(wid,url,source))
+        if cur.rowcount and (target is not None or owners):
+            changed.add(wid)
+    for wid in changed:
+        db.execute('UPDATE wishes SET revision=revision+1 WHERE id=?',(wid,))
     return new,existing

@@ -4,6 +4,8 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 
 ## Produktfokus und nächste Freigabe (P0)
 
+Stand nach Etappe 15: nächster arbeitsfähiger Meilenstein ist die manuelle Kaufzentrale auf einer abgesicherten lokalen Testkopie. Import-Grundpfad (inkl. Browserexport/Journal) vorhanden; nächste Reihenfolge: reversible Zuordnungen und protokollierte Archivaktionen, GUI-Sicherung/Restore, Kategorien/Kaufprojekte und Budget/Übersicht, Sammelverbindungstest/Protokoll; echte Portalproben und Abgleichqueue parallel, danach automatisierte Preise und Deal-/Sparvorteile. Keine produktive Freigabe vor realer Abnahme. Bestehende Detailaufgaben unten bleiben maßgeblich; erledigte Teilschritte von offenen Resten trennen.
+
 Aktualisierte Freigabereihenfolge (parallele Stränge, keine zweite Aufgabenliste): 1. zentrale Vorhaben und echte Listenimporte; 2. Daten-/Betriebssicherheit; 3. externe Quellen und Preisabgleich; 4. Organisation/Planung; 5. Händler-/Deal-/Sparoptimierung (P1, Preis- und Bedingungsmodell früh P0); 6. Komfort/Details (P1/P2); 7. Sicherheits-, Ressourcen- und UI-Abnahme vor produktiver Nutzung (P0). Google Shopping dient Händlerentdeckung, mydealz der gezielten Deal-Suche; Cashback Optimizer (eigene Domain und Alias), TopCashback/Shoop und offizielle Gutscheinquellen priorisiert, PAYBACK/Corporate Benefits optional, CHECK24 nachrangig. Keine Pflichtabos, keine unbestätigten Effektivpreise als Bestpreis, keine Gutschein-Spam-Quellen. Detailaufgaben in den Abschnitten unten.
 
 Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universeller Produktkatalog. Erfolg bedeutet, dass der Nutzer verstreute Listen zusammenführt, den Bestand schnell sichtet, priorisiert, überholte Pläne verwirft oder archiviert und relevante Anschaffungen samt Preis und Herkunft wiederfindet. Technische Produktdetails sind optional und keine Freigabevoraussetzung.
@@ -54,7 +56,8 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [ ] Lokale persistente Datenhaltung, Migrationen, API, responsive deutsche Oberfläche.
 - [ ] Installation Linux/Docker, Sicherheitsmodell, Backups, Tests und Releases.
 - [x] Navigation Jetzt, Wunschliste, Archiv und Einlesen in der lokalen Webvorschau.
-- [ ] Weitere Reiter Recherche, Preise, Planung, Einstellungen und globale Suche.
+- [x] Einstellungen mit Quellenregister und Einzelverbindungstests (Prototyp).
+- [ ] Weitere Reiter Recherche, Preise, Planung und globale Suche.
 - [x] SQLite-Backup und Wiederherstellung in neue Dateien (SQLite Backup API, Integritäts-/Fremdschlüsselprüfung, WAL-Test, kein Überschreiben).
 - [x] Zentraler Web-Schema-Migrationspfad (Basis-, Import-, Preis-, Lebenszyklus- und Quellenkomponenten in einer Transaktion), automatische Vorab-Sicherung; synthetische v1/v2-, WAL-, Rollback- und Konkurrenztests ergänzt.
 - [ ] Vollständige Migrationsabnahme mit realen bereinigten Beständen, getrennten Prozessen, Update-/Restore-Bedienung; produktive Freigabe erst danach.
@@ -62,13 +65,15 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 ## 0.3 – Wunschlisten und Import (P0)
 - [x] Kaufabsicht und Recherchestatus unabhängig sowie Kaufideen ohne Produkt im SQLite-Prototyp.
 - [x] Deutschsprachige Browserformulare für Kaufabsicht, Recherche, Zielpreis und Notizen.
-- [ ] Kaufmenge, Dringlichkeit, Kaufzeitpunkt, Priorität und Pausierung ergänzen.
+- [x] Priorität und Zurückstellen im Lebenszyklus-Prototyp.
+- [ ] Kaufmenge, Dringlichkeit, Kaufzeitpunkt und getrennte Abgleichspausierung ergänzen.
 - [ ] Kategorien, Tags, Notizen, Filter, Massenbearbeitung und gespeicherte Ansichten.
 - [ ] Geizhals, Idealo, Amazon, Preiswecker soweit zugänglich; Browserimport für private Listen ohne serverseitige Passwortspeicherung.
 - [x] Offline-URL- und CSV-Textimport mit Vorschau, Bestätigung, Quelllabel, exakter URL-Deduplikation und Schutz bestehender manueller Felder.
 - [x] Mehrere Herkunftslabels je URL und Vorhaben, explizite Verknüpfung vorhandener/neuer Links, Mehrdeutigkeit bei mehreren Zuordnungen; kein automatisches Merge oder Reaktivieren.
 - [x] Lokaler Dateiupload, TXT/CSV/JSON und Netscape-Lesezeichen (begrenzte Vorschau), Duplikat-/Ablehnungszähler.
-- [ ] Große Listen, XLSX, Lesezeichen-Ordnerprovenienz, quellenspezifische Identifikatoren, Entfernen von Zuordnungen mit Audit und produktbezogene Deduplikation.
+- [x] Große Listen bis 2.000 Einträge, Einzel-/Seitenbestätigung, Browserexport und persistentes Importjournal (Prototyp).
+- [ ] XLSX, Lesezeichen-Ordnerprovenienz, dauerhaft indizierte quellenspezifische Identifikatoren, Entfernen von Zuordnungen mit Audit und produktbezogene Deduplikation.
 - [ ] Variantenabgleich über GTIN/EAN/MPN/ASIN; unklare Zuordnungen prüfen, reversible Zusammenführung.
 
 ## 0.4 – Preise und Jetzt-Ansicht (P0)
@@ -151,7 +156,7 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 ## Nächste konkrete Etappe
 - [x] Lokale Webvorschau mit paginierter Wunschliste, Bearbeitung/Archiv und sechs HTTP-/Importtests erfolgreich im CI unter Python 3.12/3.13 (46087667697).
 - [x] Importvorschau für CSV/URLs mit Provenienz und Schutz manueller Felder, exakte URL-Identität.
-- [ ] Browser-E2E-/Mobiltests, große Listen, Portaladapter und Variantenpflege.
+- [ ] Browser-E2E-/Mobiltests, echte Portaladapter und Variantenpflege.
 - [ ] Web- und Datenbank-Prototyp zu installierbarer, sicherer Anwendung konsolidieren (inkl. Authentifizierung für LAN-Betrieb und realer Abnahme des zentralen Web-Migrationspfads).
 - [x] Webformulare für neue Produktalternativen, Händlerangebote und manuelle Preisbeobachtungen, Zielpreisabstand in Variantendetails.
 - [ ] Angebot/Alternative bearbeiten, pausieren, bestehende Variante verknüpfen und Korrekturen historischer Fehlbeobachtungen protokollieren.
@@ -165,7 +170,8 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [x] Etappe A2b2 (P0, experimentell): ausgewählte lokale Geizhals-/Idealo-/Amazon-HTML-Links anhand enger Host-/Pfadmuster, relative Root-Links, Ausschluss anderer Portale/Navigations-/offensichtlicher Geheimnisparameter, aus Original-URL abgeleitete Kennung und Hinweis auf gleiche Kennung in unterschiedlichen URLs derselben Liste. Keine automatische Zusammenführung, kein Live- oder Kontozugriff. Neun neue Tests; CI 46092741896 erfolgreich: 127 Tests je Python-Version.
 - [x] Etappe A2c1 (P0, experimentell): einzelne Importzeilen markieren, explizite Auswahl oder gesamte Seite bestätigen, nicht ausgewählte Zeilen zählen, Seiten-Replay und Revisionsschutz; sieben neue HTTP-Tests.
 - [x] Etappe A2c2 (P0, experimentell): lokal kopierbares Bookmarklet für Geizhals/Idealo/Amazon, sichtbare Produktlinks aus markiertem Bereich oder nach Bestätigung der Seite als JSON-Datei exportieren; bekannte Trackingparameter entfernen, unbekannte Parameter/Fragmente ablehnen, Größenlimits, keine Netzabfrage oder Kontodatenübertragung. Fünf Node-Tests mit synthetischen DOM-Objekten; CI 46093150378 erfolgreich (134 Python + 5 Node je Matrixlauf). Echte Browser-/Portalabnahme offen.
-- [ ] Etappe A2d (P0): persistentes Importjournal und Wiederaufnahme, große direkte Zuordnung, XLSX, Ordnerprovenienz, dauerhaft indizierte quellenspezifische IDs und reversible Zuordnungsänderungen, reale bereinigte Portalexporte und unabhängige Abdeckungsmessung.
+- [x] Etappe A2d1 (P0, experimentell): persistentes Importjournal mit Wiederaufnahme nach Neustart, Status je Eintrag, Ergebnis-/Vorhabenbezug, atomarer Bestätigung und Fortschritt, explizitem Abbruch und Entfernen abgeschlossener Journale ohne Löschen von Vorhaben. Vier offene/30 gespeicherte Importe, je 2.000 Einträge; Web-Schema 2→3 mit Vorab-Sicherung. Acht Regressionstests ergänzt.
+- [ ] Etappe A2d2 (P0): reversible Quellenzuordnung mit Audit, große direkte Zuordnung, XLSX, Ordnerprovenienz, dauerhaft indizierte quellenspezifische IDs, reale bereinigte Portalexporte und unabhängige Abdeckungsmessung.
 - [x] Etappe A3a (P0, experimentell): festes Quellenregister (inkl. Cashback/Deals, Alias), einklappbare Einstellungen, manuell ausgelöste DNS/TLS-Diagnose für feste öffentliche Hosts und HTTP HEAD am Referenzhost, persistenter letzter Versuch/Verbindungserfolg, globale Laufbegrenzung/Ruhezeit, lokale Extraktionsprobe ohne Preisübernahme. Web-Schema 1→2 mit Vorab-Sicherung; neun synthetische Tests, CI 46092029988 erfolgreich: 118 Tests je Python-Version.
 - [ ] Etappe A3b (P0): tatsächliche zulässige Listen-/Produktproben je Geizhals/Idealo/Amazon, HTTP-/Extraktionsadapter mit Quellenfreigabe; Test aller aktiven Quellen, Laufübersicht/Verlaufsprotokoll, Queue/Abgleich. TLS-Erfolg ist keine Adapterfreigabe.
 - [x] Etappe B1 (P0, experimentell): einheitlicher transaktionaler Web-Schema-Einstieg mit zentralem Versionsmarker (Basis-v2 beibehalten), automatischer Vorab-Sicherung bei v1/v2-Beständen, Ablehnung unbekannter/unvollständiger Komponenten und restriktiven Rechten für neue DB/Sicherungen. Neun Regressionstests (inkl. WAL, konkurrierende Verbindungen, Fehler/Rollback); CI 46091668561 erfolgreich, 109 Tests je Python-Version.
