@@ -45,3 +45,83 @@ Positiv: transaktionale Migration mit Vorab-Sicherung, restriktive lokale Backup
 Entscheidung: keine neue Featurewelle. Erst CI grün, dann P0-Daten-/Betriebssicherheit und reale manuelle Testfreigabe; Quellenproben parallel. R03/R05/R07 modularisieren/messen/konsolidieren, keine Komplettneuentwicklung. Vollständige Roadmap mit Originalabschnitten aktualisiert. Keine Änderungen anderer Projekte.
 
 Nachtrag Etappe 27.1: CI 46104164771 für dd2fdcf9 vollständig erfolgreich (233 Python + 5 Node je Matrixlauf, beide Joblogs geprüft). R04/R12/R13 und die implementierten Teilkorrekturen R14/R15 bestätigt. R09: Buchungs- und Vorhabenrevision werden bei tatsächlicher Korrektur atomar erhöht; Kaufkorrektur-Audit bleibt R19. R16: exakte URL mit ungelöster manueller Entfernung (gleiche Herkunft oder keine aktive URL des früheren Vorhabens) wird als Konflikt übersprungen, explizite Zuordnung bleibt möglich; geänderte Identitäts-URLs offen. Neue Regressionen implementiert (77598e6), CI ausstehend. Keine produktive Freigabe.
+
+## Fortlaufender Senior-Review – Etappe 27.2
+
+Basis 09769b90ddcbbc6d8a4c9d24438a79ea2f2800ea; CI 46104952558 vollständig erfolgreich, 237 Python + 5 Node je Matrixlauf, beide Logs geprüft. R09 und exakter R16-Pfad CI-bestätigt. R16 geänderte Produkt-URLs und R19 Audit offen. Neuer Code 96ae4ad; dessen CI noch offen.
+
+| ID | Prio | Nachweis / Befund |
+|---|---|---|
+| R21 | P1 | data_packages.validate_row lehnt NUL-Text ab, während web_preview /add,/edit, source_links.plan_import, list_import.parse_list und manual_prices.text_value solche Werte teilweise akzeptierten. Isoliertes SQLite-Experiment bestätigt Speicherung. Schreibgrenzen korrigiert, Regression für HTTP und Paketexport ergänzt (96ae4ad); Altbestand und übrige Validierungsparität offen. |
+| R22 | P1 | data_packages.valid_int akzeptiert MAX_INT als Revision; SQL revision=revision+1 in store_v2.update_wish und weiteren Mutationen kann REAL erzeugen. Isoliertes SQLite-Experiment bestätigt Typwechsel; vollständiger Projekt-Regressionsnachweis und Mutationsschutz offen. |
+| R23 | P1 | store_v2.connect prüft Webmarker nur beim Öffnen. Bereits vor Migration geöffnete Legacy-Verbindung könnte danach update_wish ausführen; konkrete Konkurrenzregression erforderlich. Keine Behauptung eines bereits praktisch reproduzierten Projektfehlers. |
+
+### Abdeckungsmatrix (Inventar am Code-Commit 96ae4ad)
+
+61 versionierte Dateien, davon 47 Python-, 2 JS-Dateien, 21 separate Testdateien. HTML/CSS/SQL in Python/JS eingebettet; keine separaten Installationsskripte im Tree. CI-Schritt bedeutet nur Ausführung des jeweiligen Skripts in der grünen Basismatrix, keine Aussage zur Zeilenabdeckung. Frühere Teilreviews oben dokumentiert; konservativ bleibt nicht erneut überprüfte Vollabdeckung offen. Keine unabhängige vollständige Datei-, Browser-, Last-, Installations- oder Live-Abnahme. Bei Änderungen erneut prüfen.
+
+| Datei | Geprüfter Commit | Prüftiefe | Befunde | Status |
+|---|---|---|---|---|
+| `.github/workflows/offline-tests.yml` | 96ae4ad | CI-Testliste abgeglichen | R18 | vollständige CI-Sicherheitsprüfung offen |
+| `.gitignore` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `AGENTS.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `CLAUDE.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `README.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `ROADMAP.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `docs/KONZEPT.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `docs/OBERFLAECHE.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `docs/PROJEKTVERGLEICH.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `docs/QUELLEN.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `docs/TESTBERICHT.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `docs/ZWISCHENREVIEW.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `tools/backup_db.py` | 09769b9 | statisch gelesen; keine vollständige unabhängige Abnahme | R06/R17 | kein eigener CI-Schritt nachgewiesen |
+| `tools/browser_export.js` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `tools/browser_export.py` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `tools/data_packages.py` | 09769b9 | statisch gelesen; keine vollständige unabhängige Abnahme | R15/R17/R21/R22 | kein eigener CI-Schritt nachgewiesen |
+| `tools/extraction_v2.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/import_journal.py` | 09769b9 (Basis vorheriger Etappe) | gezielte Pfade in Etappe 27.1 | R09/R16 | kein eigener CI-Schritt nachgewiesen; Vollreview offen |
+| `tools/list_import.py` | 09769b9 → 96ae4ad | statisch gelesen; keine vollständige unabhängige Abnahme | R21 | nach Änderung erneut prüfen; CI offen |
+| `tools/managed_backups.py` | 09769b9 | statisch gelesen; keine vollständige unabhängige Abnahme | R06/R17 | kein eigener CI-Schritt nachgewiesen |
+| `tools/manual_prices.py` | 09769b9 → 96ae4ad | statisch gelesen; keine vollständige unabhängige Abnahme | R19/R21 | nach Änderung erneut prüfen; CI offen |
+| `tools/offer_validation.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/offline_pipeline.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/organization.py` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `tools/personal_budgets.py` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `tools/portal_links.py` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `tools/price_probe.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/purchase_history.py` | 09769b9 (Basis vorheriger Etappe) | gezielte Pfade in Etappe 27.1 | R09/R16 | kein eigener CI-Schritt nachgewiesen; Vollreview offen |
+| `tools/purchase_planning.py` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `tools/review_reminders.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/review_v2.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/saved_views.py` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `tools/source_corrections.py` | 09769b9 (Basis vorheriger Etappe) | gezielte Pfade in Etappe 27.1 | R09/R16 | kein eigener CI-Schritt nachgewiesen; Vollreview offen |
+| `tools/source_links.py` | 09769b9 → 96ae4ad | gezielte statische Pfade | R16/R21 | nach Änderung erneut prüfen; CI offen |
+| `tools/source_registry.py` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `tools/store_v2.py` | 09769b9 | statisch gelesen; keine vollständige unabhängige Abnahme | R13/R23 | CI-Schritt 46104952558 |
+| `tools/test_backup_now.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/test_browser_export.js` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/test_data_packages.py` | 09769b9 → 96ae4ad | statisch gelesen; keine vollständige unabhängige Abnahme | R21/R22 | nach Änderung erneut prüfen; CI offen |
+| `tools/test_import_journal.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/test_import_selection.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/test_lifecycle.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/test_list_import.py` | 09769b9 | statisch gelesen; keine vollständige unabhängige Abnahme | R21 | CI-Schritt 46104952558 |
+| `tools/test_managed_backups.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/test_manual_prices.py` | 09769b9 | gezielte statische Pfade | R19/R21 | CI-Schritt 46104952558 |
+| `tools/test_organization.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/test_personal_budgets.py` | 09769b9 (Basis vorheriger Etappe) | gezielte Pfade in Etappe 27.1 | R09/R16 | CI-Schritt 46104952558; Vollreview offen |
+| `tools/test_portal_import.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/test_purchase_history.py` | 09769b9 (Basis vorheriger Etappe) | gezielte Pfade in Etappe 27.1 | R09/R16 | CI-Schritt 46104952558; Vollreview offen |
+| `tools/test_purchase_planning.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/test_reminder_store.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/test_saved_views.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/test_source_corrections.py` | 09769b9 (Basis vorheriger Etappe) | gezielte Pfade in Etappe 27.1 | R09/R16 | CI-Schritt 46104952558; Vollreview offen |
+| `tools/test_source_links.py` | 09769b9 (Basis vorheriger Etappe) | gezielte Pfade in Etappe 27.1 | R09/R16 | CI-Schritt 46104952558; Vollreview offen |
+| `tools/test_source_registry.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
+| `tools/test_web_preview.py` | 09769b9 | gezielte statische Pfade | R02/R04/R21 | CI-Schritt 46104952558 |
+| `tools/test_web_schema.py` | 09769b9 | statisch gelesen; keine vollständige unabhängige Abnahme | R06/R13/R23 | CI-Schritt 46104952558 |
+| `tools/web_preview.py` | 09769b9 → 96ae4ad | gezielte statische Pfade | R03/R08/R11/R15/R16/R21 | nach Änderung erneut prüfen; CI offen |
+| `tools/web_schema.py` | 09769b9 | statisch gelesen; keine vollständige unabhängige Abnahme | R06/R17/R23 | kein eigener CI-Schritt nachgewiesen |
+| `tools/wish_lifecycle.py` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
+| `tools/wish_store.py` | 09769b9 | statisch gelesen; keine vollständige unabhängige Abnahme | R13/R23 | CI-Schritt 46104952558 |
+
+Nächste Reviewblöcke: Datenbankmutationen/Revisionen und Paket-/Backupgrenzen; Offline-Extraktion/Identität; HTTP/UI/Import/Quellen; Testarchitektur/CI; Dokumentation und reale Ressourcen-/Betriebsabnahme. Prioritäten verbindlich in ROADMAP.md. Matrix nach jedem Abschnitt fortschreiben.

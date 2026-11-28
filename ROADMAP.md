@@ -4,7 +4,7 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 
 ## Produktfokus und nächste Freigabe (P0)
 
-Stand Etappe 27.1 (Senior-Review-CI bestätigt; Kaufrevisionen und exakte Quellenkonflikte implementiert, neue CI offen): nächster arbeitsfähiger Meilenstein ist die manuelle Kaufzentrale auf einer abgesicherten lokalen Testkopie. Import-Grundpfad (inkl. Browserexport/Journal) vorhanden; reversible Herkunftsbelege und protokollierte Web-Archivaktionen umgesetzt; GUI-Vollsicherung/Restore in neue Datei als Prototyp umgesetzt; getrennte JSON-Datenpakete mit Restore in separate Kopie als Prototyp umgesetzt; Kategorien/Tags/Kaufprojekte mit Filtern und Gruppenübersicht umgesetzt; nächste Reihenfolge: Zwischenreview und lokale Installations-/Sicherungsabnahme, Sammelverbindungstest/Protokoll; echte Portalproben und Abgleichqueue parallel, danach automatisierte Preise und Deal-/Sparvorteile. Keine produktive Freigabe vor realer Abnahme. Bestehende Detailaufgaben unten bleiben maßgeblich; erledigte Teilschritte von offenen Resten trennen.
+Stand Etappe 27.2 / fortlaufender Senior-Review (CI 46104952558 bestätigt Etappe 27.1; R21 implementiert, CI offen): nächster arbeitsfähiger Meilenstein ist die manuelle Kaufzentrale auf einer abgesicherten lokalen Testkopie. Import-Grundpfad (inkl. Browserexport/Journal) vorhanden; reversible Herkunftsbelege und protokollierte Web-Archivaktionen umgesetzt; GUI-Vollsicherung/Restore in neue Datei als Prototyp umgesetzt; getrennte JSON-Datenpakete mit Restore in separate Kopie als Prototyp umgesetzt; Kategorien/Tags/Kaufprojekte mit Filtern und Gruppenübersicht umgesetzt; nächste Reihenfolge: Zwischenreview und lokale Installations-/Sicherungsabnahme, Sammelverbindungstest/Protokoll; echte Portalproben und Abgleichqueue parallel, danach automatisierte Preise und Deal-/Sparvorteile. Keine produktive Freigabe vor realer Abnahme. Bestehende Detailaufgaben unten bleiben maßgeblich; erledigte Teilschritte von offenen Resten trennen.
 
 Aktualisierte Freigabereihenfolge (verbindliche Priorisierung; Einzelaufgaben in den ursprünglichen Abschnitten und R-Befunden unten):
 1. P0/P1: CI-Basis 46104164771 grün; Etappe 27: Revisions-/Integritäts- und Korrekturgrenzen (R09/R16/R19/R15/R17), danach Detailgrenzen (R11).
@@ -229,7 +229,7 @@ Befundbasis: docs/ZWISCHENREVIEW.md (7d381b9). Keine produktive Abnahme.
 - [ ] R03/R05: Web-UI schrittweise modularisieren, Restmengen-/Budgetabfragen messen und belegte Engpässe verbessern.
 - [ ] R06/R08: Migrationsgrenzen, Installation, Update/Rollback, monatliche Restore-Prüfung, externe Sicherung und reale Browser-/Mobil-/Tastatur-/Ressourcenabnahme.
 - [ ] R07: README und langfristige Dokumentation konsolidieren, Testbelege erhalten.
-- [ ] R09: atomare Erhöhung der Vorhabenrevision bei tatsächlicher Kaufkorrektur implementiert (77598e6); Regression und integrierte Budgetfixture angepasst, neue CI offen. Audit verbleibt R19.
+- [x] R09: atomare Vorhabenrevision bei Kaufkorrektur (77598e6), CI 46104952558 bestätigt. Audit verbleibt R19.
 - [ ] R10: zulässige reale Portalexporte und getrennte Adapter-Holdouts, Abgleichqueue; keine Freigabe ohne Nachweis.
 
 ## Ergänzung Senior-Review (Basis 1da9968)
@@ -238,9 +238,15 @@ Befundbasis: docs/ZWISCHENREVIEW.md (7d381b9). Keine produktive Abnahme.
 - [ ] R14 (P0 vor Live-Preisen): doppelte JSON-LD-Schlüssel und nichtfinite Zahlen ablehnen; v2.2 implementiert, CI 46104164771 erfolgreich. Widersprüche zwischen Formaten, gemeinsam referenzierte Offers, Verkäufer/Varianten/Mengen und unabhängige Holdouts weiter prüfen.
 - [ ] R15 (P1): übergroße SQLite-IDs liefern HTTP 400 statt Verbindungsabbruch; implementiert, CI 46104164771 erfolgreich. Eingabe-/Paketvalidierung und Snapshot-Konsistenz systematisch prüfen.
 - [ ] R11 (P1): Varianten-/Angebotsdetail paginieren; Historien nur bei Bedarf, volle Bestpreis-/Tiefstpreissummen fachlich erhalten; Messung der Antwortgröße.
-- [ ] R16 (P1): exakte URL mit ungelöstem Entfernungsbeleg als Konflikt in Vorschau und Journal überspringen; explizite Zuordnung/Wiederherstellung weiterhin möglich. Implementiert (77598e6), neue CI offen. Geänderte URL mit gleicher Produktidentität sowie differenzierte Konflikthistorie weiter prüfen.
+- [ ] R16 (P1): exakte URL mit ungelöstem Entfernungsbeleg als Konflikt in Vorschau und Journal überspringen; explizite Zuordnung/Wiederherstellung weiterhin möglich. Implementiert (77598e6), CI 46104952558 bestätigt. Geänderte URL mit gleicher Produktidentität sowie differenzierte Konflikthistorie weiter prüfen.
 - [ ] R17 (P1): Sicherungsrechte auch bei bestehender DB, dokumentierter privater Datenpfad, Schema-/Paket-Invarianten und Wiederherstellungsgrenzen prüfen; keine automatische Löschung von Sicherungen.
 - [ ] R18 (P1): CI-Fail-fast diagnostisch verbessern, einheitlicher Test-Runner/Discovery, explizite Node-Version, Actions-Versionen und Abhängigkeiten prüfen, Syntaxprüfung und Browser-E2E; unabhängige Holdouts statt nur eigener Fixtures. 
 - [ ] R19 (P1): nachvollziehbare Angebots-/Variantenkorrektur, fehlerhafte Beobachtungen reversibel aus Vergleich nehmen, Kaufkorrektur-Audit und Revisionen; keine stillschweigende Preis-/Bestandsänderung.
 - [ ] R20 (P2): vor LAN-/Mehrnutzerbetrieb separates Sicherheitsmodell, Authentifizierung und HTTPS/Proxy-Abnahme; bis dahin strikt Loopback.
 Siehe docs/ZWISCHENREVIEW.md für Belege und Grenzen. Die ursprünglichen 0.1–1.x-Abschnitte bleiben erhalten; offene Anforderungen nicht durch reine Prototyp-Tests als erledigt deklarieren.
+
+## Fortlaufender Senior-Review (Etappe 27.2)
+- [ ] Dateibezogene Abdeckungsmatrix in docs/ZWISCHENREVIEW.md vollständig abarbeiten; geänderte Pfade erneut prüfen. Unabhängige Fach-/Security-/Konkurrenztests, Performance-Messung und praktische Abnahme getrennt nachweisen (R03/R05/R06/R08/R10/R18).
+- [ ] R21 (P1): Nullzeichen in Vorhaben/Notizen/Importtiteln/Quellen/manuellen Produktdaten vor Schreiben abweisen; 96ae4ad implementiert, CI offen. Bestehende betroffene Daten und weitere Unterschiede zwischen Schreib- und Paketvalidierung ohne stillen Datenverlust prüfen.
+- [ ] R22 (P1): SQLite-Revisionsüberlauf (MAX_INT+1 ergibt REAL; isoliert reproduziert) verhindern, Paketgrenzen und sämtliche Revisionsmutationen prüfen; atomare Ablehnung und Sicherungsinvarianten testen.
+- [ ] R23 (P1): vor Webmigration geöffnete Legacy-CLI-Verbindungen auf nachträgliche Schreibzugriffe untersuchen; Konkurrenzregression und Mutationsschutz, falls bestätigt. R13 schützt nur neues Öffnen.
