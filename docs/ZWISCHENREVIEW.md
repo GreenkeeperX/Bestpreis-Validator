@@ -454,3 +454,18 @@ Referenzstand 62afc5c: PR-CI 46182036026 erfolgreich (Jobs 141093533277/14109353
 | tools/test_web_preview.py | f28144b + Änderung | vier HTTP-Regressionsgruppen | R41 | CI offen |
 
 Übertragbarkeit: bei den Geschwisterprojekten mit HTTP-Oberfläche zentrale Eingangsgrenzen und expliziten Proxy-Vertrag prüfen; keine Änderungen anderer Projekte. Kein vollständiges Sicherheits-Audit.
+
+29.3a: Offline-CI 46190496488/46190492256 fehlgeschlagen: HTTP-Testclient setzte bei absolutem Request-Target automatisch fremden Host, daher 403 statt erwarteter 400. Test mit explizitem erlaubtem Host korrigiert; Schutz nicht gelockert. Container 46190496484/46190492247 und Benchmark 46190492242 erfolgreich.
+
+## 29.3b – Authentifizierung (Loopback-Prototyp)
+| ID | Priorität | Befund/Maßnahme |
+|---|---|---|
+| R42 | P0 | Opt-in Anmeldung mit sitzungsgebundenem CSRF und getrennten flüchtigen Paket-/Organisationsvorschauen eingereicht; persistente Importjournal-Bestätigung, HTTPS und praktische Abnahme offen. |
+| R43 | P0 | Keine bisherige Passwort-/Sitzungsprüfung. Privater gesalzener PBKDF2-Verifier, begrenzte Anmeldeversuche, Sitzungskapazität, Rotation, Ablauf und Logout eingereicht. Globales Limit kann absichtliche Anmeldesperre verursachen; keine Netzwerkfreigabe, Secure-Cookie/Proxy-Vertrag und Ressourcenmessung offen. |
+
+| Datei | Basis | Prüftiefe | Befunde | Status |
+|---|---|---|---|---|
+| tools/web_auth.py, tools/web_preview.py, tools/web_http.py | a527553 + Änderung | gezielte statische Prüfung Passwortdatei, Auth-Gate, CSRF, Zustandsbindung, Grenzen und Abmeldung | R41–R43 | CI offen |
+| tools/test_web_auth.py, tools/test_web_preview.py, .github/workflows/offline-tests.yml | a527553 + Änderung | sechs neue Auth-Regressionsgruppen und korrigierte HTTP-Fixture | R41–R43 | CI offen |
+
+Übertragbarkeit: bei Web-Geschwisterprojekten pro Sitzung isolierte Vorschauzustände, private Verifier und begrenzte Authentifizierungsarbeit prüfen; keine automatische Übernahme oder Änderungen anderer Projekte. Kein vollständiges Security-Audit.

@@ -28,6 +28,7 @@ jobs:
       - run: python tools/store_v2.py test
       - run: python tools/review_v2.py
       - run: python tools/test_web_preview.py
+      - run: python tools/test_web_auth.py
       - run: python tools/test_manual_prices.py
       - run: python tools/test_backup_now.py
       - run: python tools/test_lifecycle.py

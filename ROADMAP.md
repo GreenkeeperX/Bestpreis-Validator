@@ -325,8 +325,8 @@ Benchmark 46170222040 erfolgreich, 4 Größen/14 Routen, Rohdaten docs/performan
 - [x] 29.2b (Offline-CI bestätigt, reale Zielabnahme separat offen): geprüfter externer SQLite-Snapshot außerhalb des aktiven Datenvolumens, atomare Publikation, Größen-/Zeit-/Anzahlgrenzen, sichere Dateirechte und verständliche Fehler (Ziel fehlt/ungeeignet/kein Platz/belegt). Keine Kopie nur der aktiven DB-Datei mit offenen Sidecars, kein Überschreiben, keine automatische Löschung. Bestehende backup_db/managed_backups-Mechanismen nutzen und gezielt testen.
 - [x] 29.2c (Offline-CI bestätigt, reale Zielabnahme separat offen): getrennte Testvolumes/Mounts und Container-Smoke für externe Sicherung, separate Restore-Kopie und Neustart/Recreate; keine echten persönlichen Daten in CI. Persönliches Paket v12 und technische Quellenchecks getrennt erhalten; tatsächliche Abgleichdaten und Bilder erst mit späteren Funktionen getrennt modellieren. Realer externer Sicherungsort/Hostrechte auf Zielsystem noch zu bestimmen.
 - [ ] 29.3 Sicherer Ingress; LAN/VPN erst nach vollständiger Sicherheits- und praktischer Abnahme.
-  - [ ] 29.3a HTTP-Grenzprüfung (Host, Anfrageziel, Header/Framing, Origin/Referer/Fetch-Metadata, keine implizite Proxy-Vertrauensstellung): Code und vier Regressionen eingereicht, CI offen.
-  - [ ] 29.3b Authentifizierung, sichere Sitzungen, sitzungsgebundene CSRF/temporäre Vorschauen, Anmeldegrenzen und Logout; private Betreiberkonfiguration.
+  - [ ] 29.3a HTTP-Grenzprüfung (Host, Anfrageziel, Header/Framing, Origin/Referer/Fetch-Metadata, keine implizite Proxy-Vertrauensstellung): Code und vier Regressionen eingereicht; Testclient-Host-Fixture korrigiert, erneute CI offen.
+  - [ ] 29.3b Authentifizierung, sichere Sitzungen, sitzungsgebundene CSRF/temporäre Vorschauen, Anmeldegrenzen und Logout; private Betreiberkonfiguration. Opt-in Loopback-Prototyp und sechs Regressionen eingereicht; CI, persistente Importvorschauen, Ressourcen-/Browserprüfung und Produktionsvertrag offen.
   - [ ] 29.3c Expliziter HTTPS-/Reverse-Proxy-Vertrag, keine direkte Umgehung, Host-/Origin-Allowlist, keine ungeprüften Forwarded-Header, sichere Cookie-Attribute und Negativtests.
   - [ ] 29.3d Isolierte Container-/Browser-/LAN-/VPN-Abnahme; keine automatische Internetfreigabe.
 - [ ] 29.4 Update/Rollback, Migrationsbackup, SIGTERM/Abbruchtest, Neustartpolitik, Readiness vs. Liveness.
@@ -353,7 +353,7 @@ Benchmark 46170222040 erfolgreich, 4 Größen/14 Routen, Rohdaten docs/performan
 
 Referenzstand 62afc5c: PR-CI 46182036026 erfolgreich (Jobs 141093533277/141093533559, je 307 Python + 5 Node, 624 Ausführungen); PR-Container 46182036014 erfolgreich (Job 141093533457, Compose-Parität/Export/Reload/Persistenz); alle drei Joblogs geprüft. PR-Container baut den synthetischen Merge-Commit 319baffe58eef0985ced5416f11ed48dccb63f22; herunterladbares Push-Artefakt bleibt separat am Image-Commit 46deb073eca5fc68f4e25b26f04f13acdaa80bdd. Kein Release, main unverändert.
 
-Nächster Implementierungsschritt: CI-Nachweis für 29.3a, danach 29.3b. Private Übergaben außerhalb des Repositorys; ROADMAP.md bleibt einzige normative Aufgabenliste. Historische CI-offen-Vermerke in früheren Berichten sind Zeitpunktaufnahmen, maßgeblich sind jüngste Nachweise. Keine automatische Freigabe.
+Nächster Implementierungsschritt: CI-Nachweis für 29.3a/b und Sicherheitsreview, danach 29.3c. Private Übergaben außerhalb des Repositorys; ROADMAP.md bleibt einzige normative Aufgabenliste. Historische CI-offen-Vermerke in früheren Berichten sind Zeitpunktaufnahmen, maßgeblich sind jüngste Nachweise. Keine automatische Freigabe.
 
 
 ### Repository-Hygiene (separate Freigabe)

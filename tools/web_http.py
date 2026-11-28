@@ -143,7 +143,7 @@ class LocalHTTPHandler(BaseHTTPRequestHandler):
         if self.headers.get_all('Transfer-Encoding') or len(self.headers.get_all('Content-Length',[]))!=1:
             raise FormRequestError('Ungültige Anfrage',400)
         n=int(self.headers.get('Content-Length','0'))
-        limit=package_limit if self.path=='/package-preview' else MAX_IMPORT_BODY if self.path in ('/preview','/preview-file') else MAX_BODY
+        limit=4096 if self.path in ('/login','/logout') else package_limit if self.path=='/package-preview' else MAX_IMPORT_BODY if self.path in ('/preview','/preview-file') else MAX_BODY
         if not 0<n<=limit:
             raise FormRequestError('Ungültige Anfrage oder Größenlimit',400)
         raw=self.rfile.read(n)

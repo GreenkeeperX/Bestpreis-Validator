@@ -470,7 +470,7 @@ class Tests(unittest.TestCase):
         from unittest.mock import patch
         with patch('web_get.open_web_db',side_effect=AssertionError('unexpected database access')):
             for target in ('http://example.test/','//example.test/','/\\example.test/','/#fragment'):
-                self.assertEqual(self.request('GET',target)[0],400)
+                self.assertEqual(self.request('GET',target,headers={'Host':f'127.0.0.1:{self.server.server_port}'})[0],400)
             self.assertEqual(self.request('GET','/',headers={'Content-Length':'1'})[0],400)
             self.assertEqual(self.request('GET','/',headers={'Transfer-Encoding':'chunked'})[0],400)
         self.assertEqual(self.request('GET','/healthz')[0],200)

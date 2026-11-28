@@ -14,6 +14,7 @@ from pathlib import Path
 from web_get import handle_get
 from web_post import handle_post, IMPORT_PAGE
 from web_state import ServerState
+from web_auth import Auth, AuthError, cookie_token, cookie_header, load_verifier
 from urllib.parse import parse_qs, urlsplit, urlencode
 
 from store_v2 import update_wish
@@ -56,17 +57,85 @@ def parse_import(raw, mode, source):
     return parse_list(raw,mode,source)[0]
 
 
-def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
-    state=ServerState(path)
+def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS,verifier=None):
+    auth=Auth(path,verifier) if verifier is not None else None
+    state=ServerState(path) if auth is None else None
 
     class Handler(LocalHTTPHandler):
+        def end_headers(self):
+            cookie=getattr(self,'auth_cookie',None)
+            if cookie is not None:
+                self.send_header('Set-Cookie',cookie)
+                self.auth_cookie=None
+            super().end_headers()
+
+        def reply(self,body,status=200):
+            current=getattr(self,'auth_state',None)
+            if current is not None:
+                body='<form method="post" action="/logout"><input type="hidden" name="csrf" value="'+current.token+'"><button>Abmelden</button></form>'+body
+            return super().reply(body,status)
+
+        def auth_dispatch(self):
+            if self.command=='GET' and self.path=='/healthz':
+                return handle_get(self,path,'')
+            key=cookie_token(self.headers)
+            current=auth.session(key)
+            if self.command=='GET' and self.path=='/login':
+                if current is not None:
+                    return self.redirect('/')
+                try:
+                    key,csrf=auth.challenge(key)
+                except AuthError:
+                    return self.reply('Anmeldung vorübergehend nicht verfügbar.',429)
+                self.auth_cookie=cookie_header(key)
+                return self.reply('<h2>Anmelden</h2><form method="post" action="/login"><input type="hidden" name="csrf" value="'+csrf+'"><label>Passwort<input type="password" name="password" required autocomplete="current-password"></label><button>Anmelden</button></form>')
+            if self.command=='POST' and self.path=='/login':
+                if current is not None:
+                    return self.reply('Bereits angemeldet.',409)
+                csrf=auth.challenge_csrf(key)
+                if csrf is None:
+                    return self.reply('Anmeldung erneut öffnen. <a href="/login">Anmelden</a>',403)
+                try:
+                    f,_=self.read_post_form(csrf,package_limit=4096)
+                    if set(f)!={'csrf','password'}:
+                        raise FormRequestError('Ungültige Anmeldung',400)
+                    token=auth.login(key,csrf,f['password'])
+                except FormRequestError as error:
+                    return self.reply(str(error),error.status)
+                except (ValueError,UnicodeError) as error:
+                    self.auth_cookie=cookie_header()
+                    status=error.status if isinstance(error,AuthError) else 400
+                    return self.reply('Anmeldung fehlgeschlagen. <a href="/login">Erneut versuchen</a>',status)
+                self.auth_cookie=cookie_header(token)
+                return self.redirect('/')
+            if current is None:
+                if self.command=='GET':
+                    return self.redirect('/login')
+                return self.reply('Anmeldung erforderlich.',401)
+            if self.command=='POST' and self.path=='/logout':
+                try:
+                    f,_=self.read_post_form(current.token,package_limit=4096)
+                    if set(f)!={'csrf'}:
+                        raise FormRequestError('Ungültige Abmeldung',400)
+                except FormRequestError as error:
+                    return self.reply(str(error),error.status)
+                except (ValueError,UnicodeError):
+                    return self.reply('Ungültige Abmeldung',400)
+                auth.logout(key)
+                self.auth_cookie=cookie_header()
+                return self.redirect('/login')
+            self.auth_state=current
+            if self.command=='GET':
+                return handle_get(self,current.path,current.token)
+            return handle_post(self,current)
+
         def guarded(self,action):
             try:
                 self.check_request_boundary()
             except FormRequestError as error:
                 self.close_connection=True
                 return self.reply(str(error),error.status)
-            return action()
+            return self.auth_dispatch() if auth is not None else action()
 
         def do_GET(self):
             return self.guarded(lambda: handle_get(self,state.path,state.token))
@@ -81,11 +150,16 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--db',type=Path,default=Path('data/web-preview.sqlite'))
     p.add_argument('--port',type=int,default=8788)
+    p.add_argument('--auth-file',type=Path,help='private verifier file; loopback mode only')
     args=p.parse_args()
+    try:
+        verifier=load_verifier(args.auth_file) if args.auth_file is not None else None
+    except (OSError,ValueError,TypeError):
+        p.exit(1,'Ungültige private Authentifizierungskonfiguration.\n')
     args.db.parent.mkdir(parents=True,exist_ok=True)
     with closing(open_web_db(args.db)):
         pass
-    with make_server(args.db,args.port) as server:
+    with make_server(args.db,args.port,verifier=verifier) as server:
         print(f'Bestpreis-Validator: http://127.0.0.1:{server.server_port}',flush=True)
         try:
             server.serve_forever()
