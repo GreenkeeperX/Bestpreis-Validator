@@ -75,3 +75,5 @@ C2c.2a: native einklappbare Spaltenwahl, einzelne Checkboxen, explizites Überne
 C2c.2b: einklappbarer Bereich Gespeicherte Ansichten mit Name, Speichern, Öffnen, Aktualisieren (Bestätigung) und Entfernen (Bestätigung). Gruppen bieten zusätzlich zu nativen temporären Details-Toggles explizite Links für Standard-Klappzustände. Standard-Link lädt neu, Markierungen gehen verloren; Hinweis sichtbar. Keine automatische Speicherung, keine Produktivabnahme.
 
 C3a.1: einklappbare Kaufplanung am Vorhaben und separate sortierbare Planungsliste im Menü, Zeitfilter und explizites Einbeziehen zurückgestellter Vorhaben. Keine automatisch errechneten Schätzwerte aus Zielpreisen oder Alternativen. Unbekannt als Strich; Kosten als persönliche Schätzung kennzeichnen. Reale Browserabnahme offen.
+
+C3b.1: Kostenübersicht aus Kaufplanung verlinkt, kompakte Gesamtsumme als bekannte Teilsumme mit Anzahl bekannter/unbekannter Kostenschätzungen. Auswahl Monat/Kategorie/Kaufprojekt, Filter Zeitraum/Kaufabsicht/Zurückstellung, Tabelle mit 50 Gruppen je Seite. Keine Addition der alternativen Gruppierungsansichten. Reale Browserabnahme offen.

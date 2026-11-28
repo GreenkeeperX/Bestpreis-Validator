@@ -141,3 +141,5 @@ C2c.2a: validierte Spaltenauswahl mit fest sichtbaren Identifikations-/Aktionssp
 C2c.2b: benannte persönliche Ansichten mit validiertem, versioniert gesichertem Filter-/Spalten-/Sortierzustand und stabilen Gruppen-IDs für eShop-Kompass, VR-Navigator, Pokédex, Buch-Radar und Webpage Analyzer prüfen. Explizite Speicherung statt unerwarteter Überschreibung; kein gemeinsamer Kern, keine Änderungen anderer Repositories.
 
 C3a.1: optionale persönliche Zeit-/Mengenkostenschätzungen getrennt von Zielpreis und Wiedervorlage insbesondere für eShop-Kompass prüfen; VR-Navigator bei Hardwareanschaffungen, Buch-Radar bei persönlichen Beschaffungsvorhaben, Pokédex und Webpage Analyzer nur bei entsprechenden persönlichen Planungsaufgaben. Keine Änderungen anderer Projekte.
+
+C3b.1: additive Kosten-/Mengenübersichten mit getrennten unbekannten Werten und nicht überlappenden Gruppen für eShop-Kompass (geplante Käufe), VR-Navigator (Hardwarebudget), Buch-Radar (Beschaffung/Verkauf getrennt) prüfen; Pokédex und Webpage Analyzer nur bei relevanten persönlichen Mengen-/Kostenübersichten. Keine Änderungen anderer Projekte.

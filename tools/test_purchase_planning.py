@@ -5,6 +5,7 @@ from contextlib import closing
 from unittest.mock import patch
 import test_web_preview
 import purchase_planning as planning
+import organization as org
 import data_packages as packages
 from web_schema import open_web_db
 from backup_db import inspect
@@ -106,6 +107,63 @@ class Tests(unittest.TestCase):
         self.assertIn('Dringend',body)
         self.assertIn('2027-01-31',body)
         self.assertEqual(self.request('GET','/planning?sort=bad')[0],400)
+
+    def test_cost_summary_months_and_dimensions(self):
+        with closing(open_web_db(self.path)) as db:
+            with db:
+                db.executemany("INSERT INTO wishes(title,intent,research) VALUES (?,'want','idea')",[(str(i),) for i in range(8)])
+            c=org.create(db,'category','Home')
+            project=org.create(db,'project','Project')
+            for wid,start,end,qty,unit in [(1,'2027-01-01','2027-01-31',2,100),(2,'2027-01-31','2027-02-01',1,300),
+                    (3,None,None,1,400),(4,'2027-02-01',None,None,500),(5,'2027-02-01',None,1,0),
+                    (6,'2027-01-01',None,1,600),(7,'2027-01-01',None,1,700),(8,'2027-01-01',None,1,800)]:
+                planning.set_plan(db,wid,0,start,end,qty,None,unit)
+            org.assign(db,1,1,c,project,[])
+            org.assign(db,2,1,c,None,[])
+            decide(db,[(6,1)],'defer')
+            decide(db,[(7,1)],'done')
+            decide(db,[(8,1)],'archive')
+            result=planning.cost_summary(db)
+            self.assertEqual((result['count'],result['known'],result['unknown'],result['known_cents']),(5,4,1,900))
+            groups={g['key']:g for g in result['groups']}
+            self.assertEqual(groups['2027-01']['known_cents'],200)
+            self.assertEqual(groups['flexible']['known_cents'],300)
+            self.assertEqual(groups['none']['known_cents'],400)
+            self.assertEqual(groups['2027-02']['known_cents'],0)
+            self.assertEqual(groups['2027-02']['unknown'],1)
+            self.assertEqual(planning.cost_summary(db,include_deferred=True)['known_cents'],1500)
+            filtered=planning.cost_summary(db,period_start='2027-02-01',period_end='2027-02-28')
+            self.assertEqual((filtered['count'],filtered['known_cents']),(3,300))
+            for dimension in ('category','project'):
+                grouped=planning.cost_summary(db,group=dimension)
+                self.assertEqual(sum(g['known_cents'] or 0 for g in grouped['groups']),900)
+                self.assertEqual(sum(g['count'] for g in grouped['groups']),5)
+            self.assertEqual(planning.cost_summary(db,intent='must')['known_cents'],None)
+
+    def test_cost_summary_full_scope_and_large_exact_sums(self):
+        with closing(open_web_db(self.path)) as db:
+            with db:
+                db.executemany("INSERT INTO wishes(title,intent,research) VALUES (?,'must','idea')",[(str(i),) for i in range(10000)])
+                db.executemany("INSERT INTO purchase_plans(wish_id,quantity,unit_estimate_cents) VALUES (?,10000,99999999999)",[(i,) for i in range(1,10001)])
+            result=planning.cost_summary(db)
+            self.assertEqual(result['known_cents'],10000*10000*99999999999)
+            self.assertEqual(result['groups'][0]['count'],10000)
+            self.assertEqual(planning.cost_summary(db,offset=50)['groups'],[])
+            self.assertEqual(planning.cost_summary(db,offset=50)['count'],10000)
+            with self.assertRaises(ValueError):
+                planning.cost_summary(db,group='tag')
+
+    def test_cost_summary_http_and_filters(self):
+        self.add('Cost test')
+        self.assertEqual(self.post('/purchase-plan',id=1,revision=0,start='2027-01-01',end='2027-02-01',quantity=2,urgency='',unit='10,50')[0],303)
+        status,_,body=self.request('GET','/planning-summary?intent=must')
+        self.assertEqual(status,200)
+        self.assertIn('Mehrmonatiger Zeitraum',body)
+        self.assertIn('21,00',body)
+        self.assertIn('Bekannte Teilsumme',body)
+        self.assertNotIn('Cost test',self.request('GET','/planning?intent=want')[2])
+        self.assertEqual(self.request('GET','/planning-summary?group=evil')[0],400)
+        self.assertEqual(self.request('GET','/planning-summary?start=2027-02-02&end=2027-02-01')[0],400)
 
 if __name__=='__main__':
     unittest.main()

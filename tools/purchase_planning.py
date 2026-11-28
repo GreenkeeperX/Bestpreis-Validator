@@ -1,4 +1,5 @@
 """Personal purchase estimates, independent of target price and review dates."""
+from itertools import groupby
 from review_reminders import parse_date
 from import_journal import transaction
 
@@ -59,18 +60,14 @@ def inspect_plans(db):
         validate(*row)
 
 
-def planned_rows(db,*,include_deferred=False,offset=0,sort='date',direction='asc',period_start=None,period_end=None):
+def _scope(include_deferred,period_start,period_end,intent=''):
     for bound in (period_start,period_end):
         if bound is not None and parse_date(bound) is None:
             raise ValueError('empty filter date')
     if period_start is not None and period_end is not None and period_start>period_end:
         raise ValueError('invalid filter period')
-    if type(offset) is not int or offset<0 or direction not in ('asc','desc'):
-        raise ValueError('invalid planning query')
-    sorts={'date':'p.planned_start','title':'w.title COLLATE NOCASE','quantity':'p.quantity','urgency':'p.urgency',
-           'estimate':'p.quantity*p.unit_estimate_cents'}
-    if sort not in sorts:
-        raise ValueError('invalid planning sort')
+    if intent not in ('','must','want','maybe','observe'):
+        raise ValueError('invalid intent')
     scope="('active','deferred')" if include_deferred else "('active')"
     conditions=["w.archived=0",f"COALESCE(l.state,'active') IN {scope}"]
     args=[]
@@ -80,8 +77,68 @@ def planned_rows(db,*,include_deferred=False,offset=0,sort='date',direction='asc
     if period_end:
         conditions.append('p.planned_start<=?')
         args.append(period_end)
+    if intent:
+        conditions.append('w.intent=?')
+        args.append(intent)
+    return ' AND '.join(conditions),args
+
+
+def planned_rows(db,*,include_deferred=False,offset=0,sort='date',direction='asc',period_start=None,period_end=None,intent=''):
+    if type(offset) is not int or offset<0 or direction not in ('asc','desc'):
+        raise ValueError('invalid planning query')
+    sorts={'date':'p.planned_start','title':'w.title COLLATE NOCASE','quantity':'p.quantity','urgency':'p.urgency',
+           'estimate':'p.quantity*p.unit_estimate_cents'}
+    if sort not in sorts:
+        raise ValueError('invalid planning sort')
+    where,args=_scope(include_deferred,period_start,period_end,intent)
     expr=sorts[sort]
     return db.execute(f"""SELECT w.id,w.title,COALESCE(l.state,'active') AS lifecycle,p.*,
         p.quantity*p.unit_estimate_cents AS total_cents FROM purchase_plans p
         JOIN wishes w ON w.id=p.wish_id LEFT JOIN wish_lifecycle l ON l.wish_id=w.id
-        WHERE {' AND '.join(conditions)} ORDER BY ({expr} IS NULL),{expr} {direction},w.id DESC LIMIT 51 OFFSET ?""",(*args,offset)).fetchall()
+        WHERE {where} ORDER BY ({expr} IS NULL),{expr} {direction},w.id DESC LIMIT 51 OFFSET ?""",(*args,offset)).fetchall()
+
+def cost_summary(db,*,group='month',include_deferred=False,period_start=None,period_end=None,intent='',offset=0):
+    """One row per wish; streaming exact integer totals, never prorate uncertain dates.
+
+    Return at most 50 groups plus exact counts and known subtotal for the full scope.
+    The three grouping dimensions are independent views, not additive to each other.
+    """
+    if group not in ('month','category','project') or type(offset) is not int or offset<0:
+        raise ValueError('invalid summary query')
+    where,args=_scope(include_deferred,period_start,period_end,intent)
+    if group=='month':
+        key="""CASE WHEN p.planned_start IS NULL THEN 'none'
+            WHEN substr(p.planned_start,1,7)!=substr(COALESCE(p.planned_end,p.planned_start),1,7)
+            THEN 'flexible' ELSE substr(p.planned_start,1,7) END"""
+        name=key
+        join=''
+        order="CASE bucket WHEN 'flexible' THEN 1 WHEN 'none' THEN 2 ELSE 0 END,bucket"
+    else:
+        key="COALESCE(CAST(o.id AS TEXT),'none')"
+        name="COALESCE(o.name,'Ohne Zuordnung')"
+        join=f" LEFT JOIN wish_labels x ON x.wish_id=w.id AND x.kind='{group}' LEFT JOIN organization_labels o ON o.id=x.label_id"
+        order="(o.id IS NULL),o.name_key,o.id"
+    rows=db.execute(f"""SELECT {key} AS bucket,{name} AS label,p.quantity*p.unit_estimate_cents AS cost
+        FROM purchase_plans p JOIN wishes w ON w.id=p.wish_id
+        LEFT JOIN wish_lifecycle l ON l.wish_id=w.id{join} WHERE {where}
+        ORDER BY {order},w.id""",args)
+    result={'groups':[],'group_count':0,'count':0,'known':0,'unknown':0,'known_cents':None}
+    subtotal=0
+    for (bucket,label),items in groupby(rows,key=lambda r:(r[0],r[1])):
+        count=known=amount=0
+        for row in items:
+            count+=1
+            if row[2] is not None:
+                known+=1
+                amount+=row[2]
+        if offset<=result['group_count']<offset+50:
+            result['groups'].append({'key':bucket,'label':label,'count':count,'known':known,
+                                     'unknown':count-known,'known_cents':amount if known else None})
+        result['group_count']+=1
+        result['count']+=count
+        result['known']+=known
+        result['unknown']+=count-known
+        subtotal+=amount
+    if result['known']:
+        result['known_cents']=subtotal
+    return result

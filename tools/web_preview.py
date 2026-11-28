@@ -162,10 +162,12 @@ def planning_page(db,q):
     sort=q.get('sort',['date'])[0]
     direction=q.get('dir',['asc'])[0]
     offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
-    rows=planning.planned_rows(db,include_deferred=include,offset=offset,sort=sort,direction=direction,period_start=start,period_end=end)
-    params=dict(deferred=int(include),start=start or '',end=end or '',sort=sort,dir=direction)
+    intent=q.get('intent',[''])[0]
+    rows=planning.planned_rows(db,include_deferred=include,offset=offset,sort=sort,direction=direction,period_start=start,period_end=end,intent=intent)
+    params=dict(deferred=int(include),start=start or '',end=end or '',sort=sort,dir=direction,intent=intent)
     body='<h2>Kaufplanung</h2><p>Persönliche Kostenschätzungen, keine Live-Preise. Ein Vorhaben zählt einmal, unabhängig von Alternativen. Unbekannte Kosten sind nicht null. Erledigte, verworfene und archivierte Vorhaben sind ausgeschlossen.</p>'
-    body+=f'<form method="get" action="/planning"><input type="hidden" name="sort" value="{esc(sort)}"><input type="hidden" name="dir" value="{esc(direction)}"><label>Zeitraum ab<input type="date" name="start" value="{esc(start or "")}"></label><label>Zeitraum bis<input type="date" name="end" value="{esc(end or "")}"></label><label><input type="checkbox" name="deferred" value="1" {"checked" if include else ""}> Zurückgestellte einbeziehen</label><button>Filtern</button></form>'
+    body+=f'<p><a href="/planning-summary?{esc(urlencode({k:params[k] for k in ("deferred","start","end","intent")}))}">Kostenübersichten nach Monat, Kategorie und Kaufprojekt</a></p>'
+    body+=f'<form method="get" action="/planning"><input type="hidden" name="sort" value="{esc(sort)}"><input type="hidden" name="dir" value="{esc(direction)}"><label>Zeitraum ab<input type="date" name="start" value="{esc(start or "")}"></label><label>Zeitraum bis<input type="date" name="end" value="{esc(end or "")}"></label><label><input type="checkbox" name="deferred" value="1" {"checked" if include else ""}> Zurückgestellte einbeziehen</label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label><button>Filtern</button></form>'
     body+='<div class="table-wrap"><table><thead><tr>'
     for key,label in [('title','Vorhaben'),('date','Kaufzeitraum'),('quantity','Stückzahl'),('urgency','Dringlichkeit'),('estimate','Geschätzte Gesamtkosten')]:
         url='/planning?'+urlencode(params|{'sort':key,'dir':'desc' if sort==key and direction=='asc' else 'asc'})
@@ -185,6 +187,34 @@ def planning_page(db,q):
     for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
         if (label=='Zurück' and offset>0) or (label=='Weiter' and len(rows)>50):
             body+=f'<a href="/planning?{esc(urlencode(params|{"offset":off}))}">{label}</a> '
+    return body
+
+
+def planning_summary_page(db,q):
+    group=q.get('group',['month'])[0]
+    include=q.get('deferred',['0'])[0]=='1'
+    start=q.get('start',[''])[0] or None
+    end=q.get('end',[''])[0] or None
+    intent=q.get('intent',[''])[0]
+    offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
+    data=planning.cost_summary(db,group=group,include_deferred=include,period_start=start,period_end=end,intent=intent,offset=offset)
+    params=dict(group=group,deferred=int(include),start=start or '',end=end or '',intent=intent)
+    back='/planning?'+urlencode({k:v for k,v in params.items() if k!='group'})
+    body=f'<h2>Kostenübersichten</h2><p><a href="{esc(back)}">Zur Kaufplanung</a></p><p>Nur ausdrücklich geplante Vorhaben, keine Live-Preise. Mehrmonatige Zeiträume werden einmal separat ausgewiesen; keine Verteilung auf Monate. Nicht terminierte Vorhaben bleiben ohne Datumsfilter sichtbar. Jede Gruppierungsart ist eine alternative Sicht derselben Kosten, nicht addierbar.</p>'
+    body+=f'<form method="get" action="/planning-summary"><label>Gruppieren nach<select name="group">{options({"month":"Monat","category":"Kategorie","project":"Kaufprojekt"},group)}</select></label><label>Zeitraum ab<input type="date" name="start" value="{esc(start or "")}"></label><label>Zeitraum bis<input type="date" name="end" value="{esc(end or "")}"></label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label><label><input type="checkbox" name="deferred" value="1" {"checked" if include else ""}> Zurückgestellte einbeziehen</label><button>Filtern</button></form>'
+    body+=f'<article><h3>Gesamter gefilterter Bestand</h3><p>{data["count"]} Vorhaben · {data["known"]} mit Kostenschätzung · {data["unknown"]} ohne vollständige Kostenangabe</p><p>Bekannte Teilsumme: <strong>{money(data["known_cents"])}</strong></p><p>Unbekannte Kosten sind nicht enthalten.</p></article>'
+    body+='<div class="table-wrap"><table><thead><tr><th>Gruppe</th><th>Vorhaben</th><th>Mit Schätzung</th><th>Unbekannt</th><th>Bekannte Teilsumme</th></tr></thead><tbody>'
+    for row in data['groups']:
+        label=row['label']
+        if group=='month':
+            label={'none':'Ohne Termin','flexible':'Mehrmonatiger Zeitraum'}.get(row['key'],label)
+        body+=f'<tr><td>{esc(label)}</td><td>{row["count"]}</td><td>{row["known"]}</td><td>{row["unknown"]}</td><td>{money(row["known_cents"])}</td></tr>'
+    body+='</tbody></table></div>'
+    if not data['groups']:
+        body+='<p>Keine Gruppen auf dieser Seite.</p>'
+    for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
+        if (label=='Zurück' and offset>0) or (label=='Weiter' and data['group_count']>offset+50):
+            body+=f'<a href="/planning-summary?{esc(urlencode(params|{"offset":off}))}">{label}</a> '
     return body
 
 
@@ -679,6 +709,8 @@ def make_server(path,port=0):
                         return self.reply(organization_manager(db,token))
                     if p.path=='/settings':
                         return self.reply(settings_panel(db,token,path))
+                    if p.path=='/planning-summary':
+                        return self.reply(planning_summary_page(db,q))
                     if p.path=='/planning':
                         return self.reply(planning_page(db,q))
                     if p.path=='/now':
