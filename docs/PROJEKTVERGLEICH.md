@@ -97,3 +97,7 @@ Eine vollständige Installation aller Projekte ist in der aktuellen Umgebung nic
 - price-parser (README.rst 519abf603c20111d7e6b01d7d92ef67eae502968): BSD-3-Clause laut README, Decimal, internationale Tausender-/Dezimaltrennzeichen; als Parser interessant, Preisart/Einheit/Bedingungen separat prüfen.
 
 Der erste gemeinsame Benchmark ist über tools/offline_pipeline.py exportierbar und kann Adapter mit normalisiertem Kandidatenformat auswerten. Keine externen Laufzeitergebnisse; keine endgültige Architekturentscheidung.
+
+## Übertragbarkeit: Quellenbelege und konfliktgeschützte Importe
+
+Eigenständiger Prototyp im Bestpreis-Validator: exakte URL getrennt von Herkunft und persönlicher Zuordnung, additive transaktionale Bestandsübernahme, Vorschau mit Revisionsabgleich. Empfehlung für VR-Navigator (Mehrquellen und manuelle Zuordnung) und Webpage Analyzer (Eingabezeilen/Quellbelege und wiederholte Imports) besonders hoch; für Buch-Radar sinnvoll bei mehreren Listen gleicher ISBN, für eShop-Kompass bei getrennten Wunschlisten/Shopzuordnungen, für Pokédex bei Quellenherkunft und Konfliktprüfung. Domänenschlüssel statt URLs verwenden, wo angemessen. Keine Codeübernahme oder Änderungen an Geschwisterprojekten vorgenommen; zunächst deren aktuelle Modelle prüfen.

@@ -63,7 +63,8 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [ ] Kategorien, Tags, Notizen, Filter, Massenbearbeitung und gespeicherte Ansichten.
 - [ ] Geizhals, Idealo, Amazon, Preiswecker soweit zugänglich; Browserimport für private Listen ohne serverseitige Passwortspeicherung.
 - [x] Offline-URL- und CSV-Textimport mit Vorschau, Bestätigung, Quelllabel, exakter URL-Deduplikation und Schutz bestehender manueller Felder.
-- [ ] Dateiupload, JSON/XLSX/TXT-Dateien, Browser-Lesezeichen, mehrere Herkunftsbelege je URL, manuelle Verknüpfung zu bestehendem Kaufwunsch und produktbezogene Deduplikation.
+- [x] Mehrere Herkunftslabels je URL und Vorhaben, explizite Verknüpfung vorhandener/neuer Links, Mehrdeutigkeit bei mehreren Zuordnungen; kein automatisches Merge oder Reaktivieren.
+- [ ] Dateiupload, JSON/XLSX/TXT-Dateien, Browser-Lesezeichen, quellenspezifische Identifikatoren, Entfernen von Zuordnungen mit Audit und produktbezogene Deduplikation.
 - [ ] Variantenabgleich über GTIN/EAN/MPN/ASIN; unklare Zuordnungen prüfen, reversible Zusammenführung.
 
 ## 0.4 – Preise und Jetzt-Ansicht (P0)
@@ -143,7 +144,8 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [x] Erste Jetzt-Ansicht und manuelles Backup/Restore-Werkzeug implementiert.
 - [ ] Preisregel- und Abrufversuchsmodell, automatische Preisabfragen und versionierte Import-/Preisschema-Migrationen.
 - [x] Vorhaben-Lebenszyklus, Priorität, Schnellsichtung, erste Massenaktionen, klickbare Links und sortierbare Tabelle als Prototyp; versionierte additive Lebenszykluskomponente und Backup-Prüfung.
-- [ ] Nächste Etappe A (P0): Quellimport mit mehreren Links je Vorhaben, Quellenbelegen und Konfliktvorschau; zulässige Live-Proben und Verbindungstest parallel (kein weiterer reiner UI-Ausbau als Ersatz).
+- [x] Etappe A1 (P0, experimentell): mehrere Links je Vorhaben, mehrere Herkunftslabels je URL, explizite gemeinsame Zuordnung, Konfliktvorschau und atomarer Revisionsschutz; additive Bestandsübernahme und erweiterte Backup-Prüfung. Neue Regressionstests in test_source_links.py, CI-Nachweis separat im Testbericht.
+- [ ] Etappe A2 (P0): Datei-/Browserlistenimport, stabile quellenspezifische IDs und reversible Zuordnungsänderungen; zulässige Live-Proben und Verbindungstest parallel (kein weiterer reiner UI-Ausbau als Ersatz).
 - [ ] Nächste Etappe B (P0): Einheitliche Migrationen/Backup-Integration und GUI-Sicherung/Restore; Migrationsabnahme vor Produktivnutzung.
 - [ ] Nächste Etappe C (P0): Gruppierung, Kategorie/Projekt, gespeicherte Zustände, Massenaktionsvorschau, Planung/Budget; anschließend Angebotskorrekturen und weitere Preisverwaltung. Keine Detailrecherche als Blocker.
 - [ ] Unabhängiger Matching-Testbestand, externe Adaptervergleichsmessungen und zulässige Live-Quellenproben parallel fortführen.

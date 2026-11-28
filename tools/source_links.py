@@ -1,0 +1,101 @@
+"""Versioned, additive source evidence and explicit wish assignment (offline)."""
+from urllib.parse import urlsplit
+
+
+def checked_url(raw):
+    raw = raw.strip()
+    if not raw or len(raw)>2048 or any(c.isspace() or ord(c)<32 or ord(c)==127 or c=='\\' for c in raw):
+        raise ValueError('Ungültige URL')
+    p = urlsplit(raw)
+    if p.scheme not in ('https','http') or not p.hostname or p.username is not None or p.password is not None:
+        raise ValueError('Nur HTTP(S)-Produktlinks ohne Zugangsdaten')
+    _ = p.port  # Reject invalid/out-of-range ports.
+    # No aggressive normalization: query, fragment, variant selectors may matter.
+    return raw
+
+
+def init_sources(db):
+    """Atomic backfill: preserve the original URL, owner, label and timestamp."""
+    try:
+        db.execute('BEGIN IMMEDIATE')
+        tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        component={'source_component','source_evidence'}
+        if tables & component:
+            if not component <= tables or [tuple(r) for r in db.execute('SELECT id,version FROM source_component')] != [(1,1)]:
+                raise ValueError('incomplete or unsupported source component')
+        else:
+            db.execute('CREATE TABLE source_component(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL)')
+            db.execute("""CREATE TABLE source_evidence(
+                wish_id INTEGER NOT NULL REFERENCES wishes(id),
+                url TEXT NOT NULL REFERENCES imported_links(url),
+                source TEXT NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(wish_id,url,source))""")
+            db.execute('CREATE INDEX source_evidence_url ON source_evidence(url,wish_id)')
+            db.execute('INSERT INTO source_evidence SELECT wish_id,url,source,imported_at FROM imported_links')
+            db.execute('INSERT INTO source_component VALUES(1,1)')
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+
+
+def plan_import(db, rows, target=None):
+    """Read-only preview. Owners and revisions are rechecked under the write lock."""
+    if not 1<=len(rows)<=100:
+        raise ValueError('invalid import length')
+    if target is not None:
+        wid, rev=target
+        row=db.execute('SELECT revision FROM wishes WHERE id=?',(wid,)).fetchone()
+        if row is None or row[0]!=rev:
+            raise ValueError('wish missing or revision conflict')
+    plan=[]
+    seen=set()
+    for url,title,source in rows:
+        if checked_url(url)!=url or url in seen or not title.strip() or len(title)>2048 or not source.strip() or len(source)>100:
+            raise ValueError('invalid or duplicate import row')
+        seen.add(url)
+        owners=tuple(tuple(r) for r in db.execute("""SELECT DISTINCT w.id,w.revision,w.title,w.archived,
+            COALESCE(l.state,'active') FROM source_evidence e JOIN wishes w ON w.id=e.wish_id
+            LEFT JOIN wish_lifecycle l ON l.wish_id=w.id WHERE e.url=? ORDER BY w.id""",(url,)))
+        plan.append(owners)
+    return tuple(plan)
+
+
+def import_rows(db, rows, *, target=None, expected=None):
+    """Return (new wishes, rows without a new wish). Never change personal fields.
+
+    Unknown URL: new wish unless explicitly assigned. Known unique URL: retain
+    its owner, append source evidence. Multiple owners: no implicit assignment.
+    Explicit target can share a URL without merging or moving existing wishes.
+    """
+    new=existing=0
+    changed=set()
+    try:
+        db.execute('BEGIN IMMEDIATE')
+        actual=plan_import(db,rows,target)
+        if expected is not None and actual!=expected:
+            raise ValueError('import preview changed')
+        for (url,title,source),owners in zip(rows,actual):
+            if target is not None:
+                wid=target[0]
+                existing+=1
+            elif len(owners)>1:
+                existing+=1
+                continue
+            elif owners:
+                wid=owners[0][0]
+                existing+=1
+            else:
+                wid=db.execute("INSERT INTO wishes(title,intent,research) VALUES (?,'maybe','idea')",(title,)).lastrowid
+                new+=1
+            db.execute('INSERT INTO imported_links(url,wish_id,source) VALUES (?,?,?) ON CONFLICT(url) DO NOTHING',(url,wid,source))
+            cur=db.execute('INSERT INTO source_evidence(wish_id,url,source) VALUES (?,?,?) ON CONFLICT(wish_id,url,source) DO NOTHING',(wid,url,source))
+            if cur.rowcount and (target is not None or owners):
+                changed.add(wid)
+        for wid in changed:
+            db.execute('UPDATE wishes SET revision=revision+1 WHERE id=?',(wid,))
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+    return new,existing

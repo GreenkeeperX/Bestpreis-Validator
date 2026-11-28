@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit, urlencode
 
 from store_v2 import connect, update_wish
 from wish_store import add_wish
+from source_links import checked_url, init_sources, plan_import, import_rows
 from wish_lifecycle import init_lifecycle, list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
 from manual_prices import init_prices, add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
 
@@ -34,22 +35,11 @@ def open_web_db(path):
                 source TEXT NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
         init_prices(db)
         init_lifecycle(db)
+        init_sources(db)
         return db
     except BaseException:
         db.close()
         raise
-
-
-def checked_url(raw):
-    raw = raw.strip()
-    if not raw or len(raw)>2048 or any(c.isspace() or ord(c)<32 or ord(c)==127 or c=='\\' for c in raw):
-        raise ValueError('Ungültige URL')
-    p = urlsplit(raw)
-    if p.scheme not in ('https','http') or not p.hostname or p.username is not None or p.password is not None:
-        raise ValueError('Nur HTTP(S)-Produktlinks ohne Zugangsdaten')
-    _ = p.port  # Reject invalid/out-of-range ports.
-    # No aggressive normalization: query, fragment, variant selectors may matter.
-    return raw
 
 
 def parse_import(raw, mode, source):
@@ -82,25 +72,6 @@ def parse_import(raw, mode, source):
             result.append((url,title,source))
             seen.add(url)
     return result
-
-
-def import_rows(db, rows):
-    new = skipped = 0
-    # Serialize competing imports; no partial writes on failure.
-    try:
-        db.execute('BEGIN IMMEDIATE')
-        for url,title,source in rows:
-            if db.execute('SELECT 1 FROM imported_links WHERE url=?',(url,)).fetchone():
-                skipped += 1
-                continue
-            wish_id = db.execute("INSERT INTO wishes(title,intent,research) VALUES (?,'maybe','idea')",(title,)).lastrowid
-            db.execute('INSERT INTO imported_links(url,wish_id,source) VALUES (?,?,?)',(url,wish_id,source))
-            new += 1
-        db.commit()
-    except BaseException:
-        db.rollback()
-        raise
-    return new,skipped
 
 
 def esc(x):
@@ -211,6 +182,17 @@ def decision_panel(db,w,token):
     return body+'</details>'
 
 
+def import_form(token, wish=None):
+    target=''
+    if wish is not None:
+        target=f'<input type="hidden" name="target_id" value="{wish["id"]}"><input type="hidden" name="target_revision" value="{wish["revision"]}">'
+    return (f'<form class="panel" method="post" action="/preview"><input type="hidden" name="csrf" value="{token}">{target}'
+            '<label>Quelle / Liste<input type="text" name="source" value="Linksammlung" required maxlength="100"></label>'
+            '<label>Format<select name="mode"><option value="urls">Eine URL pro Zeile</option><option value="csv">CSV: title,url</option></select></label>'
+            '<label>Daten<textarea name="raw" required></textarea></label><button>Vorschau</button></form>'
+            '<small>Keine Webseitenabrufe. Höchstens 100 Zeilen pro Import; URLs werden exakt verglichen.</small>')
+
+
 def wish_table(db,rows,token,params):
     body='<form id="bulk" method="post" action="/bulk">'
     body+=f'<input type="hidden" name="csrf" value="{token}"><label>Ausgewählte Einträge auf dieser Seite <select name="action">{options(ACTIONS,"keep")}</select></label><button>Auswahl bearbeiten</button></form>'
@@ -230,8 +212,12 @@ def wish_table(db,rows,token,params):
         cls='positive' if current is not None and w['target_cents'] is not None and current<=w['target_cents'] else 'muted'
         body+=f'<tr><td><input form="bulk" type="checkbox" name="selection" value="{wid}:{w["revision"]}" aria-label="Auswahl: {esc(w["title"])}"></td>'
         body+=f'<td><details><summary>{esc(w["title"])}</summary><a href="/wish?id={wid}">Bearbeiten / Preise / Entscheidungen</a>'
-        for l in db.execute('SELECT url,source FROM imported_links WHERE wish_id=? ORDER BY url LIMIT 10',(wid,)):
+        count=db.execute('SELECT COUNT(DISTINCT url) FROM source_evidence WHERE wish_id=?',(wid,)).fetchone()[0]
+        body+=f'<p>{count} Quellenlinks</p>'
+        for l in db.execute('SELECT url,MIN(source) AS source FROM source_evidence WHERE wish_id=? GROUP BY url ORDER BY url LIMIT 10',(wid,)):
             body+=f'<p>{source_link(l["url"],l["source"])}</p>'
+        if count>10:
+            body+=f'<a href="/wish?id={wid}">Alle Quellenlinks / Herkunftsbelege</a>'
         body+='</details></td>'
         status=STATES[w['lifecycle']]+(' · Archiviert' if w['archived'] else '')
         body+=f'<td>{INTENTS[w["intent"]]}</td><td>{status}</td><td>{PRIORITIES.get(w["priority"],"–")}</td><td class="price {cls}">{money(current)}</td><td class="price">{money(w["target_cents"])}</td><td>{reviewed}</td></tr>'
@@ -295,16 +281,23 @@ def make_server(path,port=0):
                                 body+=f'<a href="/now?{esc(urlencode(dict(intent=intent,offset=off)))}">{label}</a> '
                         return self.reply(body)
                     if p.path=='/import':
-                        return self.reply(f'<h2>Links einlesen</h2><form class="panel" method="post" action="/preview"><input type="hidden" name="csrf" value="{token}"><label>Quelle<input type="text" name="source" value="Linksammlung" required></label><label>Format<select name="mode"><option value="urls">Eine URL pro Zeile</option><option value="csv">CSV: title,url</option></select></label><label>Daten<textarea name="raw" required></textarea></label><button>Vorschau</button></form><small>Keine Webseiten werden abgerufen. Identische URLs werden nicht erneut importiert.</small>')
+                        return self.reply('<h2>Links einlesen</h2>'+import_form(token))
                     if p.path=='/wish':
                         wid=int(q.get('id',['0'])[0])
                         w=db.execute('SELECT * FROM wishes WHERE id=?',(wid,)).fetchone()
                         if w is None:
                             return self.reply('Kaufwunsch nicht gefunden',404)
-                        links=db.execute('SELECT url,source FROM imported_links WHERE wish_id=?',(wid,)).fetchall()
+                        link_offset=max(0,min(1000000,int(q.get('link_offset',['0'])[0])))
+                        links=db.execute('SELECT url,source,imported_at FROM source_evidence WHERE wish_id=? ORDER BY url,source LIMIT 51 OFFSET ?',(wid,link_offset)).fetchall()
                         body='<h2>Kaufwunsch bearbeiten</h2>'+wish_form(token,dict(w))
-                        for l in links:
-                            body+=f'<p>Quelle: {esc(l["source"])} · {source_link(l["url"],l["url"])}</p>'
+                        body+='<details><summary>Quellenlinks und Herkunft</summary>'
+                        for l in links[:50]:
+                            body+=f'<p>Quelle: {esc(l["source"])} · {source_link(l["url"],l["url"])} · {esc(l["imported_at"])} UTC</p>'
+                        if link_offset:
+                            body+=f'<a href="/wish?id={wid}&amp;link_offset={max(0,link_offset-50)}">Vorherige Quellen</a> '
+                        if len(links)>50:
+                            body+=f'<a href="/wish?id={wid}&amp;link_offset={link_offset+50}">Weitere Quellen</a>'
+                        body+='</details><details><summary>Links diesem Vorhaben zuordnen</summary>'+import_form(token,w)+'</details>'
                         return self.reply(body+decision_panel(db,w,token)+'<details><summary>Produktalternativen und Preise</summary>'+price_panel(db,wid,token,w['target_cents'])+'</details>')
                     if p.path!='/':
                         return self.reply('Nicht gefunden',404)
@@ -392,25 +385,48 @@ def make_server(path,port=0):
                         return self.redirect(f'/wish?id={wid}')
                     if self.path=='/preview':
                         rows=parse_import(f['raw'],f['mode'],f['source'])
+                        target=(int(f['target_id']),int(f['target_revision'])) if 'target_id' in f else None
+                        planned=plan_import(db,rows,target)
                         key=secrets.token_urlsafe(24)
                         with lock:
                             # Bound in-memory previews; no private raw data written to logs.
                             if len(previews)>=10:
                                 previews.pop(next(iter(previews)))
-                            previews[key]=rows
+                            previews[key]=(rows,target,planned)
                         body='<h2>Importvorschau</h2>'
-                        for url,title,source in rows:
-                            exists=db.execute('SELECT 1 FROM imported_links WHERE url=?',(url,)).fetchone()
-                            body+=f'<article>{esc(title)}<p>{esc(url)}</p><small>{esc(source)} · {"Bereits importiert" if exists else "Neu"}</small></article>'
+                        if target is not None:
+                            chosen=db.execute('SELECT title FROM wishes WHERE id=?',(target[0],)).fetchone()
+                            body+=f'<p>Explizite Zuordnung zu #{target[0]}: {esc(chosen[0])}. Andere Zuordnungen bleiben erhalten.</p>'
+                        for (url,title,source),owners in zip(rows,planned):
+                            if target is not None:
+                                status='Zuordnen / Herkunft ergänzen'
+                                if any(o[0]!=target[0] for o in owners):
+                                    status+=' · Konflikt: URL auch anderen Vorhaben zugeordnet; keine Zusammenführung'
+                            elif len(owners)>1:
+                                status='Mehrdeutig – wird übersprungen; bitte über ein konkretes Vorhaben zuordnen'
+                            elif owners:
+                                status='Bereits importiert – Herkunft ggf. ergänzen'
+                            else:
+                                status='Neu – neues Vorhaben'
+                            body+=f'<article>{esc(title)}<p>{esc(url)}</p><small>{esc(source)} · {esc(status)}</small>'
+                            for wid,rev,name,archived,state in owners:
+                                body+=f'<p><a href="/wish?id={wid}">#{wid} {esc(name)}</a> · {STATES[state]}{" · Archiviert" if archived else ""}</p>'
+                            body+='</article>'
                         body+=f'<form method="post" action="/commit"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="key" value="{key}"><button>Import bestätigen</button></form>'
                         return self.reply(body)
                     if self.path=='/commit':
                         with lock:
-                            rows=previews.pop(f.get('key',''),None)
-                        if rows is None:
+                            preview=previews.pop(f.get('key',''),None)
+                        if preview is None:
                             return self.reply('Vorschau abgelaufen oder bereits verwendet',409)
-                        new,skipped=import_rows(db,rows)
-                        return self.reply(f'<h2>Import abgeschlossen</h2><p>{new} neu, {skipped} bereits vorhanden.</p><a href="/">Wunschliste öffnen</a>')
+                        rows,target,planned=preview
+                        try:
+                            new,skipped=import_rows(db,rows,target=target,expected=planned)
+                        except ValueError:
+                            return self.reply('Zuordnung oder Vorhaben geändert. Bitte neue Vorschau erstellen.',409)
+                        ambiguous=sum(len(o)>1 for o in planned) if target is None else 0
+                        link=f'<a href="/wish?id={target[0]}">Vorhaben öffnen</a>' if target is not None else '<a href="/">Wunschliste öffnen</a>'
+                        return self.reply(f'<h2>Import abgeschlossen</h2><p>{new} neu, {skipped} ohne neues Vorhaben (davon {ambiguous} mehrdeutig übersprungen). Herkunft und explizite Zuordnungen ggf. ergänzt.</p>'+link)
                 return self.reply('Nicht gefunden',404)
             except (ValueError,KeyError,UnicodeError,csv.Error,sqlite3.Error):
                 return self.reply('Eingabe ungültig oder Bearbeitungskonflikt. Bitte erneut prüfen.',400)

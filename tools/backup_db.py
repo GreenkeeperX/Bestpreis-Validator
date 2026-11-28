@@ -11,6 +11,7 @@ from pathlib import Path
 
 REQUIRED = {'wishes','products','variants','alternatives'}
 LIFECYCLE_TABLES = {'lifecycle_component','wish_lifecycle','wish_decisions'}
+SOURCE_TABLES = {'source_component','source_evidence'}
 PRICE_TABLES = {'price_component','merchants','manual_offers','price_observations'}
 
 
@@ -27,6 +28,13 @@ def inspect(db):
     if tables & LIFECYCLE_TABLES:
         if not LIFECYCLE_TABLES <= tables or db.execute('SELECT id,version FROM lifecycle_component').fetchall() != [(1,1)]:
             raise ValueError('unsupported lifecycle schema')
+    if tables & SOURCE_TABLES:
+        if not SOURCE_TABLES | {'imported_links'} <= tables or db.execute('SELECT id,version FROM source_component').fetchall() != [(1,1)]:
+            raise ValueError('incomplete or unsupported source schema')
+        if db.execute("""SELECT 1 FROM imported_links i WHERE NOT EXISTS(
+            SELECT 1 FROM source_evidence e WHERE e.wish_id=i.wish_id AND e.url=i.url
+            AND e.source=i.source AND e.imported_at=i.imported_at) LIMIT 1""").fetchone():
+            raise ValueError('missing original source evidence')
     if db.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
         raise ValueError('integrity check failed')
     if db.execute('PRAGMA foreign_key_check').fetchone() is not None:

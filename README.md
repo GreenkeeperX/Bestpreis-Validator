@@ -15,7 +15,7 @@ Persönlicher, selbst gehosteter Kauf- und Produktmanager: Kaufideen, Wunschlist
 
 [Fortgeschriebenes Gesamtkonzept](docs/KONZEPT.md) · [Roadmap](ROADMAP.md)
 
-Phase 0: Vorlagen- und Quellenprüfung. Erste Codebefunde und vorläufige Architekturentscheidung in [Projektvergleich](docs/PROJEKTVERGLEICH.md), Quellenstatus in [Quellenprüfung](docs/QUELLEN.md). Noch keine nutzbare Anwendung oder bestätigten Live-Adapter. Die endgültige technische Basis wird erst nach dem praktischen Vergleich ausgewählt.
+Phase 0: Vorlagen- und Quellenprüfung. Erste Codebefunde und vorläufige Architekturentscheidung in [Projektvergleich](docs/PROJEKTVERGLEICH.md), Quellenstatus in [Quellenprüfung](docs/QUELLEN.md). Experimentelle lokal bedienbare Webvorschau, noch keine produktionsreife Anwendung oder bestätigten Live-Adapter. Die endgültige technische Basis wird erst nach dem praktischen Vergleich ausgewählt.
 
 ### Offline-Prototyp
 
@@ -98,6 +98,14 @@ Unter **Zu erledigen** stehen aktive Vorhaben ohne persönliche Sichtung oder mi
 Neue additive versionierte Lebenszyklus-Tabellen; ältere v2-Bestände bleiben erhalten, ohne eine erfundene persönliche Sichtung. Backup-Werkzeug prüft auch diese Komponenten. Noch keine einheitliche Gesamtmigration oder automatische Vorab-Sicherung. Vorhandener Archiv-Haken in der Bearbeitungsmaske ist ein alter Weg und protokolliert nicht wie die neuen Entscheidungen; zum Reaktivieren nichtaktiver Vorhaben die explizite Entscheidung verwenden. Weiter nur Testdaten/Kopien verwenden.
 
 Tests: `python3 tools/test_lifecycle.py`.
+
+### Mehrere Quellen pro Vorhaben (experimentell)
+
+Unter **Einlesen** Links wie bisher einfügen; bekannte URLs erhalten bei eindeutiger Zuordnung weitere Herkunftslabels, ohne Titel, Zielpreis, Notizen oder Lebenszyklus zu verändern. In den Vorhabendetails **Links diesem Vorhaben zuordnen** öffnen, Quelle/Liste und URLs oder CSV eingeben, Vorschau prüfen und bestätigen. Eine URL darf bewusst mehreren Vorhaben zugeordnet sein; vorhandene Zuordnungen bleiben erhalten. Ein allgemeiner Import einer mehrfach zugeordneten URL wird als mehrdeutig angezeigt und übersprungen. Bei geänderter Zuordnung oder Revision seit der Vorschau wird der ganze Import abgelehnt. Die Detailansicht zeigt Herkunft und Zeitpunkt, paginiert in 50 Belegen.
+
+Additive, versionierte Quellenkomponente; die ursprüngliche Importtabelle bleibt erhalten, ihre bestehenden Belege werden einmalig transaktional übernommen. Backup prüft die Vollständigkeit der ursprünglichen Belege. Keine einheitliche Migration, keine automatische Vorab-Sicherung, kein Rückwärtskompatibilitätsversprechen für ältere Webversionen. Vor Upgrade eine Kopie/Sicherung erstellen, weiterhin nur Testdaten verwenden. Kein Live-Abruf, keine privaten Portaladapter, kein Dateiimport, keine automatische Produktzuordnung oder Entfernung von Quellen.
+
+Tests: `python3 tools/test_source_links.py`.
 
 ## Datenschutz
 

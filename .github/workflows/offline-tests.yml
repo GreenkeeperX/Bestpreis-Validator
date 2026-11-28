@@ -31,3 +31,4 @@ jobs:
       - run: python tools/test_manual_prices.py
       - run: python tools/test_backup_now.py
       - run: python tools/test_lifecycle.py
+      - run: python tools/test_source_links.py
