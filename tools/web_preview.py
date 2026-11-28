@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, urlsplit, urlencode
 
 from store_v2 import connect, update_wish
 from wish_store import add_wish
+from manual_prices import init_prices, add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY
 
 INTENTS = {'must':'Muss ich kaufen','want':'Möchte ich kaufen','maybe':'Eventuell kaufen','observe':'Nur beobachten'}
 RESEARCH = {'idea':'Kaufidee','research':'Recherche offen','shortlist':'Engere Auswahl','decided':'Entschieden'}
@@ -29,6 +30,7 @@ def open_web_db(path):
             db.execute('''CREATE TABLE IF NOT EXISTS imported_links (
                 url TEXT PRIMARY KEY, wish_id INTEGER NOT NULL REFERENCES wishes(id),
                 source TEXT NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
+        init_prices(db)
         return db
     except BaseException:
         db.close()
@@ -143,6 +145,45 @@ def wish_form(token,w=None):
         + '<button>Speichern</button></form>')
 
 
+
+def money(cents):
+    return 'unbekannt' if cents is None else price_text(cents)+' €'
+
+
+def price_panel(db,wid,token,target):
+    hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="wish_id" value="{wid}">'
+    body='<h2>Produktalternativen und Angebote</h2><p><small>Manuell erfasst, keine Live-Verifikation. Vergleiche nur je Variante; aktuelle Übersicht: letzte Beobachtung höchstens 24 Stunden alt, Neuware, verfügbar, ohne Bedingungen, Versand bekannt.</small></p>'
+    body+=f'<details><summary>Alternative anlegen</summary><form class="panel" method="post" action="/alternative">{hidden}<label>Hersteller<input name="manufacturer" required maxlength="200"></label><label>Modell<input name="model" required maxlength="200"></label><label>Variante<input name="description" required maxlength="200"></label><label>GTIN (optional)<input name="gtin" maxlength="14"></label><button>Alternative speichern</button></form></details>'
+    variants=db.execute("""SELECT v.id,v.description,v.gtin,p.manufacturer,p.model FROM alternatives a JOIN variants v ON a.variant_id=v.id JOIN products p ON p.id=v.product_id WHERE a.wish_id=? ORDER BY v.id""",(wid,)).fetchall()
+    for v in variants:
+        vid=v['id']
+        body+=f'<article><h3>{esc(v["manufacturer"])} {esc(v["model"])} · {esc(v["description"])}</h3>'
+        if v['gtin']:
+            body+=f'<p>GTIN: {esc(v["gtin"])}</p>'
+        data=overview(db,wid,vid)
+        best=data['best']
+        body+=f'<p><strong>Manueller Bestpreis: {money(best)}</strong> · Historisches Tief: {money(data["low"])}</p>'
+        if best is not None and target is not None:
+            delta=best-target
+            body+=f'<p>{"Zielpreis erreicht" if delta<=0 else "Über Zielpreis"} · Abstand: {money(abs(delta))}</p>'
+        body+=f'<details><summary>Händlerangebot hinzufügen</summary><form class="panel" method="post" action="/offer">{hidden}<input type="hidden" name="variant_id" value="{vid}"><label>Händler<input name="merchant" required maxlength="200"></label><label>Produkt-URL<input name="url" type="url" required maxlength="2048"></label><label>Zustand<select name="condition">{options(CONDITIONS,"new")}</select></label><button>Angebot anlegen</button></form></details>'
+        for o in data['offers']:
+            oid=o['offer_id']
+            body+=f'<article><strong>{esc(o["merchant"])}</strong> · {CONDITIONS[o["condition"]]}<p>{esc(o["url"])}</p>'
+            body+=f'<p>Artikel: {money(o["price_cents"])} · Versand: {money(o["shipping_cents"])} · Gesamt (vergleichbar): {money(o["total"])}</p>'
+            if o['observed_at'] is not None:
+                body+=f'<small>{AVAILABILITY[o["availability"]]} · {"Aktuell erfasst" if o["fresh"] else "Veraltet"} · manuelle Beobachtung</small>'
+            body+=f'<details><summary>Preisbeobachtung erfassen</summary><form class="panel" method="post" action="/observation">{hidden}<input type="hidden" name="offer_id" value="{oid}"><label>Artikelpreis (€)<input name="price" inputmode="decimal"></label><label>Versand (€; 0 nur wenn kostenlos)<input name="shipping" inputmode="decimal"></label><label>Verfügbarkeit<select name="availability">{options(AVAILABILITY,"unknown")}</select></label><label>Rabattbedingungen<select name="conditional"><option value="">Unbekannt</option><option value="0">Keine</option><option value="1">Bedingt</option></select></label><button>Beobachtung speichern</button></form></details>'
+            body+='<details><summary>Letzte 30 Beobachtungen</summary>'
+            for h in history(db,wid,oid):
+                from datetime import datetime, timezone
+                stamp=datetime.fromtimestamp(h['observed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+                body+=f'<p>{stamp} · Artikel {money(h["price_cents"])} · Versand {money(h["shipping_cents"])} · {AVAILABILITY[h["availability"]]} · Bedingungen: { {None:"unbekannt",0:"keine",1:"bedingt"}[h["conditional"]] }</p>'
+            body+='</details></article>'
+        body+='</article>'
+    return body
+
+
 def make_server(path,port=0):
     token = secrets.token_urlsafe(32)
     previews = {}
@@ -196,7 +237,7 @@ def make_server(path,port=0):
                         body='<h2>Kaufwunsch bearbeiten</h2>'+wish_form(token,dict(w))
                         for l in links:
                             body+=f'<p>Quelle: {esc(l["source"])} · {esc(l["url"])}</p>'
-                        return self.reply(body)
+                        return self.reply(body+price_panel(db,wid,token,w['target_cents']))
                     if p.path!='/':
                         return self.reply('Nicht gefunden',404)
                     archived=int(q.get('archived',['0'])[0])==1
@@ -253,6 +294,16 @@ def make_server(path,port=0):
                         else:
                             update_wish(db,int(f['id']),int(f['revision']),title=title,intent=f['intent'],research=f['research'],notes=notes,target_cents=target,archived=f.get('archived')=='1')
                         return self.redirect('/?archived=1' if f.get('archived')=='1' else '/')
+                    if self.path in ('/alternative','/offer','/observation'):
+                        wid=int(f['wish_id'])
+                        if self.path=='/alternative':
+                            add_alternative(db,wid,f['manufacturer'],f['model'],f['description'],f.get('gtin') or None)
+                        elif self.path=='/offer':
+                            add_offer(db,wid,int(f['variant_id']),f['merchant'],checked_url(f['url']),f['condition'])
+                        else:
+                            cond={'':None,'0':False,'1':True}[f['conditional']]
+                            record(db,wid,int(f['offer_id']),price_input(f.get('price','')),price_input(f.get('shipping','')),f['availability'],cond)
+                        return self.redirect(f'/wish?id={wid}')
                     if self.path=='/preview':
                         rows=parse_import(f['raw'],f['mode'],f['source'])
                         key=secrets.token_urlsafe(24)
