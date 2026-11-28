@@ -116,7 +116,7 @@ def unique_object(pairs):
 def parse_list(raw, mode, source):
     """Return validated rows and visible counters. Strict except unsupported bookmark links."""
     source=source.strip()
-    if not source or len(source)>100 or len(raw.encode('utf-8'))>MAX_FILE:
+    if not source or len(source)>100 or '\x00' in source or len(raw.encode('utf-8'))>MAX_FILE:
         raise ImportInputError('Quelle fehlt oder Eingabe überschreitet 1.000.000 Bytes.')
     raw=raw.lstrip('\ufeff')
     if mode=='csv':
@@ -176,8 +176,8 @@ def parse_list(raw, mode, source):
                 rejected+=1
                 continue
         title=title.strip() or url
-        if len(title)>2048:
-            raise ImportInputError('Titel zu lang.')
+        if len(title)>2048 or '\x00' in title:
+            raise ImportInputError('Ungültiger oder zu langer Titel.')
         if url in seen:
             duplicates+=1
             continue

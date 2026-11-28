@@ -1252,7 +1252,7 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
                     if self.path in ('/add','/edit'):
                         title=f['title'].strip()
                         notes=f.get('notes','')
-                        if not title or len(title)>2048 or len(notes)>10000 or f['intent'] not in INTENTS or f['research'] not in RESEARCH:
+                        if not title or len(title)>2048 or len(notes)>10000 or '\x00' in title or '\x00' in notes or f['intent'] not in INTENTS or f['research'] not in RESEARCH:
                             raise ValueError('Ungültiger Kaufwunsch')
                         target=price_input(f.get('target',''))
                         if self.path=='/add':

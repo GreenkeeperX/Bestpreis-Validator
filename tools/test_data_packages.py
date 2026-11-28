@@ -159,6 +159,27 @@ class Tests(unittest.TestCase):
             packages.restore(self.path,data,expected=expected)
         self.assertEqual(list(backups.private_dir(self.path).glob('restore-*.sqlite')),[])
 
+    def test_text_writes_remain_exportable(self):
+        self.assertEqual(self.add('Bad\x00title')[0],400)
+        self.assertEqual(self.add('Valid')[0],303)
+        self.assertEqual(self.post('/edit',id=1,revision=0,title='Valid',intent='must',research='research',target='',notes='Bad\x00notes')[0],400)
+        self.assertEqual(self.post('/preview',raw='https://shop.example/a',mode='urls',source='Bad\x00source')[0],400)
+        self.assertEqual(self.post('/preview',raw='[{"url":"https://shop.example/a","title":"Bad\\u0000title"}]',mode='json',source='List')[0],400)
+        self.assertEqual(self.post('/alternative',wish_id=1,manufacturer='Brand',model='Bad\x00model',description='Blue',gtin='')[0],400)
+        with closing(open_web_db(self.path)) as db:
+            with self.assertRaises(ValueError):
+                import_rows(db,[('https://shop.example/a','Bad\x00title','List')])
+            with self.assertRaises(ValueError):
+                import_rows(db,[('https://shop.example/a','Title','Bad\x00source')])
+            v=add_alternative(db,1,'Brand','Model','Blue')
+            with self.assertRaises(ValueError):
+                add_offer(db,1,v,'Bad\x00merchant','https://shop.example/a','new')
+            self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],1)
+            self.assertEqual(db.execute('SELECT count(*) FROM import_batches').fetchone()[0],0)
+            self.assertEqual(db.execute('SELECT count(*) FROM manual_offers').fetchone()[0],0)
+            data=packages.decode(packages.export(db,'personal'),'personal')
+            self.assertEqual(data['tables']['wishes'][0][1],'Valid')
+
     def test_invalid_diagnostic_and_types(self):
         data=json.loads(self.export('sync'))
         data['tables']['source_checks']=[['geizhals','running',100,None,None,160,None,None]]

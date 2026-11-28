@@ -59,7 +59,7 @@ def plan_import(db, rows, target=None):
     plan=[]
     seen=set()
     for url,title,source in rows:
-        if checked_url(url)!=url or url in seen or not title.strip() or len(title)>2048 or not source.strip() or len(source)>100:
+        if checked_url(url)!=url or url in seen or not title.strip() or len(title)>2048 or not source.strip() or len(source)>100 or '\x00' in title or '\x00' in source:
             raise ValueError('invalid or duplicate import row')
         seen.add(url)
         owners=tuple(tuple(r) for r in db.execute("""SELECT DISTINCT w.id,w.revision,w.title,w.archived,

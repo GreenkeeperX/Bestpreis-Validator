@@ -47,7 +47,7 @@ def _init_prices(db):
 
 
 def text_value(s, limit=200):
-    if not isinstance(s,str) or not s.strip() or len(s.strip())>limit:
+    if not isinstance(s,str) or not s.strip() or len(s.strip())>limit or '\x00' in s:
         raise ValueError('missing or invalid text')
     return s.strip()
 
