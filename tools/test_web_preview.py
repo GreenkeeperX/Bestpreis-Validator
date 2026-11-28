@@ -234,6 +234,29 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.request('GET','/?q=%FF')[0],400)
         self.assertEqual(self.request('GET','/?q=')[0],200)
 
+    def test_extracted_http_transport_and_form_boundaries(self):
+        import web_preview as web
+        import web_http
+        self.assertIs(web.BoundedHTTPServer,web_http.BoundedHTTPServer)
+        self.assertIsInstance(self.server,web_http.BoundedHTTPServer)
+        for name in ('MAX_BODY','MAX_QUERY_FIELDS','MAX_CONNECTIONS','MAX_IMPORT_BODY'):
+            self.assertEqual(getattr(web,name),getattr(web_http,name))
+        for fields,headers,status in (
+            ({'csrf':self.csrf},{'Transfer-Encoding':'chunked'},400),
+            ({'csrf':self.csrf},{'Content-Length':str(web.MAX_BODY+1)},400),
+            ([('csrf',self.csrf),('csrf',self.csrf)],{},400),
+            ({'csrf':'invalid'},{},403),
+        ):
+            with self.subTest(fields=fields,headers=headers):
+                actual,response,body=self.request('POST','/add',fields,headers)
+                self.assertEqual(actual,status)
+                self.assertEqual(response['Cache-Control'],'no-store')
+                self.assertEqual(response['X-Content-Type-Options'],'nosniff')
+                self.assertIn("default-src 'none'",response['Content-Security-Policy'])
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM wishes').fetchone()[0],0)
+        self.assertEqual(self.add()[0],303)
+
     def test_connection_limit_and_recovery(self):
         # Deterministically exhaust all slots without races or sleeping sockets.
         from web_preview import MAX_CONNECTIONS

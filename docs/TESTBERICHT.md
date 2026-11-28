@@ -280,3 +280,5 @@ CI 46167377013 und 46167469798: fehlgeschlagen; R36-Test test_anchor_and_superse
 28.1a (mit R36-Testkorrektur) CI 46167728162 bestätigt: 295 + 5; 28.1b/c CI 46167794199 bestätigt: 296 Python + 5 Node je Matrixlauf, 602 Ausführungen; vier Joblogs geprüft. 28.1d–f: eine neue Testmethode für Modulfunktionen, transaktionale Importvorschau, query_only der übrigen Renderer, fünf GET-Routen. Erwartet 297 Python + 5 Node je Matrixlauf; CI ausstehend.
 
 CI 46168148839: beide Jobs am neuen Test fehlgeschlagen (bulk_org_form / BEGIN IMMEDIATE unter query_only). Fixture korrigiert; Anzahl unverändert, kein Produktcode-Workaround. Vollständiger erneuter CI-Lauf erforderlich.
+
+28.1g.1: ein zusätzlicher Test der HTTP-Transportgrenzen (Transfer-Encoding, Body-Limit, doppelte CSRF-Felder, fehlerhafter CSRF), Sicherheitsheader, unveränderter DB und anschließender regulärer Erstellung. Erwartet 298 Python + 5 Node je Matrixlauf; CI ausstehend. Keine lokale Vollausführung.

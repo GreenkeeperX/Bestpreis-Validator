@@ -9,7 +9,7 @@ import threading
 import time
 from contextlib import closing
 from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from web_http import BoundedHTTPServer, LocalHTTPHandler, FormRequestError, MAX_BODY, MAX_QUERY_FIELDS, MAX_CONNECTIONS, MAX_IMPORT_BODY
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit, urlencode
 
@@ -46,10 +46,6 @@ from wish_lifecycle import list_wishes, decide, set_priority, STATES, PRIORITIES
 from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets, change_observation, observation_changes, OFFER_STATES, offer_changes, offer_revision, change_offer_state, replace_offer, variant_revision, variant_changes, change_variant, replace_variant
 
 LIMIT = 100
-MAX_BODY = 262144
-MAX_QUERY_FIELDS = 256
-MAX_CONNECTIONS = 16
-MAX_IMPORT_BODY = 3100000
 IMPORT_PAGE = 100
 
 
@@ -58,79 +54,13 @@ def parse_import(raw, mode, source):
     return parse_list(raw,mode,source)[0]
 
 
-class BoundedHTTPServer(ThreadingHTTPServer):
-    """Bound concurrent connection handlers, including slow local clients."""
-    def __init__(self,address,handler,*,max_connections=MAX_CONNECTIONS):
-        if type(max_connections) is not int or not 1<=max_connections<=128:
-            raise ValueError('invalid connection limit')
-        self.slots=threading.BoundedSemaphore(max_connections)
-        super().__init__(address,handler)
-
-    def process_request(self,request,client_address):
-        if not self.slots.acquire(blocking=False):
-            try:
-                request.settimeout(0.2)
-                request.sendall(b'HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\nRetry-After: 1\r\nConnection: close\r\n\r\n')
-            except OSError:
-                pass
-            finally:
-                self.shutdown_request(request)
-            return
-        try:
-            super().process_request(request,client_address)
-        except BaseException:
-            self.slots.release()
-            raise
-
-    def process_request_thread(self,request,client_address):
-        try:
-            super().process_request_thread(request,client_address)
-        finally:
-            self.slots.release()
-
-    def handle_error(self,request,client_address):
-        # Do not emit tracebacks containing local paths or private request data.
-        # Expected validation errors are returned by the handler.
-        import sys
-        print('Bestpreis-Validator: interner HTTP-Verbindungsfehler.',file=sys.stderr)
-
-
 def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
     token = secrets.token_urlsafe(32)
     package_lock=threading.Lock()
     staged_package={}
     organization_lock=threading.Lock()
     staged_organization={}
-    class Handler(BaseHTTPRequestHandler):
-        def setup(self):
-            super().setup()
-            self.connection.settimeout(10)
-
-        def log_message(self,*args):
-            pass  # URLs and private inputs are not logged.
-
-        def reply(self,body,status=200):
-            content=page(body)
-            self.send_response(status)
-            self.send_header('Content-Type','text/html; charset=utf-8')
-            self.send_header('Content-Length',str(len(content)))
-            self.send_header('Cache-Control','no-store')
-            self.send_header('X-Content-Type-Options','nosniff')
-            self.send_header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
-            self.send_header('Referrer-Policy','no-referrer')
-            self.end_headers()
-            self.wfile.write(content)
-
-        def allowed(self):
-            port=self.server.server_port
-            return self.headers.get_all('Host') in ([f'127.0.0.1:{port}'],[f'localhost:{port}'])
-
-        def redirect(self,location):
-            self.send_response(303)
-            self.send_header('Location',location)
-            self.send_header('Cache-Control','no-store')
-            self.end_headers()
-
+    class Handler(LocalHTTPHandler):
         def do_GET(self):
             if not self.allowed():
                 return self.reply('Ungültiger Host',403)
@@ -262,32 +192,7 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
             if not self.allowed():
                 return self.reply('Ungültiger Host',403)
             try:
-                if self.headers.get_all('Transfer-Encoding') or len(self.headers.get_all('Content-Length',[]))!=1:
-                    return self.reply('Ungültige Anfrage',400)
-                n=int(self.headers.get('Content-Length','0'))
-                limit=packages.MAX_BYTES+16384 if self.path=='/package-preview' else MAX_IMPORT_BODY if self.path in ('/preview','/preview-file') else MAX_BODY
-                if not 0<n<=limit:
-                    return self.reply('Ungültige Anfrage oder Größenlimit',400)
-                raw=self.rfile.read(n)
-                if len(raw)!=n:
-                    return self.reply('Unvollständige Anfrage',400)
-                kind=self.headers.get_content_type()
-                if self.path=='/package-preview' and kind=='multipart/form-data':
-                    f=packages.read_upload(self.headers.get('Content-Type'),raw)
-                    fields={}
-                elif self.path=='/preview-file' and kind=='multipart/form-data':
-                    f=read_upload(self.headers.get('Content-Type'),raw)
-                    fields={}
-                elif self.path not in ('/preview-file','/package-preview') and kind=='application/x-www-form-urlencoded':
-                    max_fields=455 if self.path=='/organization-bulk-preview' else 205 if self.path=='/organization-assign' else 105 if self.path in ('/commit','/commit-selected') else 60
-                    fields=parse_qs(raw.decode('utf-8'),keep_blank_values=True,max_num_fields=max_fields,errors='strict')
-                    if any(len(v)!=1 for k,v in fields.items() if not (self.path in ('/bulk','/organization-bulk-select','/organization-bulk-preview') and k=='selection') and not (self.path=='/organization-bulk-preview' and k in ('add_tag','remove_tag')) and not (self.path in ('/commit','/commit-selected') and k=='include') and not (self.path=='/organization-assign' and k=='tag')):
-                        raise ValueError('Doppelte Formularfelder')
-                    f={k:v[0] for k,v in fields.items()}
-                else:
-                    return self.reply('Ungültiges Formularformat',400)
-                if not secrets.compare_digest(f.get('csrf','').encode('utf-8'),token.encode('ascii')):
-                    return self.reply('Ungültige Formularfreigabe',403)
+                f,fields=self.read_post_form(token,package_limit=packages.MAX_BYTES+16384)
                 if self.path in ('/package-export','/package-preview','/package-confirm','/package-cancel'):
                     if not package_lock.acquire(blocking=False):
                         return self.reply('Andere Paketaktion läuft bereits.',409)
@@ -630,6 +535,8 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
                                 body=result_page(db,bid,notice)
                         return self.reply(body,409 if conflict else 200)
                 return self.reply('Nicht gefunden',404)
+            except FormRequestError as error:
+                return self.reply(str(error),error.status)
             except ImportInputError as error:
                 return self.reply(esc(error),400)
             except (ValueError,KeyError,UnicodeError,csv.Error,sqlite3.Error,RecursionError,OverflowError):
