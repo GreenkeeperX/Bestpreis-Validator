@@ -8,6 +8,10 @@ Der Bestpreis-Validator ist in erster Linie ein persönlicher Vorhaben- und Wuns
 
 Eine kompakte Tabelle mit Suche, Gruppen, Prioritäten, Status, letzter persönlicher Sichtung, Ziel-/aktuellem Preis, Datenalter und direkten Links hat Vorrang vor Produktdetailseiten. Ein Eingang für ungesichtete Importe, einfache Einzel-/Massenaktionen, Budget ohne Doppelzählung von Alternativen und optionale Wiedervorlagen erleichtern das Aussortieren. Produktdaten sind nur soweit erforderlich, wie sie Identifikation, Wiedererkennung und Preisvergleich verbessern; weitere technische Details können über verlinkte Vergleichsseiten geprüft werden. Ausführliche Recherche, technische Vergleiche und Netzdiagramme sind optionale Erweiterungen, keine Freigabevoraussetzung. Produktbilder, Tooltips, Farbcodierung und sichere Betriebsfunktionen bleiben vorgesehen.
 
+### Zusätzliche Produktdaten: mitnehmen statt erzwingen
+
+Bei ohnehin stattfindenden zulässigen Quellenabrufen auch verfügbare Produktbilder, Beschreibungen, technische Eigenschaften, Kennungen, Bewertungen, Testlinks und sonstige nützliche Metadaten möglichst generisch erfassen, sofern Qualität, Aufwand, Speicherbedarf und Nutzungsrechte dies rechtfertigen. Unterschiedliche Daten je Produktart sind ausdrücklich erlaubt. Fehlende Daten bleiben unbekannt; Herkunft, Einheit, Variante und Aktualität nachvollziehbar halten. Keine flächendeckende Spezialerfassung als Freigabevoraussetzung. Die Hauptansicht zeigt entscheidungsrelevante Informationen; Zusatzdaten erscheinen bei Bedarf in einklappbaren Details, Tooltips und Hover-Karten. Direkte Quellenlinks bleiben verfügbar.
+
 ## Anforderungen und aktueller Stand
 
 | Bereich | Ziel | Aktueller Stand |
