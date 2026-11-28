@@ -74,15 +74,15 @@ Basis 09769b90ddcbbc6d8a4c9d24438a79ea2f2800ea; CI 46104952558 vollständig erfo
 | `docs/QUELLEN.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
 | `docs/TESTBERICHT.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
 | `docs/ZWISCHENREVIEW.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
-| `tools/backup_db.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/backup_db.py` | 33ab215 / 67cdc7a | gezielte Dateipolitik-/Snapshot-/Legacy-/Regressionspfade | R17 (frühere Befunde siehe oben) | CI 46159224068 Fixturefehler, Korrektur-CI offen |
 | `tools/browser_export.js` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
 | `tools/browser_export.py` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
-| `tools/data_packages.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/data_packages.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
 | `tools/extraction_v2.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/import_journal.py` | 338a3fc | statisch gelesen: Vorschauhash, Transaktion, Konfliktjournal | R16 | CI für neue Konflikte offen; Vollreview offen |
 | `tools/list_import.py` | 09769b9 → 96ae4ad | statisch gelesen; keine vollständige unabhängige Abnahme | R21 | R21 CI 46105168515 erfolgreich; Vollreview offen |
 | `tools/managed_backups.py` | 09769b9 | statisch gelesen; keine vollständige unabhängige Abnahme | R06/R17 | kein eigener CI-Schritt nachgewiesen |
-| `tools/manual_prices.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/manual_prices.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
 | `tools/offer_validation.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/offline_pipeline.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/organization.py` | 73dc58b | gezielte Revisions-/Transaktionspfade | R22 | CI 46106000686 bestätigt; Vollreview offen |
@@ -98,33 +98,33 @@ Basis 09769b90ddcbbc6d8a4c9d24438a79ea2f2800ea; CI 46104952558 vollständig erfo
 | `tools/source_corrections.py` | 73dc58b | gezielte Revisions-/Transaktionspfade | R22 | CI 46106000686 bestätigt; Vollreview offen |
 | `tools/source_links.py` | aa59d23 | gezielte Konflikt-/Vorschau-/Regressionspfade | R16 (weitere frühere Befunde siehe oben) | CI 46106250193 bestätigt; Vollreview offen |
 | `tools/source_registry.py` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
-| `tools/store_v2.py` | 73dc58b | gezielte Revisions-/Transaktionspfade | R22/R23 | CI 46106000686 bestätigt; Vollreview offen |
+| `tools/store_v2.py` | 33ab215 / 67cdc7a | gezielte Dateipolitik-/Snapshot-/Legacy-/Regressionspfade | R17 (frühere Befunde siehe oben) | CI 46159224068 Fixturefehler, Korrektur-CI offen |
 | `tools/test_backup_now.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/test_browser_export.js` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/test_data_packages.py` | 09769b9 → 96ae4ad | statisch gelesen; keine vollständige unabhängige Abnahme | R21/R22 | R21 CI 46105168515 erfolgreich; Vollreview offen |
-| `tools/test_import_journal.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_import_journal.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
 | `tools/test_import_selection.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/test_lifecycle.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/test_list_import.py` | 09769b9 | statisch gelesen; keine vollständige unabhängige Abnahme | R21 | CI-Schritt 46104952558 |
 | `tools/test_managed_backups.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
-| `tools/test_manual_prices.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
-| `tools/test_organization.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
-| `tools/test_personal_budgets.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_manual_prices.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
+| `tools/test_organization.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
+| `tools/test_personal_budgets.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
 | `tools/test_portal_import.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
-| `tools/test_purchase_history.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
-| `tools/test_purchase_planning.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
-| `tools/test_reminder_store.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_purchase_history.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
+| `tools/test_purchase_planning.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
+| `tools/test_reminder_store.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
 | `tools/test_revision_guard.py` | 73dc58b | neue Grenzfall- und Rollbacktests | R22 | CI 46106000686 bestätigt |
-| `tools/test_saved_views.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
-| `tools/test_source_corrections.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_saved_views.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
+| `tools/test_source_corrections.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
 | `tools/test_source_links.py` | 09769b9 (Basis vorheriger Etappe) | gezielte Pfade in Etappe 27.1 | R09/R16 | CI-Schritt 46104952558; Vollreview offen |
-| `tools/test_source_registry.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
+| `tools/test_source_registry.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
 | `tools/test_web_preview.py` | 09769b9 | gezielte statische Pfade | R02/R04/R21 | CI-Schritt 46104952558 |
-| `tools/test_web_schema.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
-| `tools/web_preview.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
-| `tools/web_schema.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
-| `tools/wish_lifecycle.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | erneut prüfen; CI offen |
-| `tools/wish_store.py` | 73dc58b + Initialisierungskorrektur | gezielte Revisions-/Transaktionspfade | R22/R23 | CI 46106000686 bestätigt; Vollreview offen |
+| `tools/test_web_schema.py` | 33ab215 / 67cdc7a | gezielte Dateipolitik-/Snapshot-/Legacy-/Regressionspfade | R17 (frühere Befunde siehe oben) | CI 46159224068 Fixturefehler, Korrektur-CI offen |
+| `tools/web_preview.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
+| `tools/web_schema.py` | 33ab215 / 67cdc7a | gezielte Dateipolitik-/Snapshot-/Legacy-/Regressionspfade | R17 (frühere Befunde siehe oben) | CI 46159224068 Fixturefehler, Korrektur-CI offen |
+| `tools/wish_lifecycle.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
+| `tools/wish_store.py` | 33ab215 / 67cdc7a | gezielte Dateipolitik-/Snapshot-/Legacy-/Regressionspfade | R17 (frühere Befunde siehe oben) | CI 46159224068 Fixturefehler, Korrektur-CI offen |
 
 Nächste Reviewblöcke: Datenbankmutationen/Revisionen und Paket-/Backupgrenzen; Offline-Extraktion/Identität; HTTP/UI/Import/Quellen; Testarchitektur/CI; Dokumentation und reale Ressourcen-/Betriebsabnahme. Prioritäten verbindlich in ROADMAP.md. Matrix nach jedem Abschnitt fortschreiben.
 
@@ -141,3 +141,9 @@ Etappe 27.7: R19 Beobachtungsausschluss CI 46108680877 bestätigt (253 Python + 
 Etappe 27.8a: R19 Angebotspause/-ersatz CI-bestätigt (46148953501/46149008282, 256 Python + 5 Node je Matrixlauf). Kauf-Ersatzbuchungen als lineare Kette: Original unverändert bis auf revisionsgebundenes Storno, neue Buchung mit ursprünglichem Schätzsnapshot, atomare Auditverbindung, höchstens eine aktive Buchung pro Kette, Wiederaufnahme nur ohne anderen aktiven Eintrag, keine weiteren Ersetzungen eines Nicht-Endknotens. Inspektion der Verbindungen und Summeninvariante, Paket 11/Schema 14, alte Formate lesbar. Drei neue Testmethoden; CI 46149196423 offen. Variantenkorrektur bewusst getrennt (27.8b): gemeinsame Varianten und historische Preisbelege benötigen eigenen Schutz. Keine nachträgliche Rekonstruktion alter Ersatzbeziehungen, kein Schutz gegen vollständige externe SQL-Löschung. Kein vollständiger lokaler Lauf, keine reale Browser-/Lastabnahme. Inventar unverändert (63 Dateien).
 
 Etappe 27.8b: R19 Kauf-Ersatzketten CI 46149259822 bestätigt (259 Python + 5 Node je Matrixlauf). Varianten-Audit auf Vorhaben/Variante, Ausschluss/Wiederaufnahme und Ersatz ohne Übertragung von Angeboten/Preisen. Globale Variante und andere Vorhaben unverändert, Korrekturbelege und Originalhistorie lesbar, Mutationen bei ausgeschlossener Zuordnung abweisen, aktuelle und historische Preisfilter konsistent angepasst. Schema 15/Paket 12, Formate 1–11 lesbar. Drei neue Testmethoden, CI 46158803191 offen. Keine globale Metadatenkorrektur, keine Wiederverwendung belegter GTINs/automatische Zusammenführung; Etappe 32. Stale Angebots-/Beobachtungskorrekturformulare nach Ausschluss und Wiederaufnahme übergreifend weiter prüfen, Erfassungsformulare bereits revisionsgebunden. SQL-Zusatzkosten, Detailgrenzen, unabhängige Browser-/Lastabnahme offen. Inventar unverändert (63 Dateien). Keine manipulationssichere externe Auditierung.
+
+Etappe 27.9a: R19 Variantenkorrektur CI 46158866520 bestätigt (262 Python + 5 Node je Matrixlauf). R17 Dateipolitik: 33ab215 gemeinsame private DB-/Sidecar-/Elternverzeichnisprüfung in Web/Legacy/Snapshot; keine eigenmächtige Bestandsrechteänderung, vertrauenswürdige Vorfahren und gleichberechtigte Prozesse vorausgesetzt. 67cdc7a korrigiert Testfixture nach CI 46159224068 (fremde DB 0644 löste neue Schutzgrenze statt Schemafehler aus). Korrektur-CI 46159272215 offen; keine praktische Installations-/Restore-Abnahme. Inventar +1 Python-Datei (64 Dateien, 50 Python, 2 JS, 22 Testdateien). Neue Dateizeile ergänzt; volle unabhängige Abnahme ausstehend. Nächster Schwerpunkt R15/R21 Paket-/Schreibvalidierung und R19 stale Korrekturformulare.
+
+| Datei | Commit | Prüftiefe | Befund | Status |
+|---|---|---|---|---|
+| `tools/private_files.py` | 33ab215 | Implementierung und gezielte statische Prüfung | R17 | CI offen, lokale Abnahme offen |
