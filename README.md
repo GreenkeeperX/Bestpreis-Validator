@@ -192,3 +192,5 @@ Tests: `python3 tools/test_organization.py`. CI 46098030472: 179 Python- und 5 N
 Persistenter Wiedervorlage-Baustein: Web-Schema 6 mit Vorab-Sicherung, Datenpakete v3 (v1/v2 lesbar), Termin/Audit/Sichtungsfrist in persönlichen Daten. Test: `python3 tools/test_reminder_store.py`. Die Bedienoberfläche wurde im Folgeschritt ergänzt; CI ausstehend.
 
 Wiedervorlage im Vorhabendetail unter Wiedervorlage einstellen oder mit leerem Datum entfernen. In Zu erledigen erscheinen fällige aktive/zurückgestellte Vorhaben ohne Statuswechsel. Sortierbare Spalte und Filter Fällig/Termin in Zukunft/Ohne Termin wirken auf den sichtbaren Bereich; für fällige zurückgestellte Vorhaben Zu erledigen öffnen. Persönliche Sichtungsfrist unter Einstellungen (1–3650 Tage). Keine Benachrichtigung. Termine bleiben bei Archivierung erhalten. CI und Browserabnahme ausstehend.
+
+Massenorganisation: zunächst interner Vorschau-/Bestätigungsbaustein mit gezielten Tagänderungen und atomarer Revisionsprüfung. Noch keine Bedienung in der Oberfläche. Tests in `tools/test_organization.py`, CI ausstehend.

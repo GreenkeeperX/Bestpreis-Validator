@@ -70,24 +70,100 @@ def assign(db,wid,revision,category,project,tags):
                 raise ValueError('invalid label')
             wanted.add((kind,lid))
     with transaction(db):
-        row=db.execute('SELECT revision FROM wishes WHERE id=?',(wid,)).fetchone()
-        if row is None or row[0]!=revision:
-            raise ValueError('stale wish')
-        for kind,lid in wanted:
-            if db.execute('SELECT 1 FROM organization_labels WHERE id=? AND kind=?',(lid,kind)).fetchone() is None:
-                raise ValueError('label kind mismatch')
-        current={(r[0],r[1]) for r in db.execute('SELECT kind,label_id FROM wish_labels WHERE wish_id=?',(wid,))}
-        if current==wanted:
-            return
+        current=_current(db,wid,revision)
+        _validate_labels(db,wanted)
+        _apply_assignment(db,wid,current,wanted,int(time.time()))
+
+
+def _current(db,wid,revision):
+    row=db.execute('SELECT revision FROM wishes WHERE id=?',(wid,)).fetchone()
+    if row is None or row[0]!=revision:
+        raise ValueError('stale wish')
+    return {(r[0],r[1]) for r in db.execute('SELECT kind,label_id FROM wish_labels WHERE wish_id=?',(wid,))}
+
+
+def _validate_labels(db,wanted):
+    if sum(kind=='tag' for kind,lid in wanted)>MAX_TAGS:
+        raise ValueError('tag limit')
+    for kind,lid in wanted:
+        if db.execute('SELECT 1 FROM organization_labels WHERE id=? AND kind=?',(lid,kind)).fetchone() is None:
+            raise ValueError('label kind mismatch')
+
+
+def _apply_assignment(db,wid,current,wanted,now):
+    if current==wanted:
+        return
+    for action,items in [('remove',current-wanted),('add',wanted-current)]:
+        for kind,lid in sorted(items):
+            if action=='remove':
+                db.execute('DELETE FROM wish_labels WHERE wish_id=? AND label_id=?',(wid,lid))
+            else:
+                db.execute('INSERT INTO wish_labels VALUES (?,?,?)',(wid,lid,kind))
+            db.execute('INSERT INTO organization_changes(wish_id,label_id,action,changed_at) VALUES (?,?,?,?)',(wid,lid,action,now))
+    db.execute('UPDATE wishes SET revision=revision+1 WHERE id=?',(wid,))
+
+
+def _plan_bulk(db,selections,category,project,add_tags,remove_tags):
+    """Called within one transaction. 'keep' leaves a single label unchanged."""
+    if not 1<=len(selections)<=50 or any(type(w) is not int or w<=0 or type(v) is not int or v<0 for w,v in selections):
+        raise ValueError('invalid selection')
+    if len({w for w,v in selections})!=len(selections):
+        raise ValueError('duplicate wish')
+    for value in (category,project):
+        if value!='keep' and value is not None and (type(value) is not int or value<=0):
+            raise ValueError('invalid single label')
+    for tags in (add_tags,remove_tags):
+        if len(tags)>MAX_LABELS or any(type(x) is not int or x<=0 for x in tags) or len(set(tags))!=len(tags):
+            raise ValueError('invalid tags')
+    if set(add_tags)&set(remove_tags):
+        raise ValueError('contradictory tag operation')
+    requested={('tag',x) for x in (*add_tags,*remove_tags)}
+    for kind,value in [('category',category),('project',project)]:
+        if value!='keep' and value is not None:
+            requested.add((kind,value))
+    # Validate even removals and requests that would have no effect.
+    for kind,lid in requested:
+        if db.execute('SELECT 1 FROM organization_labels WHERE id=? AND kind=?',(lid,kind)).fetchone() is None:
+            raise ValueError('label kind mismatch')
+    rows=[]
+    relevant=set(requested)
+    for wid,rev in selections:
+        current=_current(db,wid,rev)
+        wanted=set(current)
+        for kind,value in [('category',category),('project',project)]:
+            if value!='keep':
+                wanted={pair for pair in wanted if pair[0]!=kind}
+                if value is not None:
+                    wanted.add((kind,value))
+        wanted-={('tag',x) for x in remove_tags}
+        wanted|={('tag',x) for x in add_tags}
+        _validate_labels(db,wanted)
+        relevant|=current|wanted
+        title=db.execute('SELECT title FROM wishes WHERE id=?',(wid,)).fetchone()[0]
+        rows.append((wid,rev,title,tuple(sorted(current)),tuple(sorted(wanted))))
+    # Bind names/revisions as well as IDs: renames invalidate a displayed preview.
+    label_snapshot=tuple(tuple(db.execute(
+        'SELECT id,kind,name,revision FROM organization_labels WHERE id=? AND kind=?',(lid,kind)).fetchone())
+        for kind,lid in sorted(relevant))
+    return (tuple(rows),label_snapshot)
+
+
+def preview_bulk(db,selections,category='keep',project='keep',add_tags=(),remove_tags=()):
+    """Read-only bounded preview; server must retain it until confirmation."""
+    with transaction(db):
+        return _plan_bulk(db,selections,category,project,add_tags,remove_tags)
+
+
+def apply_bulk(db,expected,selections,category='keep',project='keep',add_tags=(),remove_tags=()):
+    """Recompute under the writer lock, then apply all or none."""
+    with transaction(db):
+        actual=_plan_bulk(db,selections,category,project,add_tags,remove_tags)
+        if actual!=expected:
+            raise ValueError('organization preview changed')
         now=int(time.time())
-        for action,items in [('remove',current-wanted),('add',wanted-current)]:
-            for kind,lid in sorted(items):
-                if action=='remove':
-                    db.execute('DELETE FROM wish_labels WHERE wish_id=? AND label_id=?',(wid,lid))
-                else:
-                    db.execute('INSERT INTO wish_labels VALUES (?,?,?)',(wid,lid,kind))
-                db.execute('INSERT INTO organization_changes(wish_id,label_id,action,changed_at) VALUES (?,?,?,?)',(wid,lid,action,now))
-        db.execute('UPDATE wishes SET revision=revision+1 WHERE id=?',(wid,))
+        for wid,rev,title,before,after in actual[0]:
+            _apply_assignment(db,wid,set(before),set(after),now)
+        return sum(before!=after for wid,rev,title,before,after in actual[0])
 
 
 def labels(db):

@@ -142,5 +142,68 @@ class Tests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT revision FROM wishes').fetchone()[0],0)
 
 
+    def test_bulk_preview_apply_and_noop(self):
+        self.add('One')
+        self.add('Two')
+        with closing(open_web_db(self.path)) as db:
+            c=org.create(db,'category','Category')
+            old=org.create(db,'tag','Old')
+            new=org.create(db,'tag','New')
+            project=org.create(db,'project','Project')
+            org.assign(db,1,0,None,project,[old])
+            selections=[(1,1),(2,0)]
+            plan=org.preview_bulk(db,selections,category=c,add_tags=[new],remove_tags=[old])
+            self.assertEqual(db.execute('SELECT count(*) FROM wish_labels').fetchone()[0],2)
+            self.assertEqual(org.apply_bulk(db,plan,selections,category=c,add_tags=[new],remove_tags=[old]),2)
+            self.assertEqual([tuple(r) for r in db.execute('SELECT wish_id,label_id FROM wish_labels ORDER BY wish_id,label_id')],[(1,c),(1,new),(1,project),(2,c),(2,new)])
+            self.assertEqual([tuple(r) for r in db.execute('SELECT revision,notes FROM wishes ORDER BY id')],[(2,'Test'),(1,'Test')])
+            with self.assertRaises(ValueError):
+                org.apply_bulk(db,plan,selections,category=c,add_tags=[new],remove_tags=[old])
+            fresh=[(1,2),(2,1)]
+            noop=org.preview_bulk(db,fresh,category=c,add_tags=[new])
+            before=db.execute('SELECT count(*) FROM organization_changes').fetchone()[0]
+            self.assertEqual(org.apply_bulk(db,noop,fresh,category=c,add_tags=[new]),0)
+            self.assertEqual(db.execute('SELECT count(*) FROM organization_changes').fetchone()[0],before)
+
+    def test_bulk_stale_label_and_wish(self):
+        self.add('One')
+        self.add('Two')
+        with closing(open_web_db(self.path)) as db:
+            c=org.create(db,'category','Before')
+            selections=[(1,0),(2,0)]
+            plan=org.preview_bulk(db,selections,category=c)
+            org.rename(db,c,0,'After')
+            with self.assertRaises(ValueError):
+                org.apply_bulk(db,plan,selections,category=c)
+            plan=org.preview_bulk(db,selections,category=c)
+            decide(db,[(2,0)],'defer')
+            with self.assertRaises(ValueError):
+                org.apply_bulk(db,plan,selections,category=c)
+            self.assertEqual(db.execute('SELECT count(*) FROM wish_labels').fetchone()[0],0)
+
+    def test_bulk_invalid_and_atomic_rollback(self):
+        self.add('One')
+        self.add('Two')
+        with closing(open_web_db(self.path)) as db:
+            c=org.create(db,'category','Category')
+            tags=[org.create(db,'tag',f'Bulk {i}') for i in range(21)]
+            selections=[(1,0),(2,0)]
+            for bad in ([],[(1,0),(1,0)],[(True,0)],[(1,99)],[(999,0)]):
+                with self.assertRaises(ValueError):
+                    org.preview_bulk(db,bad,category=c)
+            for kwargs in ({'category':tags[0]},{'add_tags':[c]},{'add_tags':tags},
+                           {'add_tags':[tags[0]],'remove_tags':[tags[0]]},{'remove_tags':[999]}):
+                with self.assertRaises(ValueError):
+                    org.preview_bulk(db,selections,**kwargs)
+            plan=org.preview_bulk(db,selections,category=c)
+            db.execute("""CREATE TEMP TRIGGER fail_bulk BEFORE INSERT ON organization_changes
+                WHEN NEW.wish_id=2 BEGIN SELECT RAISE(ABORT,'test'); END""")
+            with self.assertRaises(sqlite3.IntegrityError):
+                org.apply_bulk(db,plan,selections,category=c)
+            self.assertEqual(db.execute('SELECT count(*) FROM wish_labels').fetchone()[0],0)
+            self.assertEqual(db.execute('SELECT count(*) FROM organization_changes').fetchone()[0],0)
+            self.assertEqual([r[0] for r in db.execute('SELECT revision FROM wishes ORDER BY id')],[0,0])
+
+
 if __name__=='__main__':
     unittest.main(defaultTest='Tests')

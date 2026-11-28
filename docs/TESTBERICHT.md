@@ -163,3 +163,5 @@ C2a.2a: fünf neue Regressionstestmethoden für Revision/Audit/No-op/Lebenszyklu
 C2a.2b: zwei zusätzliche Testmethoden (Abfrage und HTTP) für Fälligkeit inklusive heute, zurückgestellt/archiviert/erledigt, Sortierung fehlender Termine, Filter, Sichtungsfrist, CSRF, ungültiges Datum, stale Revision und Entfernen. CI noch nicht verifiziert.
 
 CI [46100167060](https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46100167060) für 4bbef06: Python 3.13 fehlgeschlagen in test_source_registry.test_schema_v1_upgrade_backup, Python 3.12 abgebrochen (Matrix-Fail-fast). Die älteren Fixture-Downgrades auf Schema 1/2/3 müssen auch die drei Schema-6-Tabellen entfernen; Test-Fixtures korrigiert, produktive Layoutprüfung unverändert. Erneute CI ausstehend.
+
+C2b.1: drei neue Regressionstestmethoden (mehrere Vorhaben, Vorschau ohne Writes, Tagdelta, No-op, Wiederholung nach Änderung, veraltete Label-/Vorhabenrevision, falsche Typen/IDs, Taglimit und Rollback mitten im Batch). CI ausstehend; keine HTTP-Abnahme dieses Bausteins.

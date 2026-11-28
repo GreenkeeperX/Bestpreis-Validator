@@ -199,3 +199,6 @@ Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschrän
 
 - [x] C2a.2b: Wiedervorlage im Vorhabendetail, Fälligkeitsanzeige und Filter/Sortierung vor Pagination, fällige zurückgestellte Vorhaben unter Zu erledigen, persönliche Sichtungsfrist unter Einstellungen. Zwei zusätzliche Abfrage-/HTTP-Tests; CI noch ausstehend.
 - [ ] C2a Abnahme: CI beider Matrixläufe prüfen; reale Browser-/Mobil-/Tastaturabnahme offen. Danach C2b Massenorganisation mit Vorschau.
+
+- [x] C2b.1: gemeinsame transaktionale Einzel-/Massen-Zuordnungslogik, Vorschau mit Soll/Ist und Labelrevisionen, maximal 50 explizite Vorhaben, Tags gezielt hinzufügen/entfernen, No-ops ohne Audit/Revision, atomare Bestätigung mit Neuberechnung. Drei Regressionstestmethoden; CI ausstehend.
+- [ ] C2b.2: Webformular, explizite Vorschau mit Änderungs-/No-op-Zahlen, einmaliger begrenzter Schlüssel, HTTP-/Replay-/CSRF-Tests. C2a-CI-Abnahme bleibt offen.

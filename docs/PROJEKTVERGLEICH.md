@@ -131,3 +131,5 @@ Beide Adressen am 28.11.2026 per Web-Sichtung erreichbar, gleiche sichtbare Inha
 C2a.1 Transferempfehlung: getrennte Kalendertermine und technische Abgleichintervalle für eShop-Kompass (Kaufentscheidungen), VR-Navigator (Sammlungssichtung), Buch-Radar (persönliche Verkaufsprüfung) und Webpage Analyzer (manuelle Nachprüfung) prüfen; Pokédex nur bei persönlichen Sammlungsaufgaben. Keine automatische Reaktivierung oder Änderungen anderer Projekte, kein gemeinsamer Kern.
 
 C2a.2a: Terminänderungen als revisionsgeschütztes Audit mit separater persönlicher Einstellung und Altpaket-Kompatibilität für eShop-Kompass, VR-Navigator und Buch-Radar bei Sichtungsaufgaben prüfen; für Webpage Analyzer bei manueller Nachprüfung; Pokédex nur bei persönlichen Sammlungen. Kein gemeinsamer Kern, keine Änderungen an diesen Projekten.
+
+C2b.1: atomare Vorschau- und Massenänderungslogik mit Soll/Ist und Labelrevisionen für eShop-Kompass und VR-Navigator besonders relevant; Buch-Radar bei Büchergruppen, Webpage Analyzer bei Zuordnungs-/Metadatenkorrekturen, Pokédex bei persönlichen Sammlungen prüfen. Kein gemeinsamer Kern, keine Änderungen anderer Projekte.
