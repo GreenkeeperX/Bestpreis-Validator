@@ -17,7 +17,7 @@ Bei ohnehin stattfindenden zulässigen Quellenabrufen auch verfügbare Produktbi
 | Bereich | Ziel | Aktueller Stand |
 |---|---|---|
 | Kaufwünsche | Muss/möchte/eventuell/beobachten, Kaufidee ohne Modell, Recherche unabhängig, Priorität, Dringlichkeit, Mengen, Zeitpunkte, Notizen, Kategorien, Tags | SQLite-Prototyp, Zielpreis, Lebenszyklus, Archivierung, Priorität, persönliche Sichtung und Revisionsschutz; Browser-Vorschau mit sortierbarer Tabelle und Massenentscheidungen |
-| Import | Geizhals, Idealo, Amazon (Listen und Preiswecker), beliebige Händlerlinks, TXT/CSV/JSON/XLSX, Browser-Lesezeichen, Browserimport privater Listen ohne Passworttransfer; Vorschau und Herkunft, keine Duplikate oder Überschreibung manueller Änderungen | URL-/CSV-Textimport mit Vorschau, exakter URL-Identität, mehreren Herkunftslabels und expliziter n:m-Quellenzuordnung; mehrdeutige URLs ohne explizite Zuordnung überspringen; keine bestätigten Live-Adapter |
+| Import | Geizhals, Idealo, Amazon (Listen und Preiswecker), beliebige Händlerlinks, TXT/CSV/JSON/XLSX, Browser-Lesezeichen, Browserimport privater Listen ohne Passworttransfer; Vorschau und Herkunft, keine Duplikate oder Überschreibung manueller Änderungen | URL-/CSV-/JSON-/Lesezeichen-Text- und Dateiimport (100 Einträge, 100.000 Bytes), Vorschau, exakte URL-Identität, mehrere Herkunftslabels und explizite n:m-Quellenzuordnung; mehrdeutige URLs überspringen; keine bestätigten Live-Adapter |
 | Produktidentität | Modell, Varianten, GTIN/EAN/ASIN/MPN, n:m-Kandidaten, vorsichtiges Matching, reversible Zusammenführung | GTIN-Prüfung und n:m-SQLite-Prototyp; neue Alternativen im Browser anlegen, keine automatische Zuordnung |
 | Preisquellen | Geizhals, Idealo, Amazon, Händler, Keepa optional, mydealz, Google Shopping/SearXNG, billiger.de, Hersteller, eBay; EU/Gebraucht später; offizielle/zulässige Zugriffe bevorzugen | Quellenübersicht und statische Vorlagenprüfung; offline JSON-LD/Microdata, manuelle Review-Pipeline |
 | Preise | Aktuell, letzter, Aufnahme, historische Tiefs 30/90/365 Tage, Median, Angebotsrhythmus, Datenabdeckung; Wunsch-, Sofortkauf-, Maximalpreis | Cent-Logik, konservative Validierungsprototypen, manuelle Beobachtungen, historisches Tief und Zielpreisabstand je Variante; weitere Regeln und Zeitplan fehlen |
@@ -25,7 +25,7 @@ Bei ohnehin stattfindenden zulässigen Quellenabrufen auch verfügbare Produktbi
 | Recherche | Anforderungen, gewichtete Kriterien, Kandidaten, Tests/Videos/Notizen, offene Fragen, optional KI mit nachvollziehbarer Importvorschau | Alternativenmodell vorhanden; Recherchefunktionen offen |
 | Planung | Kaufprojekte, Budget, Mengen, Kaufzeitpunkt, Abhängigkeiten, Kaufhistorie, Alternativen nach Kauf pausieren | offen |
 | Oberfläche | Jetzt, Wunschliste, Recherche, Preise, Planung, Archiv, Einlesen, Einstellungen; globale Suche, kompakte Tabellen und Karten, Filter, Zu erledigen | Jetzt (manuelle Zielpreise), Vorhaben, Zu erledigen, Archiv und Einlesen in lokaler Vorschau; weitere Reiter offen |
-| Betrieb | Linux, optional Docker/PWA, lokale Daten, keine Pflichtabos, kompakter einklappbarer Status in Einstellungen, keine aufdringlichen Benachrichtigungen, Backups monatlich wiederherstellen | CLI- und lokale HTTP-Prototypen, CI unter Python 3.12/3.13; manuelle SQLite-Sicherung und Restore in neue Datei; automatisierte Betriebs-/Migrationssicherheit offen |
+| Betrieb | Linux, optional Docker/PWA, lokale Daten, keine Pflichtabos, kompakter einklappbarer Status in Einstellungen, keine aufdringlichen Benachrichtigungen, Backups monatlich wiederherstellen | CLI- und lokale HTTP-Prototypen, CI unter Python 3.12/3.13; manuelle SQLite-Sicherung/Restore in neue Datei, zentraler Web-Migrationspfad mit Vorab-Sicherung; regelmäßige Betriebsfunktionen und reale Abnahme offen |
 
 ## Gemeinsame Bedienstandards
 
@@ -44,7 +44,7 @@ Standard-Hover-Karten zeigen nur tatsächlich vorhandene Daten (Bild, Preise, Ve
 ## Parallelisierte Entwicklung und Freigabe
 
 1. Nutzbare Grundanwendung: Wunschliste und manueller Preismanager mit Jetzt-Ansicht sind als lokale Vorschau vorhanden. Weiter vorrangig mit Vorhabenübersicht, Eingangsbereich, Quellenlinks, Priorität, Lebenszyklus, Aussortieren/Massenaktionen, Importen und Planung; Preisregeln/Angebotskorrekturen ergänzen. Detaillierte Recherche und technische Vergleiche optional später.
-2. Betriebssicherheit (P0): Sicherung und Restore-Grundlage vorhanden. Einheitliche Schema-Migrationen, Backup vor Upgrade, monatlicher Restore-Test, Sicherheitsprüfung, Installationsweg, LAN-Authentifizierung und Ressourcenmessungen bleiben offen. Bis zur Abnahme nur Testdaten verwenden.
+2. Betriebssicherheit (P0): Sicherung und Restore-Grundlage vorhanden. Zentraler Web-Migrationspfad mit Vorab-Sicherung als Prototyp implementiert und synthetisch getestet. Reale Mehrprozess-/Updateabnahme, GUI-Restore, monatlicher Restore-Test, Sicherheitsprüfung, Installationsweg, LAN-Authentifizierung und Ressourcenmessungen bleiben offen. Bis zur Abnahme nur Testdaten verwenden.
 3. Automatische Datenbeschaffung (P0): zulässige Quellenproben, praktische Vorlagenvergleiche, unabhängiger Matching-/Extraktions-Holdout, Adapter, Abrufversuche und persistente Warteschlange. Kein automatischer Bestpreis ohne Beleg. Diese Arbeiten nicht durch weitere reine UI-Ausbaustufen verdrängen.
 
 ## Entwicklungspfad

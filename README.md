@@ -48,7 +48,7 @@ Python 3.12/3.13, keine zusätzlichen Pakete. Im Repository-Verzeichnis:
 python3 tools/web_preview.py
 ```
 
-Öffne http://127.0.0.1:8788 im Browser. Beenden mit Strg+C. Andere lokale Ports: `--port 8790`. Die Vorschau bindet ausschließlich an 127.0.0.1; keine LAN-Freigabe, kein Reverse-Proxy-Betrieb, keine Benutzeranmeldung. Nur für vertrauenswürdige lokale Testumgebung. Eigene Datenbank `data/web-preview.sqlite` (optional `--db PFAD`); keine produktiven Originaldaten verwenden. Der Import legt eine zusätzliche Tabelle im experimentellen v2-Schema an; vollständige Migrations-/Backup-Tests sind offen.
+Öffne http://127.0.0.1:8788 im Browser. Beenden mit Strg+C. Andere lokale Ports: `--port 8790`. Die Vorschau bindet ausschließlich an 127.0.0.1; keine LAN-Freigabe, kein Reverse-Proxy-Betrieb, keine Benutzeranmeldung. Nur für vertrauenswürdige lokale Testumgebung. Eigene Datenbank `data/web-preview.sqlite` (optional `--db PFAD`); keine produktiven Originaldaten verwenden. Zentraler Web-Schema-Migrationspfad mit automatischer Vorab-Sicherung bestehender unterstützter Datenbanken; reale Abnahme bleibt offen.
 
 Funktionen: Kaufwünsche anlegen, ändern, suchen/filtern, archivieren/wiederherstellen; Notizen, Kaufabsicht, Recherche, Zielpreis. Unter **Einlesen** URLs zeilenweise oder CSV-Inhalt (Kopfzeile `title,url` oder `url`, Komma als Trennzeichen) einfügen, Quelle benennen, Vorschau prüfen und bestätigen. Maximal 100 Links je Import. Keine Webseiten werden abgerufen. Identische URLs werden beim erneuten Import übersprungen (keine Änderung vorhandener Wünsche); unterschiedliche Varianten-URLs bleiben getrennt. Noch keine Produktidentifikation oder Zusammenführung mehrerer Herkunftslisten.
 
@@ -61,7 +61,7 @@ In den Einzelheiten eines Kaufwunsches unter **Produktalternativen und Angebote*
 2. Pro Variante Händlerangebot mit Produkt-URL und Zustand anlegen.
 3. Artikelpreis, Versand, Verfügbarkeit und Rabattbedingungen als neue Beobachtung erfassen. Leere Preise bleiben unbekannt; Versand 0 nur bei tatsächlich kostenlosem Versand.
 
-Der manuelle Bestpreis wird je Variante aus der letzten Beobachtung jedes Angebots berechnet (maximal 24 Stunden alt, EUR, Neuware, verfügbar, keine Bedingungen, beide Preisbestandteile bekannt). Das historische Tief nutzt vergleichbare vergangene Beobachtungen, auch wenn das Angebot inzwischen nicht mehr verfügbar ist. Die letzten 30 Beobachtungen je Angebot und Zielpreisabstand sind in den Details sichtbar. Alle Angaben sind manuell, nicht live verifiziert. Keine automatische Zusammenführung von Produkten oder Händleridentitäten. Preisbeobachtungen sind noch nicht korrigierbar; weiter nur Testdaten verwenden. Die zusätzlichen Preistabellen haben eine separate Komponenten-Schemaversion; vollständige Migration und Backup/Restore bleiben offen.
+Der manuelle Bestpreis wird je Variante aus der letzten Beobachtung jedes Angebots berechnet (maximal 24 Stunden alt, EUR, Neuware, verfügbar, keine Bedingungen, beide Preisbestandteile bekannt). Das historische Tief nutzt vergleichbare vergangene Beobachtungen, auch wenn das Angebot inzwischen nicht mehr verfügbar ist. Die letzten 30 Beobachtungen je Angebot und Zielpreisabstand sind in den Details sichtbar. Alle Angaben sind manuell, nicht live verifiziert. Keine automatische Zusammenführung von Produkten oder Händleridentitäten. Preisbeobachtungen sind noch nicht korrigierbar; weiter nur Testdaten verwenden. Die Preistabellen haben einen validierten Komponentenmarker und werden im zentralen Web-Migrationspfad initialisiert; GUI-Restore und reale Abnahme bleiben offen.
 
 Tests: `python3 tools/test_manual_prices.py`.
 
@@ -85,7 +85,7 @@ python3 tools/backup_db.py restore backups/DATEINAME.sqlite data/restore-test.sq
 python3 tools/web_preview.py --db data/restore-test.sqlite
 ```
 
-DATEINAME durch den tatsächlichen Dateinamen ersetzen. Keine vorhandene Datenbank oder SQLite-Nebendatei wird überschrieben. Sicherung verwendet die SQLite Backup API (auch WAL-Inhalte), prüft unterstützte Schemaversion, Datenbankintegrität und Fremdschlüssel, legt die Zieldatei mit restriktiven Rechten an. Zielverzeichnis muss existieren, auf einem Linux-Dateisystem liegen und vertrauenswürdig sein. Sicherung enthält alle privaten Daten unverschlüsselt; niemals in Git oder öffentlich ablegen. Keine automatische Sicherung, keine komplette Migrationsgarantie oder externe Sicherung. Weiterhin nur Testdaten verwenden.
+DATEINAME durch den tatsächlichen Dateinamen ersetzen. Keine vorhandene Datenbank oder SQLite-Nebendatei wird überschrieben. Sicherung verwendet die SQLite Backup API (auch WAL-Inhalte), prüft unterstützte Schemaversion, Datenbankintegrität und Fremdschlüssel, legt die Zieldatei mit restriktiven Rechten an. Zielverzeichnis muss existieren, auf einem Linux-Dateisystem liegen und vertrauenswürdig sein. Sicherung enthält alle privaten Daten unverschlüsselt; niemals in Git oder öffentlich ablegen. Automatische Vorab-Sicherung bei Web-Migration vorhanden; regelmäßige automatische Sicherung, vollständige Migrationsabnahme und externe Sicherung offen. Weiterhin nur Testdaten verwenden.
 
 Tests: `python3 tools/test_backup_now.py`.
 
@@ -95,7 +95,7 @@ Die Vorhabenansicht zeigt eine kompakte Tabelle. Klick auf Spaltenkopf sortiert 
 
 Unter **Zu erledigen** stehen aktive Vorhaben ohne persönliche Sichtung oder mit einer Sichtung vor mehr als 180 Tagen (vorläufige feste Frist). In den Einzelheiten Priorität und Entscheidung speichern. Behalten, Zurückstellen, Verwerfen, Erledigt, Archivieren und Reaktivieren sind getrennte Aktionen; keine Löschung. Massenentscheidung über ausdrücklich angekreuzte Einträge der sichtbaren Seite (maximal 50); bei einem Revisionskonflikt wird die gesamte Aktion abgebrochen. Archiv zeigt auch zurückgestellte, verworfene und erledigte Vorhaben; Jetzt nur aktive, nicht archivierte. Identischer URL-Wiederimport ändert keine Entscheidung.
 
-Neue additive versionierte Lebenszyklus-Tabellen; ältere v2-Bestände bleiben erhalten, ohne eine erfundene persönliche Sichtung. Backup-Werkzeug prüft auch diese Komponenten. Noch keine einheitliche Gesamtmigration oder automatische Vorab-Sicherung. Vorhandener Archiv-Haken in der Bearbeitungsmaske ist ein alter Weg und protokolliert nicht wie die neuen Entscheidungen; zum Reaktivieren nichtaktiver Vorhaben die explizite Entscheidung verwenden. Weiter nur Testdaten/Kopien verwenden.
+Neue additive versionierte Lebenszyklus-Tabellen; ältere v2-Bestände bleiben erhalten, ohne eine erfundene persönliche Sichtung. Backup-Werkzeug prüft auch diese Komponenten. Zentraler Web-Migrationspfad und automatische Vorab-Sicherung vorhanden; reale und Mehrprozess-Abnahme offen. Vorhandener Archiv-Haken in der Bearbeitungsmaske ist ein alter Weg und protokolliert nicht wie die neuen Entscheidungen; zum Reaktivieren nichtaktiver Vorhaben die explizite Entscheidung verwenden. Weiter nur Testdaten/Kopien verwenden.
 
 Tests: `python3 tools/test_lifecycle.py`.
 
@@ -103,7 +103,7 @@ Tests: `python3 tools/test_lifecycle.py`.
 
 Unter **Einlesen** Links wie bisher einfügen; bekannte URLs erhalten bei eindeutiger Zuordnung weitere Herkunftslabels, ohne Titel, Zielpreis, Notizen oder Lebenszyklus zu verändern. In den Vorhabendetails **Links diesem Vorhaben zuordnen** öffnen, Quelle/Liste und URLs oder CSV eingeben, Vorschau prüfen und bestätigen. Eine URL darf bewusst mehreren Vorhaben zugeordnet sein; vorhandene Zuordnungen bleiben erhalten. Ein allgemeiner Import einer mehrfach zugeordneten URL wird als mehrdeutig angezeigt und übersprungen. Bei geänderter Zuordnung oder Revision seit der Vorschau wird der ganze Import abgelehnt. Die Detailansicht zeigt Herkunft und Zeitpunkt, paginiert in 50 Belegen.
 
-Additive, versionierte Quellenkomponente; die ursprüngliche Importtabelle bleibt erhalten, ihre bestehenden Belege werden einmalig transaktional übernommen. Backup prüft die Vollständigkeit der ursprünglichen Belege. Keine einheitliche Migration, keine automatische Vorab-Sicherung, kein Rückwärtskompatibilitätsversprechen für ältere Webversionen. Vor Upgrade eine Kopie/Sicherung erstellen, weiterhin nur Testdaten verwenden. Kein Live-Abruf, keine privaten Portaladapter, kein Dateiimport, keine automatische Produktzuordnung oder Entfernung von Quellen.
+Additive, versionierte Quellenkomponente; die ursprüngliche Importtabelle bleibt erhalten, ihre bestehenden Belege werden einmalig transaktional übernommen. Backup prüft die Vollständigkeit der ursprünglichen Belege. Zentraler Web-Migrationspfad und automatische Vorab-Sicherung vorhanden, kein Rückwärtskompatibilitätsversprechen für ältere Webversionen. Vor Upgrade eine Kopie/Sicherung erstellen, weiterhin nur Testdaten verwenden. Kein Live-Abruf, keine privaten Portaladapter, keine automatische Produktzuordnung oder Entfernung von Quellen; generischer Dateiimport siehe unten.
 
 Tests: `python3 tools/test_source_links.py`.
 

@@ -50,7 +50,7 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [x] Experimentelle lokale Weboberfläche: Wunschliste, Suche, Absichtsfilter, Pagination, Anlegen/Bearbeiten, Archivieren/Wiederherstellen.
 - [ ] Vollständige CRUD/API und Variantenpflege in UI, konsistente Detailabfragen bei Parallelzugriff, Migration mit Backup/Rollback- und Mehrprozessprüfung, Angebote/Beobachtungen; Prototyp noch nicht produktiv.
 - [x] Experimentelle Händler-, Angebots- und manuelle Preisbeobachtungstabellen mit separater Komponenten-Schemaversion; Angebot eindeutig je Variante/Händler/URL/Zustand.
-- [ ] Vollständiges Datenmodell: Kaufprojekt, weitere Kennungen, Quellen, Abrufversuche, Preisregeln, Recherche, Kauf; einheitliche Migration und Backup-Tests.
+- [ ] Vollständiges Datenmodell: Kaufprojekt, weitere Kennungen, Quellen, Abrufversuche, Preisregeln, Recherche, Kauf; neue Schemaänderungen zentral migrieren und Backup-/Rollback-Tests ergänzen.
 - [ ] Lokale persistente Datenhaltung, Migrationen, API, responsive deutsche Oberfläche.
 - [ ] Installation Linux/Docker, Sicherheitsmodell, Backups, Tests und Releases.
 - [x] Navigation Jetzt, Wunschliste, Archiv und Einlesen in der lokalen Webvorschau.
@@ -152,18 +152,18 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [x] Lokale Webvorschau mit paginierter Wunschliste, Bearbeitung/Archiv und sechs HTTP-/Importtests erfolgreich im CI unter Python 3.12/3.13 (46087667697).
 - [x] Importvorschau für CSV/URLs mit Provenienz und Schutz manueller Felder, exakte URL-Identität.
 - [ ] Browser-E2E-/Mobiltests, große Listen, Portaladapter und Variantenpflege.
-- [ ] Web- und Datenbank-Prototyp zu installierbarer, sicherer Anwendung konsolidieren (inkl. Authentifizierung für LAN-Betrieb und versionierter Migration der Importtabelle).
+- [ ] Web- und Datenbank-Prototyp zu installierbarer, sicherer Anwendung konsolidieren (inkl. Authentifizierung für LAN-Betrieb und realer Abnahme des zentralen Web-Migrationspfads).
 - [x] Webformulare für neue Produktalternativen, Händlerangebote und manuelle Preisbeobachtungen, Zielpreisabstand in Variantendetails.
 - [ ] Angebot/Alternative bearbeiten, pausieren, bestehende Variante verknüpfen und Korrekturen historischer Fehlbeobachtungen protokollieren.
 - [x] Erste Jetzt-Ansicht und manuelles Backup/Restore-Werkzeug implementiert.
-- [ ] Preisregel- und Abrufversuchsmodell, automatische Preisabfragen und versionierte Import-/Preisschema-Migrationen.
+- [ ] Preisregel- und Abrufversuchsmodell, automatische Preisabfragen und künftige Migrationen über den zentralen Web-Schema-Einstieg.
 - [x] Vorhaben-Lebenszyklus, Priorität, Schnellsichtung, erste Massenaktionen, klickbare Links und sortierbare Tabelle als Prototyp; versionierte additive Lebenszykluskomponente und Backup-Prüfung.
 - [x] Etappe A1 (P0, experimentell): mehrere Links je Vorhaben, mehrere Herkunftslabels je URL, explizite gemeinsame Zuordnung, Konfliktvorschau und atomarer Revisionsschutz; additive Bestandsübernahme und erweiterte Backup-Prüfung. Acht neue Regressionstests in test_source_links.py, CI 46090702824 erfolgreich: 92 Tests je Python 3.12/3.13.
-- [x] Etappe A2a (P0, experimentell): lokale UTF-8-Dateien TXT/CSV/JSON/Netscape-Lesezeichen (Firefox/Chromium), CSV Komma/Semikolon, Vorschau mit Anzahl abgewiesener Lesezeichen und Duplikate; bestehende atomare Zuordnung. Max. 100 Einträge und 100.000 Bytes, größere Bestände noch aufteilen. Acht neue Regressionstests; CI-Nachweis im Testbericht.
+- [x] Etappe A2a (P0, experimentell): lokale UTF-8-Dateien TXT/CSV/JSON/Netscape-Lesezeichen (Firefox/Chromium), CSV Komma/Semikolon, Vorschau mit Anzahl abgewiesener Lesezeichen und Duplikate; bestehende atomare Zuordnung. Max. 100 Einträge und 100.000 Bytes, größere Bestände noch aufteilen. Acht neue Regressionstests; CI 46091563387 erfolgreich, 100 Tests je Python-Version.
 - [x] P1-Teilschritt: direkte, nutzerinitiierte Google-Shopping-/mydealz-Suchlinks am Vorhaben; keine API oder automatische Abfrage.
 - [ ] Etappe A2b (P0): große Listen mit seitenweiser Vorschau und Teilimport, XLSX, stabile quellenspezifische IDs, reversible Zuordnungsänderungen; private Listen nur über zulässige lokale Exportwege.
 - [ ] Etappe A3 (P0): Quellenregister und Verbindungstest, zulässige Live-Proben für Geizhals/Idealo/Amazon parallel; erst dann persistente Abrufqueue und automatische Preisbeobachtungen.
-- [x] Etappe B1 (P0, experimentell): einheitlicher transaktionaler Web-Schema-Einstieg mit zentralem Versionsmarker (Basis-v2 beibehalten), automatischer Vorab-Sicherung bei v1/v2-Beständen, Ablehnung unbekannter/unvollständiger Komponenten und restriktiven Rechten für neue DB/Sicherungen. Neun Regressionstests (inkl. WAL, konkurrierende Verbindungen, Fehler/Rollback); CI-Nachweis im Testbericht.
+- [x] Etappe B1 (P0, experimentell): einheitlicher transaktionaler Web-Schema-Einstieg mit zentralem Versionsmarker (Basis-v2 beibehalten), automatischer Vorab-Sicherung bei v1/v2-Beständen, Ablehnung unbekannter/unvollständiger Komponenten und restriktiven Rechten für neue DB/Sicherungen. Neun Regressionstests (inkl. WAL, konkurrierende Verbindungen, Fehler/Rollback); CI 46091668561 erfolgreich, 109 Tests je Python-Version.
 - [ ] Etappe B2 (P0): GUI-Sicherung/Restore mit getrennten persönlichen und Abgleichsdaten, Mehrprozess- und reale Migrationsabnahme, Update-/Restore-Bedienung. Keine Produktionsfreigabe ohne diese Abnahme.
 - [ ] Nächste Etappe C (P0): Gruppierung, Kategorie/Projekt, gespeicherte Zustände, Massenaktionsvorschau, Planung/Budget; anschließend Angebotskorrekturen und weitere Preisverwaltung. Keine Detailrecherche als Blocker.
 - [ ] Unabhängiger Matching-Testbestand, externe Adaptervergleichsmessungen und zulässige Live-Quellenproben parallel fortführen.
