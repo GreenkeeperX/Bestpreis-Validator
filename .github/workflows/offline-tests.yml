@@ -23,3 +23,5 @@ jobs:
       - run: python tools/offer_validation.py
       - run: python tools/offline_pipeline.py test
       - run: python tools/offline_pipeline.py benchmark
+      - run: python tools/extraction_v2.py
+      - run: python tools/wish_store.py test
