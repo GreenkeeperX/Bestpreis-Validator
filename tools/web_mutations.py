@@ -5,6 +5,7 @@ import sqlite3
 import time
 from urllib.parse import urlencode
 from web_common import esc, price_input, INTENTS, RESEARCH
+from web_prices import MAX_OFFSET
 from web_organization import bulk_org_form, bulk_org_selection, bulk_org_preview_page
 from web_import import preview_page, result_page
 from store_v2 import update_wish
@@ -201,6 +202,36 @@ def handle_wishes(self,db,server_state,f,fields):
     raise AssertionError('unregistered wishes route')
 
 
+def price_return_context(f,route):
+    """Validate optional form navigation before any mutation."""
+    names=('return_view','return_variant_offset','return_offer_offset')
+    if not any(name in f for name in names):
+        return None
+    if not all(name in f for name in names):
+        raise ValueError('incomplete price return context')
+    view=f['return_view']
+    if view not in ('wish','offers') or (route=='/alternative' and view!='wish'):
+        raise ValueError('invalid price return view')
+    offsets=[]
+    for name in names[1:]:
+        value=f[name]
+        if not re.fullmatch(r'0|[1-9][0-9]{0,6}',value) or int(value)>MAX_OFFSET:
+            raise ValueError('invalid price return offset')
+        offsets.append(int(value))
+    if view=='wish' and offsets[1]!=0:
+        raise ValueError('invalid inline offer offset')
+    return view,*offsets
+
+
+def price_return_location(wid,vid,context):
+    if context is None:
+        return f'/wish?id={wid}'
+    view,parent,offset=context
+    if view=='offers':
+        return '/variant-offers?'+urlencode(dict(wish_id=wid,variant_id=vid,offset=offset,variant_offset=parent))
+    return '/wish?'+urlencode(dict(id=wid,variant_offset=parent,prices=1))+'#prices'
+
+
 def handle_prices(self,db,server_state,f,fields):
     if self.path in ('/variant-state','/variant-replace'):
         wid,vid,revision=int(f['wish_id']),int(f['id']),int(f['revision'])
@@ -234,14 +265,23 @@ def handle_prices(self,db,server_state,f,fields):
         return self.redirect(f'/price-history?wish_id={wid}&offer_id={row[0]}')
     if self.path in ('/alternative','/offer','/observation'):
         wid=int(f['wish_id'])
+        context=price_return_context(f,self.path)
+        vid=None
         if self.path=='/alternative':
             add_alternative(db,wid,f['manufacturer'],f['model'],f['description'],f.get('gtin') or None)
         elif self.path=='/offer':
-            add_offer(db,wid,int(f['variant_id']),f['merchant'],checked_url(f['url']),f['condition'],expected_variant_revision=int(f.get('variant_revision','0')))
+            vid=int(f['variant_id'])
+            add_offer(db,wid,vid,f['merchant'],checked_url(f['url']),f['condition'],expected_variant_revision=int(f.get('variant_revision','0')))
         else:
+            oid=int(f['offer_id'])
+            if context is not None and context[0]=='offers':
+                row=db.execute('SELECT variant_id FROM manual_offers WHERE id=?',(oid,)).fetchone()
+                if row is None:
+                    raise ValueError('unknown offer')
+                vid=row[0]
             cond={'':None,'0':False,'1':True}[f['conditional']]
-            record(db,wid,int(f['offer_id']),price_input(f.get('price','')),price_input(f.get('shipping','')),f['availability'],cond,expected_revision=int(f.get('offer_revision','0')),expected_variant_revision=int(f.get('variant_revision','0')))
-        return self.redirect(f'/wish?id={wid}')
+            record(db,wid,oid,price_input(f.get('price','')),price_input(f.get('shipping','')),f['availability'],cond,expected_revision=int(f.get('offer_revision','0')),expected_variant_revision=int(f.get('variant_revision','0')))
+        return self.redirect(price_return_location(wid,vid,context))
     raise AssertionError('unregistered prices route')
 
 

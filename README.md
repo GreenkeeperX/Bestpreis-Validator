@@ -282,3 +282,5 @@ Aus dem Repository: `python tools/benchmark_web.py --sizes 100 1000 5000 10000 -
 28.2b.2–3: Varianten-/Angebotsseiten mit je zehn Einträgen; vollständige Best-/Tiefstpreise pro Variante bleiben unabhängig vom Seitenausschnitt. 28.2b.1 CI bestätigt, neue CI und Vergleich offen.
 
 28.2b.3 Vergleichsbenchmark erfolgreich: dichtes Detail 65 SQL-Anweisungen / 73020 HTML-Bytes statt ursprünglich 326 / 384941. Rohdaten docs/performance/after-28.2b.3.json; Seitenabrufe, keine Zielhardware-Abnahme. Offline-CI offen.
+
+28.2b.3 vollständig CI-bestätigt (303 Python + 5 Node je Matrixlauf). 28.2b.4 Rücksprung nach Preisformularen auf der gewählten Varianten-/Angebotsseite; CI offen. Aktueller Gesamtplan in ROADMAP.md, ursprüngliche Vision in docs/KONZEPT.md.

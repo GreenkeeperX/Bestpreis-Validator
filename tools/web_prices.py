@@ -12,10 +12,18 @@ OFFER_PAGE=10
 MAX_OFFSET=1000000
 
 
+def return_fields(view,variant_offset,offer_offset=0):
+    # Only numeric UI state; never an arbitrary destination URL.
+    return (f'<input type="hidden" name="return_view" value="{view}">'
+            f'<input type="hidden" name="return_variant_offset" value="{variant_offset}">'
+            f'<input type="hidden" name="return_offer_offset" value="{offer_offset}">')
+
+
 def price_panel(db,wid,token,target,offset=0):
     if not valid_int(offset,0,MAX_OFFSET):
         raise ValueError('invalid variant pagination')
     hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="wish_id" value="{wid}">'
+    hidden+=return_fields('wish',offset)
     body='<h2>Produktalternativen und Angebote</h2><p><small>Manuell erfasst, keine Live-Verifikation. Vergleiche nur je Variante; aktuelle Übersicht: letzte Beobachtung höchstens 24 Stunden alt, Neuware, verfügbar, ohne Bedingungen, Versand bekannt.</small></p>'
     body+=f'<details><summary>Alternative anlegen</summary><form class="panel" method="post" action="/alternative">{hidden}<label>Hersteller<input name="manufacturer" required maxlength="200"></label><label>Modell<input name="model" required maxlength="200"></label><label>Variante<input name="description" required maxlength="200"></label><label>GTIN (optional)<input name="gtin" maxlength="14"></label><button>Alternative speichern</button></form></details>'
     variants=db.execute("""SELECT v.id,v.description,v.gtin,p.manufacturer,p.model FROM alternatives a JOIN variants v ON a.variant_id=v.id JOIN products p ON p.id=v.product_id WHERE a.wish_id=? ORDER BY v.id LIMIT ? OFFSET ?""",(wid,VARIANT_PAGE+1,offset)).fetchall()
@@ -33,6 +41,7 @@ def price_panel(db,wid,token,target,offset=0):
 def variant_offer_panel(db,wid,v,token,target,*,now=None,offer_offset=0,parent_offset=0,standalone=False):
     vid=v['id']
     hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="wish_id" value="{wid}">'
+    hidden+=return_fields('offers' if standalone else 'wish',parent_offset,offer_offset)
     body=''
     body+=f'<article><h3>{esc(v["manufacturer"])} {esc(v["model"])} · {esc(v["description"])}</h3>'
     if v['gtin']:
@@ -40,7 +49,7 @@ def variant_offer_panel(db,wid,v,token,target,*,now=None,offer_offset=0,parent_o
     data=overview(db,wid,vid,now,offer_offset=offer_offset,offer_limit=OFFER_PAGE)
     best=data['best']
     body+=f'<p>{"Für dieses Vorhaben ausgeschlossen" if data["variant_excluded"] else "Aktive Alternative"} · <a href="/variant-manage?wish_id={wid}&amp;variant_id={vid}">Variante verwalten / korrigieren</a></p>'
-    body+=f'<p><strong>Manueller Bestpreis: {money(best)}</strong> · Historisches Tief: {money(data["low"])}</p>'
+    body+=f'<p><strong>Manueller Bestpreis: {money(best)}</strong> · Historisches Tief: {money(data["low"])}</p><small>Preiskennzahlen berücksichtigen alle gültigen Angebote dieser Variante, unabhängig von der Seite.</small>'
     if best is not None and target is not None:
         delta=best-target
         body+=f'<p>{"Zielpreis erreicht" if delta<=0 else "Über Zielpreis"} · Abstand: {money(abs(delta))}</p>'

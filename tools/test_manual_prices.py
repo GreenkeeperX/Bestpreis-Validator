@@ -522,6 +522,44 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.post('/variant-state',wish_id=1,id=1,revision=1,excluded=0,reason='Verified',confirm=1)[0],303)
         self.assertIn('Manueller Bestpreis: 1,00',self.request('GET','/wish?id=1')[2])
 
+    def test_price_form_return_context_and_invalid_navigation(self):
+        with closing(open_web_db(self.path)) as db:
+            v,w,a,b,c=self.setup_prices(db)
+            for i in range(10):
+                add_alternative(db,1,'Brand',f'Later {i:02}','Standard')
+            offers=[add_offer(db,1,v,f'Later shop {i:02}',f'https://shop.example/later/{i}','new') for i in range(10)]
+            oid=offers[-1]
+            before=list(db.iterdump())
+        status,_,body=self.request('GET','/wish?id=1&variant_offset=10&prices=1')
+        self.assertEqual(status,200)
+        self.assertIn('name="return_view" value="wish"',body)
+        self.assertIn('name="return_variant_offset" value="10"',body)
+        status,_,body=self.request('GET',f'/variant-offers?wish_id=1&variant_id={v}&offset=10&variant_offset=0')
+        self.assertEqual(status,200)
+        self.assertIn('name="return_view" value="offers"',body)
+        self.assertIn('name="return_offer_offset" value="10"',body)
+        base=dict(wish_id=1,offer_id=oid,price='12,34',shipping='0',availability='in_stock',conditional='0',offer_revision=0,variant_revision=0)
+        ctx=dict(return_view='offers',return_variant_offset=0,return_offer_offset=10)
+        for bad in (dict(ctx,return_view='https://evil.example'),dict(ctx,return_offer_offset=-1),
+                    dict(ctx,return_variant_offset=1000001),dict(ctx,return_offer_offset='0%0aX'),
+                    dict(ctx,return_view='wish'),{'return_view':'offers'}):
+            self.assertEqual(self.post('/observation',**base,**bad)[0],400)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(list(db.iterdump()),before)
+        status,headers,_=self.post('/observation',**base,**ctx)
+        self.assertEqual(status,303)
+        self.assertEqual(headers['Location'],f'/variant-offers?wish_id=1&variant_id={v}&offset=10&variant_offset=0')
+        self.assertIn('12,34',self.request('GET',headers['Location'])[2])
+        status,headers,_=self.post('/alternative',wish_id=1,manufacturer='Brand',model='New model',description='Standard',gtin='',return_view='wish',return_variant_offset=10,return_offer_offset=0)
+        self.assertEqual(status,303)
+        self.assertEqual(headers['Location'],'/wish?id=1&variant_offset=10&prices=1#prices')
+        status,headers,_=self.post('/offer',wish_id=1,variant_id=v,merchant='New shop',url='https://shop.example/new-return',condition='new',variant_revision=0,**ctx)
+        self.assertEqual(status,303)
+        self.assertEqual(headers['Location'],f'/variant-offers?wish_id=1&variant_id={v}&offset=10&variant_offset=0')
+        status,headers,_=self.post('/observation',**base)
+        self.assertEqual(status,303)
+        self.assertEqual(headers['Location'],'/wish?id=1')
+
     def test_variant_and_offer_pages_preserve_full_aggregates(self):
         import time
         from web_prices import VARIANT_PAGE, OFFER_PAGE

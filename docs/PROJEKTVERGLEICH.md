@@ -215,3 +215,5 @@ R35/R36: historische Diagnosewerte vor Anzeige und Cool-down-Entscheidung prüfe
 28.2b.1: eingeklappte Details nicht mit Lazy Loading verwechseln; umfangreiche Historien über explizite paginierte Route abrufen. Vollständige fachliche Aggregationen von angezeigtem Seitenausschnitt trennen. Strukturbezogene SQL-/Antwortgrößengrenzen statt fragiler Zeit-Gates. Für Geschwisterprojekte eigenständig bewerten.
 
 28.2b.2–3: SQL-Pagination mit +1 Sentinel und vollständiger separat berechneter Aggregation, Parität gegen unpaginierte Fachfunktion prüfen, konsistente Lesesnapshots und Zuordnungsprüfung. Geschwisterprojekte unabhängig bewerten.
+
+28.2b.4: begrenzte typisierte UI-Rücksprungparameter statt freier Redirect-URLs, vor Mutationen validieren, tatsächliche Entitätszuordnung serverseitig prüfen; Kompatibilitäts- und Negativtests. Für Geschwisterprojekte eigenständig bewerten.
