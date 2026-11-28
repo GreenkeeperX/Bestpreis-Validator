@@ -1,4 +1,5 @@
 """Explicit EUR limits: recorded spending plus outstanding plans, never bank transactions."""
+from revision_guard import NEXT_REVISION
 from datetime import date
 from import_journal import transaction
 from saved_views import label_id
@@ -51,7 +52,7 @@ def update(db,bid,revision,amount):
             raise ValueError('stale budget')
         validate(row['kind'],row['scope_key'],amount,db)
         if amount!=row['budget_cents']:
-            db.execute('UPDATE personal_budgets SET budget_cents=?,revision=revision+1 WHERE id=?',(amount,bid))
+            db.execute(f'UPDATE personal_budgets SET budget_cents=?,revision={NEXT_REVISION} WHERE id=?',(amount,bid))
 
 
 def remove(db,bid,revision):

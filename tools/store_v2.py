@@ -1,4 +1,5 @@
 """Experimental SQLite v2: non-destructive migration and wish/variant CRUD."""
+from revision_guard import NEXT_REVISION
 import argparse
 import json
 import sqlite3
@@ -48,7 +49,7 @@ def update_wish(db, wish_id, revision, *, title, intent, research, notes='', tar
     if (archived is not None and type(archived) is not bool) or type(revision) is not int or revision < 0:
         raise ValueError('invalid revision or archive flag')
     with db:
-        cur = db.execute('''UPDATE wishes SET title=?,intent=?,research=?,notes=?,target_cents=?,archived=COALESCE(?,archived),revision=revision+1
+        cur = db.execute(f'''UPDATE wishes SET title=?,intent=?,research=?,notes=?,target_cents=?,archived=COALESCE(?,archived),revision={NEXT_REVISION}
                             WHERE id=? AND revision=?''', (title.strip(), intent, research, notes, target_cents, None if archived is None else int(archived), wish_id, revision))
         if cur.rowcount != 1:
             raise ValueError('wish missing or revision conflict')

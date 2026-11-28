@@ -1,4 +1,5 @@
 """Bounded personal view presets. No executable or external URL state."""
+from revision_guard import NEXT_REVISION
 import json
 import unicodedata
 from import_journal import transaction
@@ -107,7 +108,7 @@ def update(db,vid,revision,name,state):
     name,key=normalized_name(name)
     with transaction(db):
         raw=encode_state(state,db)
-        if db.execute('UPDATE saved_views SET name=?,name_key=?,view_state=?,revision=revision+1 WHERE id=? AND revision=?',(name,key,raw,vid,revision)).rowcount!=1:
+        if db.execute(f'UPDATE saved_views SET name=?,name_key=?,view_state=?,revision={NEXT_REVISION} WHERE id=? AND revision=?',(name,key,raw,vid,revision)).rowcount!=1:
             raise ValueError('stale view')
 
 

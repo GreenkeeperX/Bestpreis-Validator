@@ -3,6 +3,7 @@
 Run with the application stopped for restores. Never replaces an existing file.
 """
 import argparse
+from revision_guard import inspect_revisions
 import os
 import sqlite3
 import tempfile
@@ -92,6 +93,7 @@ def inspect(db):
             inspect_history(db)
     elif tables & (CHECK_TABLES | JOURNAL_TABLES | CORRECTION_TABLES | ORGANIZATION_TABLES | REMINDER_TABLES | VIEW_TABLES | PLANNING_TABLES | BUDGET_TABLES | HISTORY_TABLES):
         raise ValueError('orphan web component')
+    inspect_revisions(db,tables,version)
     if [tuple(r) for r in db.execute('PRAGMA integrity_check')] != [('ok',)]:
         raise ValueError('integrity check failed')
     if db.execute('PRAGMA foreign_key_check').fetchone() is not None:

@@ -1,4 +1,5 @@
 """Versioned, additive source evidence and explicit wish assignment (offline)."""
+from revision_guard import NEXT_REVISION
 from urllib.parse import urlsplit
 
 
@@ -132,5 +133,5 @@ def _import_rows(db,rows,target,expected):
         if cur.rowcount and (target is not None or owners):
             changed.add(wid)
     for wid in changed:
-        db.execute('UPDATE wishes SET revision=revision+1 WHERE id=?',(wid,))
+        db.execute(f'UPDATE wishes SET revision={NEXT_REVISION} WHERE id=?',(wid,))
     return new,existing

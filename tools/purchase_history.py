@@ -1,4 +1,5 @@
 """Explicit purchases, historical estimate snapshots and reversible corrections."""
+from revision_guard import NEXT_REVISION
 from datetime import date
 from import_journal import transaction
 from review_reminders import parse_date
@@ -57,7 +58,7 @@ def record(db,wid,revision,purchased_on,quantity,paid,merchant='',discount=None,
         estimate=plan[0] if plan else None
         pid=db.execute("""INSERT INTO purchase_history(wish_id,purchased_on,quantity,paid_cents,merchant_text,discount_cents,cashback_cents,planned_unit_cents)
             VALUES(?,?,?,?,?,?,?,?)""",(wid,purchased_on,quantity,paid,merchant.strip(),discount,cashback,estimate)).lastrowid
-        db.execute('UPDATE wishes SET revision=revision+1 WHERE id=?',(wid,))
+        db.execute(f'UPDATE wishes SET revision={NEXT_REVISION} WHERE id=?',(wid,))
         return pid
 
 
@@ -73,9 +74,9 @@ def correct(db,pid,revision,cashback=None,voided=None):
         validate(row['purchased_on'],row['quantity'],row['paid_cents'],row['merchant_text'],
                  row['discount_cents'],amount,row['planned_unit_cents'],status)
         if (amount,status)!=(row['cashback_cents'],row['voided']):
-            db.execute('UPDATE purchase_history SET cashback_cents=?,voided=?,revision=revision+1 WHERE id=?',(amount,status,pid))
+            db.execute(f'UPDATE purchase_history SET cashback_cents=?,voided=?,revision={NEXT_REVISION} WHERE id=?',(amount,status,pid))
             # Invalidate dependent wish decisions and previews in the same transaction.
-            db.execute('UPDATE wishes SET revision=revision+1 WHERE id=?',(row['wish_id'],))
+            db.execute(f'UPDATE wishes SET revision={NEXT_REVISION} WHERE id=?',(row['wish_id'],))
         return row['wish_id']
 
 

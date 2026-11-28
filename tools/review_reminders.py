@@ -1,4 +1,5 @@
 """Calendar rules for personal review reminders (no persistence or side effects)."""
+from revision_guard import NEXT_REVISION
 from datetime import date, datetime
 import unittest
 
@@ -92,7 +93,7 @@ def set_reminder(db, wid, revision, value, *, now=None):
         row = db.execute('SELECT due_date FROM wish_reminders WHERE wish_id=?', (wid,)).fetchone()
         old = row[0] if row else None
         if old != new:
-            db.execute('UPDATE wishes SET revision=revision+1 WHERE id=?', (wid,))
+            db.execute(f'UPDATE wishes SET revision={NEXT_REVISION} WHERE id=?', (wid,))
             if new is None:
                 db.execute('DELETE FROM wish_reminders WHERE wish_id=?', (wid,))
             else:

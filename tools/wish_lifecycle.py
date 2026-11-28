@@ -1,4 +1,5 @@
 """Versioned additive wish lifecycle, review history and sorted overview."""
+from revision_guard import NEXT_REVISION
 import sqlite3
 import time
 from datetime import datetime
@@ -70,7 +71,7 @@ def decide(db, selections, action, now=None):
                 new_state={'defer':'deferred','discard':'discarded','done':'done'}[action]
             elif action=='keep' and (state!='active' or archived):
                 raise ValueError('reactivate explicitly')
-            db.execute('UPDATE wishes SET archived=?,revision=revision+1 WHERE id=?',(new_archived,wid))
+            db.execute(f'UPDATE wishes SET archived=?,revision={NEXT_REVISION} WHERE id=?',(new_archived,wid))
             db.execute("""INSERT INTO wish_lifecycle(wish_id,state,reviewed_at) VALUES(?,?,?)
                 ON CONFLICT(wish_id) DO UPDATE SET state=excluded.state,reviewed_at=excluded.reviewed_at""",
                 (wid,new_state,now))
@@ -86,7 +87,7 @@ def set_priority(db,wid,rev,priority):
     if priority is not None and (type(priority) is not int or priority not in PRIORITIES):
         raise ValueError('invalid priority')
     with db:
-        cur=db.execute('UPDATE wishes SET revision=revision+1 WHERE id=? AND revision=?',(wid,rev))
+        cur=db.execute(f'UPDATE wishes SET revision={NEXT_REVISION} WHERE id=? AND revision=?',(wid,rev))
         if cur.rowcount!=1:
             raise ValueError('wish missing or revision conflict')
         db.execute("""INSERT INTO wish_lifecycle(wish_id,state,priority) VALUES(?,'active',?)

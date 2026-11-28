@@ -1,4 +1,5 @@
 """Personal categories, purchase projects and tags. No automatic classification."""
+from revision_guard import NEXT_REVISION
 import time
 import unicodedata
 from import_journal import transaction
@@ -54,7 +55,7 @@ def create(db,kind,name):
 def rename(db,lid,revision,name):
     name,key=normalized(name)
     with transaction(db):
-        if db.execute('UPDATE organization_labels SET name=?,name_key=?,revision=revision+1 WHERE id=? AND revision=?',(name,key,lid,revision)).rowcount!=1:
+        if db.execute(f'UPDATE organization_labels SET name=?,name_key=?,revision={NEXT_REVISION} WHERE id=? AND revision=?',(name,key,lid,revision)).rowcount!=1:
             raise ValueError('stale label')
 
 
@@ -100,7 +101,7 @@ def _apply_assignment(db,wid,current,wanted,now):
             else:
                 db.execute('INSERT INTO wish_labels VALUES (?,?,?)',(wid,lid,kind))
             db.execute('INSERT INTO organization_changes(wish_id,label_id,action,changed_at) VALUES (?,?,?,?)',(wid,lid,action,now))
-    db.execute('UPDATE wishes SET revision=revision+1 WHERE id=?',(wid,))
+    db.execute(f'UPDATE wishes SET revision={NEXT_REVISION} WHERE id=?',(wid,))
 
 
 def _plan_bulk(db,selections,category,project,add_tags,remove_tags):

@@ -1,4 +1,5 @@
 """Personal purchase estimates, independent of target price and review dates."""
+from revision_guard import NEXT_REVISION
 from itertools import groupby
 from review_reminders import parse_date
 from import_journal import transaction
@@ -52,7 +53,7 @@ def set_plan(db,wid,revision,start=None,end=None,quantity=None,urgency=None,unit
             db.execute("""INSERT INTO purchase_plans VALUES(?,?,?,?,?,?)
                 ON CONFLICT(wish_id) DO UPDATE SET planned_start=excluded.planned_start,planned_end=excluded.planned_end,
                 quantity=excluded.quantity,urgency=excluded.urgency,unit_estimate_cents=excluded.unit_estimate_cents""",(wid,*wanted))
-        db.execute('UPDATE wishes SET revision=revision+1 WHERE id=?',(wid,))
+        db.execute(f'UPDATE wishes SET revision={NEXT_REVISION} WHERE id=?',(wid,))
 
 
 def inspect_plans(db):
