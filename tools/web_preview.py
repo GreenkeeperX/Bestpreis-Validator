@@ -36,7 +36,7 @@ import purchase_planning as planning
 import personal_budgets as budgets
 import purchase_history as purchases
 from wish_lifecycle import list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
-from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
+from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets, change_observation, observation_changes
 
 INTENTS = {'must':'Muss ich kaufen','want':'Möchte ich kaufen','maybe':'Eventuell kaufen','observe':'Nur beobachten'}
 RESEARCH = {'idea':'Kaufidee','research':'Recherche offen','shortlist':'Engere Auswahl','decided':'Entschieden'}
@@ -128,14 +128,52 @@ def price_panel(db,wid,token,target):
                 stamp=datetime.fromtimestamp(o['observed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
                 body+=f'<small>{AVAILABILITY[o["availability"]]} · {"Aktuell erfasst" if o["fresh"] else "Veraltet"} · manuelle Beobachtung: {stamp}</small>'
             body+=f'<details><summary>Preisbeobachtung erfassen</summary><form class="panel" method="post" action="/observation">{hidden}<input type="hidden" name="offer_id" value="{oid}"><label>Artikelpreis (€)<input name="price" inputmode="decimal"></label><label>Versand (€; 0 nur wenn kostenlos)<input name="shipping" inputmode="decimal"></label><label>Verfügbarkeit<select name="availability">{options(AVAILABILITY,"unknown")}</select></label><label>Rabattbedingungen<select name="conditional"><option value="">Unbekannt</option><option value="0">Keine</option><option value="1">Bedingt</option></select></label><button>Beobachtung speichern</button></form></details>'
-            body+='<details><summary>Letzte 30 Beobachtungen</summary>'
+            body+=f'<p><a href="/price-history?wish_id={wid}&amp;offer_id={oid}">Preisverlauf / Beobachtungen korrigieren</a></p>'
+            body+='<details><summary>Letzte 30 Beobachtungen (einschließlich ausgeschlossener)</summary>'
             for h in history(db,wid,oid):
                 stamp=datetime.fromtimestamp(h['observed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
-                body+=f'<p>{stamp} · Artikel {money(h["price_cents"])} · Versand {money(h["shipping_cents"])} · {AVAILABILITY[h["availability"]]} · Bedingungen: { {None:"unbekannt",0:"keine",1:"bedingt"}[h["conditional"]] }</p>'
+                body+=f'<p>{stamp} · Artikel {money(h["price_cents"])} · Versand {money(h["shipping_cents"])} · {AVAILABILITY[h["availability"]]} · Bedingungen: { {None:"unbekannt",0:"keine",1:"bedingt"}[h["conditional"]] }{" · Ausgeschlossen" if h["excluded"] else ""}</p>'
             body+='</details></article>'
         body+='</article>'
     return body
 
+
+
+def price_history_page(db,q,token):
+    wid=int(q.get('wish_id',['0'])[0])
+    oid=int(q.get('offer_id',['0'])[0])
+    offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
+    rows=history(db,wid,oid,offset,51)
+    body=f'<h2>Preisverlauf – Angebot #{oid}</h2><p><a href="/wish?id={wid}">Zurück zum Vorhaben</a></p><p>Fehlerhafte Beobachtungen können ausdrücklich ausgeschlossen oder wieder aufgenommen werden. Originalwerte bleiben erhalten. Nur nicht ausgeschlossene Beobachtungen zählen; ein älterer gültiger Preis ist nur innerhalb der üblichen Frist aktuell.</p>'
+    for h in rows[:50]:
+        stamp=datetime.fromtimestamp(h['observed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+        status='Ausgeschlossen' if h['excluded'] else 'Gültig'
+        verb='Wieder aufnehmen' if h['excluded'] else 'Ausschließen'
+        body+=f'<article><strong>{esc(stamp)} · {status}</strong><p>Artikel: {money(h["price_cents"])} · Versand: {money(h["shipping_cents"])} · {AVAILABILITY[h["availability"]]} · Bedingungen: { {None:"unbekannt",0:"keine",1:"bedingt"}[h["conditional"]] }</p>'
+        if h['reason']:
+            body+=f'<p>Letzter Korrekturgrund: {esc(h["reason"])}</p>'
+        body+=f'<a href="/observation-changes?wish_id={wid}&amp;id={h["id"]}">Änderungshistorie</a><details><summary>{verb}</summary><form method="post" action="/observation-change"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="wish_id" value="{wid}"><input type="hidden" name="id" value="{h["id"]}"><input type="hidden" name="revision" value="{h["correction_revision"]}"><input type="hidden" name="excluded" value="{1-h["excluded"]}"><label>Begründung<input name="reason" maxlength="500" required></label><label><input type="checkbox" name="confirm" value="1" required> {verb} ausdrücklich bestätigen</label><button>{verb}</button></form></details></article>'
+    for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
+        if (label=='Zurück' and offset>0) or (label=='Weiter' and len(rows)>50):
+            body+=f'<a href="/price-history?wish_id={wid}&amp;offer_id={oid}&amp;offset={off}">{label}</a> '
+    return body
+
+
+def observation_changes_page(db,q):
+    wid=int(q.get('wish_id',['0'])[0])
+    oid=int(q.get('id',['0'])[0])
+    offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
+    row,events=observation_changes(db,wid,oid,offset)
+    body=f'<h2>Änderungshistorie der Beobachtung #{oid}</h2><p><a href="/price-history?wish_id={wid}&amp;offer_id={row["offer_id"]}">Zurück zum Preisverlauf</a></p>'
+    if not events:
+        body+='<p>Keine Korrekturen auf dieser Seite.</p>'
+    for event in events[:50]:
+        stamp=datetime.fromtimestamp(event['changed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
+        body+=f'<article>Revision {event["revision_after"]} · {esc(stamp)} · {"Ausgeschlossen" if event["excluded"] else "Wieder aufgenommen"}<p>{esc(event["reason"])}</p></article>'
+    for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
+        if (label=='Zurück' and offset>0) or (label=='Weiter' and len(events)>50):
+            body+=f'<a href="/observation-changes?wish_id={wid}&amp;id={oid}&amp;offset={off}">{label}</a> '
+    return body
 
 
 def source_link(url,label):
@@ -911,6 +949,10 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
                         return self.reply(settings_panel(db,token,path))
                     if p.path=='/purchase-history':
                         return self.reply(purchase_history_page(db,q,token))
+                    if p.path=='/price-history':
+                        return self.reply(price_history_page(db,q,token))
+                    if p.path=='/observation-changes':
+                        return self.reply(observation_changes_page(db,q))
                     if p.path=='/purchase-changes':
                         return self.reply(purchase_changes_page(db,q))
                     if p.path=='/budgets':
@@ -1293,6 +1335,14 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
                             update_wish(db,int(f['id']),int(f['revision']),title=title,intent=f['intent'],research=f['research'],notes=notes,target_cents=target,archived=None)
                             return self.redirect(f'/wish?id={int(f["id"])}')
                         return self.redirect('/')
+                    if self.path=='/observation-change':
+                        wid=int(f['wish_id'])
+                        oid=int(f['id'])
+                        if f.get('confirm')!='1' or f['excluded'] not in ('0','1'):
+                            raise ValueError('explicit correction confirmation required')
+                        change_observation(db,wid,oid,int(f['revision']),f['excluded']=='1',f['reason'])
+                        row=db.execute('SELECT offer_id FROM price_observations WHERE id=?',(oid,)).fetchone()
+                        return self.redirect(f'/price-history?wish_id={wid}&offer_id={row[0]}')
                     if self.path in ('/alternative','/offer','/observation'):
                         wid=int(f['wish_id'])
                         if self.path=='/alternative':

@@ -1,9 +1,13 @@
 """Regression tests for variant-specific manual price tracking and web forms."""
 import sqlite3
 import unittest
+from unittest.mock import patch
 from contextlib import closing
 
-from manual_prices import add_alternative, add_offer, record, overview, history
+from manual_prices import add_alternative, add_offer, record, overview, history, change_observation, reached_targets
+from wish_lifecycle import list_wishes
+from backup_db import inspect
+import data_packages as packages
 import test_web_preview
 WebTestsBase = test_web_preview.Tests
 from web_preview import open_web_db
@@ -89,6 +93,108 @@ class Tests(unittest.TestCase):
                 add_offer(db,1,v,'Shop A','https://shop.example/a','new')
             with self.assertRaises(ValueError):
                 record(db,1,a,True,0,'in_stock',False,100000)
+
+    def test_exclusion_all_comparisons_and_shared_revisions(self):
+        with closing(open_web_db(self.path)) as db:
+            v,w,a,b,c=self.setup_prices(db)
+            with db:
+                db.execute('UPDATE wishes SET target_cents=500 WHERE id=1')
+                db.execute("INSERT INTO wishes(title,intent,research,target_cents) VALUES ('Shared','want','idea',500)")
+                db.execute('INSERT INTO alternatives VALUES (2,?)',(v,))
+            old=record(db,1,a,1000,0,'in_stock',False,100000)
+            wrong=record(db,1,a,100,0,'in_stock',False,100001)
+            self.assertEqual(overview(db,1,v,100001)['low'],100)
+            self.assertEqual(len(reached_targets(db,100001)),2)
+            change_observation(db,1,wrong,0,True,'Wrong price')
+            self.assertEqual(overview(db,1,v,100001)['best'],1000)
+            self.assertEqual(overview(db,1,v,100001)['low'],1000)
+            self.assertEqual(reached_targets(db,100001),[])
+            self.assertEqual([r['current_price'] for r in list_wishes(db,now=100001)],[1000,1000])
+            self.assertEqual([r[0] for r in db.execute('SELECT revision FROM wishes ORDER BY id')],[1,1])
+            self.assertIsNone(overview(db,1,v,186401)['best'])
+            self.assertEqual(history(db,1,a)[0]['price_cents'],100)
+            self.assertEqual(history(db,1,a)[0]['excluded'],1)
+            with self.assertRaises(ValueError):
+                change_observation(db,1,wrong,0,False,'Stale')
+            with self.assertRaises(ValueError):
+                change_observation(db,1,wrong,1,True,'No change')
+            change_observation(db,2,wrong,1,False,'Verified')
+            self.assertEqual(overview(db,1,v,100001)['best'],100)
+            unavailable=record(db,1,a,None,None,'out_of_stock',None,100002)
+            self.assertIsNone(overview(db,1,v,100002)['best'])
+            self.assertEqual(reached_targets(db,100002),[])
+            change_observation(db,1,unavailable,0,True,'Wrong availability')
+            self.assertEqual(overview(db,1,v,100002)['best'],100)
+            self.assertEqual(inspect(db),2)
+
+    def test_exclusion_atomicity_packages_and_migration(self):
+        with closing(open_web_db(self.path)) as db:
+            v,w,a,b,c=self.setup_prices(db)
+            obs=record(db,1,a,100,0,'in_stock',False,100001)
+            with db:
+                db.execute("INSERT INTO wishes(title,intent,research) VALUES ('Other','must','idea')")
+            with self.assertRaises(ValueError):
+                change_observation(db,2,obs,0,True,'Unlinked')
+            with self.assertRaises(ValueError):
+                change_observation(db,1,obs,0,True,'')
+            with db:
+                db.execute('UPDATE wishes SET revision=? WHERE id=1',(2**63-1,))
+            before=list(db.iterdump())
+            with self.assertRaises(sqlite3.IntegrityError):
+                change_observation(db,1,obs,0,True,'Rollback')
+            self.assertEqual(list(db.iterdump()),before)
+            with db:
+                db.execute('UPDATE wishes SET revision=0 WHERE id=1')
+            change_observation(db,1,obs,0,True,'Invalid')
+            data=packages.decode(packages.export(db,'personal'),'personal')
+            self.assertNotIn('observation_changes',packages.decode(packages.export(db,'sync'),'sync')['tables'])
+        with closing(open_web_db(self.path.with_name('price-copy.sqlite'))) as db:
+            packages.insert_personal(db,data)
+            self.assertIsNone(overview(db,1,v,100001)['low'])
+            with db:
+                db.execute('UPDATE observation_changes SET revision_after=2 WHERE observation_id=?',(obs,))
+            with self.assertRaisesRegex(ValueError,'invalid observation correction history'):
+                inspect(db)
+        data.update(version=8,web_schema=11)
+        del data['tables']['observation_changes']
+        old=packages.decode(packages.encode(data),'personal')
+        with closing(open_web_db(self.path.with_name('price-old.sqlite'))) as db:
+            packages.insert_personal(db,old)
+            self.assertEqual(overview(db,1,v,100001)['low'],100)
+        with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE observation_changes')
+            db.execute('UPDATE web_schema SET version=11')
+        with patch('web_schema.init_observation_changes',side_effect=RuntimeError('test')):
+            with self.assertRaises(RuntimeError):
+                open_web_db(self.path)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],11)
+            self.assertEqual(inspect(db),2)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],12)
+            self.assertEqual(overview(db,1,v,100001)['low'],100)
+
+    def test_http_exclusion_confirmation_and_history(self):
+        self.add()
+        self.post('/alternative',wish_id=1,manufacturer='Brand',model='SSD',description='2 TB',gtin='')
+        self.post('/offer',wish_id=1,variant_id=1,merchant='Shop',url='https://shop.example/item',condition='new')
+        self.post('/observation',wish_id=1,offer_id=1,price='1',shipping='0',availability='in_stock',conditional='0')
+        fields=dict(wish_id=1,id=1,revision=0,excluded=1,reason='<wrong>')
+        self.assertEqual(self.request('POST','/observation-change',{'csrf':'bad'})[0],403)
+        self.assertEqual(self.post('/observation-change',**fields)[0],400)
+        self.assertEqual(self.post('/observation-change',**fields,confirm=1)[0],303)
+        self.assertEqual(self.post('/observation-change',**fields,confirm=1)[0],400)
+        body=self.request('GET','/wish?id=1')[2]
+        self.assertIn('Manueller Bestpreis: unbekannt',body)
+        self.assertIn('Historisches Tief: unbekannt',body)
+        self.assertIn('Ausgeschlossen',body)
+        body=self.request('GET','/price-history?wish_id=1&offer_id=1')[2]
+        self.assertIn('&lt;wrong&gt;',body)
+        self.assertNotIn('<wrong>',body)
+        self.assertIn('Wieder aufnehmen',body)
+        self.assertIn('&lt;wrong&gt;',self.request('GET','/observation-changes?wish_id=1&id=1')[2])
+        self.assertEqual(self.post('/observation-change',wish_id=1,id=1,revision=1,excluded=0,reason='Verified',confirm=1)[0],303)
+        self.assertIn('Manueller Bestpreis: 1,00',self.request('GET','/wish?id=1')[2])
 
     def test_http_workflow(self):
         self.assertEqual(self.add()[0],303)

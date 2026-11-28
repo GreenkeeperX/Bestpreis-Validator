@@ -1,5 +1,6 @@
 """Versioned additive wish lifecycle, review history and sorted overview."""
 from revision_guard import NEXT_REVISION
+from manual_prices import included
 import sqlite3
 import time
 from datetime import datetime
@@ -169,7 +170,7 @@ def list_wishes(db, *, archived=False, review=False, search='', intent='', sort=
     return db.execute(f"""SELECT w.*,COALESCE(l.state,'active') AS lifecycle,l.priority,l.reviewed_at,
         (SELECT MIN(b.price_cents+b.shipping_cents) FROM alternatives a
          JOIN manual_offers o ON o.variant_id=a.variant_id
-         JOIN price_observations b ON b.id=(SELECT id FROM price_observations WHERE offer_id=o.id ORDER BY observed_at DESC,id DESC LIMIT 1)
+         JOIN price_observations b ON b.id=(SELECT q.id FROM price_observations q WHERE q.offer_id=o.id AND {included('q')} ORDER BY q.observed_at DESC,q.id DESC LIMIT 1)
          WHERE a.wish_id=w.id AND o.condition='new' AND b.availability='in_stock' AND b.conditional=0
          AND b.price_cents IS NOT NULL AND b.shipping_cents IS NOT NULL AND b.observed_at BETWEEN ? AND ?) AS current_price{extra}
         FROM wishes w LEFT JOIN wish_lifecycle l ON l.wish_id=w.id{join} WHERE {' AND '.join(where)}

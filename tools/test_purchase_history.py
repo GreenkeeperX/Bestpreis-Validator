@@ -97,6 +97,7 @@ class Tests(unittest.TestCase):
             packages.insert_personal(db,data)
             self.assertEqual(history.totals(db)['paid'],250)
         data.update(version=6,web_schema=9)
+        del data['tables']['observation_changes']
         del data['tables']['purchase_changes']
         del data['tables']['purchase_history']
         data['sequences'].pop('purchase_history',None)
@@ -104,6 +105,7 @@ class Tests(unittest.TestCase):
 
     def test_migration_and_rollback(self):
         with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE observation_changes')
             db.execute('DROP TABLE purchase_changes')
             db.execute('DROP TABLE purchase_history')
             db.execute('UPDATE web_schema SET version=9')
@@ -114,7 +116,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(inspect(db),2)
             self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],9)
         with closing(open_web_db(self.path)) as db:
-            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],11)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],12)
         for backup in self.path.parent.glob('*.pre-migration-*.sqlite'):
             with closing(sqlite3.connect(backup)) as db:
                 self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],9)
@@ -162,6 +164,7 @@ class Tests(unittest.TestCase):
             history.correct(db,pid,0,cashback=50)
             data=packages.decode(packages.export(db,'personal'),'personal')
         data.update(version=7,web_schema=10)
+        del data['tables']['observation_changes']
         del data['tables']['purchase_changes']
         old=packages.decode(packages.encode(data),'personal')
         self.assertEqual(old['tables']['purchase_changes'],[])
@@ -172,6 +175,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(history.changes(db,pid)[2],1)
             self.assertEqual(inspect(db),2)
         with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE observation_changes')
             db.execute('DROP TABLE purchase_changes')
             db.execute('UPDATE web_schema SET version=10')
         with patch('web_schema.init_purchase_changes',side_effect=RuntimeError('simulated')):

@@ -10,7 +10,7 @@ import sqlite3
 from pathlib import Path
 
 from backup_db import (snapshot, inspect, REQUIRED, PRICE_TABLES,
-                       LIFECYCLE_TABLES, SOURCE_TABLES, WEB_TABLES, CHECK_TABLES, JOURNAL_TABLES, CORRECTION_TABLES, ORGANIZATION_TABLES, REMINDER_TABLES, VIEW_TABLES, PLANNING_TABLES, BUDGET_TABLES, HISTORY_TABLES, PURCHASE_AUDIT_TABLES)
+                       LIFECYCLE_TABLES, SOURCE_TABLES, WEB_TABLES, CHECK_TABLES, JOURNAL_TABLES, CORRECTION_TABLES, ORGANIZATION_TABLES, REMINDER_TABLES, VIEW_TABLES, PLANNING_TABLES, BUDGET_TABLES, HISTORY_TABLES, PURCHASE_AUDIT_TABLES, PRICE_AUDIT_TABLES)
 from organization import init_organization
 from review_reminders import init_reminders
 from saved_views import init_views
@@ -20,7 +20,7 @@ from purchase_history import init_history, init_purchase_changes
 from source_corrections import init_corrections
 from import_journal import init_journal
 from source_registry import init_checks
-from manual_prices import init_prices
+from manual_prices import init_prices, init_observation_changes
 from source_links import init_sources
 from wish_lifecycle import init_lifecycle
 from wish_store import SCHEMA
@@ -37,8 +37,9 @@ V7_COMPLETE=V6_COMPLETE | VIEW_TABLES
 V8_COMPLETE=V7_COMPLETE | PLANNING_TABLES
 V9_COMPLETE=V8_COMPLETE | BUDGET_TABLES
 V10_COMPLETE=V9_COMPLETE | HISTORY_TABLES
-COMPLETE=V10_COMPLETE | PURCHASE_AUDIT_TABLES
-WEB_VERSION=11
+V11_COMPLETE=V10_COMPLETE | PURCHASE_AUDIT_TABLES
+COMPLETE=V11_COMPLETE | PRICE_AUDIT_TABLES
+WEB_VERSION=12
 
 
 def table_names(db):
@@ -64,9 +65,9 @@ def check_layout(db, version, tables):
         raise ValueError('missing original import table')
     if tables & WEB_TABLES:
         marker=[tuple(r) for r in db.execute('SELECT id,version FROM web_schema')]
-        if version!=2 or not ((marker==[(1,1)] and tables==BASE_COMPLETE) or (marker==[(1,2)] and tables==V2_COMPLETE) or (marker==[(1,3)] and tables==V3_COMPLETE) or (marker==[(1,4)] and tables==V4_COMPLETE) or (marker==[(1,5)] and tables==V5_COMPLETE) or (marker==[(1,6)] and tables==V6_COMPLETE) or (marker==[(1,7)] and tables==V7_COMPLETE) or (marker==[(1,8)] and tables==V8_COMPLETE) or (marker==[(1,9)] and tables==V9_COMPLETE) or (marker==[(1,10)] and tables==V10_COMPLETE) or (marker==[(1,WEB_VERSION)] and tables==COMPLETE)):
+        if version!=2 or not ((marker==[(1,1)] and tables==BASE_COMPLETE) or (marker==[(1,2)] and tables==V2_COMPLETE) or (marker==[(1,3)] and tables==V3_COMPLETE) or (marker==[(1,4)] and tables==V4_COMPLETE) or (marker==[(1,5)] and tables==V5_COMPLETE) or (marker==[(1,6)] and tables==V6_COMPLETE) or (marker==[(1,7)] and tables==V7_COMPLETE) or (marker==[(1,8)] and tables==V8_COMPLETE) or (marker==[(1,9)] and tables==V9_COMPLETE) or (marker==[(1,10)] and tables==V10_COMPLETE) or (marker==[(1,11)] and tables==V11_COMPLETE) or (marker==[(1,WEB_VERSION)] and tables==COMPLETE)):
             raise ValueError('incomplete or unsupported web schema')
-    elif tables & (CHECK_TABLES | JOURNAL_TABLES | CORRECTION_TABLES | ORGANIZATION_TABLES | REMINDER_TABLES | VIEW_TABLES | PLANNING_TABLES | BUDGET_TABLES | HISTORY_TABLES | PURCHASE_AUDIT_TABLES):
+    elif tables & (CHECK_TABLES | JOURNAL_TABLES | CORRECTION_TABLES | ORGANIZATION_TABLES | REMINDER_TABLES | VIEW_TABLES | PLANNING_TABLES | BUDGET_TABLES | HISTORY_TABLES | PURCHASE_AUDIT_TABLES | PRICE_AUDIT_TABLES):
         raise ValueError('orphan web component')
 
 
@@ -154,6 +155,8 @@ def open_web_db(path):
                 init_history(db)
             if marker<11:
                 init_purchase_changes(db)
+            if marker<12:
+                init_observation_changes(db)
             db.execute('UPDATE web_schema SET version=? WHERE id=1',(WEB_VERSION,))
             check_layout(db,2,table_names(db))
             inspect(db)

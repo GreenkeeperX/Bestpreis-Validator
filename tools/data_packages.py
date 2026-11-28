@@ -15,13 +15,13 @@ from web_schema import open_web_db, WEB_VERSION, COMPLETE
 from source_registry import SOURCES, STATUSES
 from source_links import checked_url
 from offer_validation import normalize_gtin
-from manual_prices import MAX_CENTS
+from manual_prices import MAX_CENTS, PRICE_AUDIT_TABLES, validate_reason
 from list_import import unique_object
 
 MAX_BYTES=4*1024*1024
 MAX_ROWS=70000
 FORMAT='bestpreis-validator.data'
-VERSION=8
+VERSION=9
 PERSONAL={
     'wishes':('id','title','intent','research','notes','archived','target_cents','revision'),
     'products':('id','manufacturer','model'),
@@ -30,6 +30,7 @@ PERSONAL={
     'merchants':('id','name'),
     'manual_offers':('id','variant_id','merchant_id','url','condition'),
     'price_observations':('id','offer_id','observed_at','price_cents','shipping_cents','availability','conditional','source'),
+    'observation_changes':('observation_id','revision_after','excluded','changed_at','reason'),
     'wish_lifecycle':('wish_id','state','priority','reviewed_at'),
     'wish_decisions':('id','wish_id','action','old_state','new_state','old_archived','new_archived','decided_at'),
     'imported_links':('url','wish_id','source','imported_at'),
@@ -61,14 +62,14 @@ from purchase_history import TABLES as HISTORY_TABLES, AUDIT_TABLES as PURCHASE_
 SEQUENCES={'import_batches','source_changes','organization_labels','organization_changes','reminder_changes','saved_views','personal_budgets','purchase_history'}
 TEXT_LIMIT={'title':2048,'notes':10000,'url':2048,'source':100,'manufacturer':200,'model':200,'description':200,'name':200,
             'gtin':14,'imported_at':40,'intent':30,'research':30,'state':30,'action':30,'old_state':30,'new_state':30,
-            'status':30,'condition':30,'availability':30,'source_id':40,'kind':20,'name_key':240,'due_date':10,'old_date':10,'new_date':10,'view_state':8192,'planned_start':10,'planned_end':10,'scope_key':19,'purchased_on':10,'merchant_text':200}
+            'status':30,'condition':30,'availability':30,'source_id':40,'kind':20,'name_key':240,'due_date':10,'old_date':10,'new_date':10,'view_state':8192,'planned_start':10,'planned_end':10,'scope_key':19,'purchased_on':10,'merchant_text':200,'reason':500}
 TIMES={'created_at','updated_at','decided_at','reviewed_at','observed_at','changed_at','started_at','finished_at','last_success','next_at'}
 NULLABLE={'discount_cents','planned_unit_cents','planned_start','planned_end','quantity','urgency','unit_estimate_cents','old_date','new_date','target_cents','gtin','price_cents','shipping_cents','conditional','priority','reviewed_at','target_id','target_revision',
           'preview_key','preview_hashes','wish_id','decided_at','undo_of','finished_at','last_success','duration_ms','http_status'}
 
 
 def schema_guard():
-    if WEB_VERSION!=11 or set(PERSONAL)|set(SYNC)|MARKERS!=COMPLETE:
+    if WEB_VERSION!=12 or set(PERSONAL)|set(SYNC)|MARKERS!=COMPLETE:
         raise ValueError('data package schema requires review')
 
 
@@ -184,6 +185,8 @@ def validate_row(table,columns,row):
                 raise ValueError('invalid reminder date')
     if table=='reminder_preferences':
         review_days(r['review_days'])
+    if table=='observation_changes' and (r['revision_after']<1 or r['excluded'] not in (0,1) or validate_reason(r['reason'])!=r['reason']):
+        raise ValueError('invalid observation correction')
     if table=='purchase_history':
         validate_purchase(*(r[k] for k in ('purchased_on','quantity','paid_cents','merchant_text','discount_cents','cashback_cents','planned_unit_cents','voided')))
     if table=='personal_budgets':
@@ -217,12 +220,12 @@ def decode(raw,kind):
     if kind not in TABLES or not isinstance(raw,bytes) or not 0<len(raw)<=MAX_BYTES:
         raise ValueError('invalid package')
     data=json.loads(raw.decode('utf-8'),object_pairs_hook=unique_object)
-    if not isinstance(data,dict) or set(data)!={'format','version','web_schema','kind','created_at','tables','sequences'} or data['format']!=FORMAT or type(data['version']) is not int or type(data['web_schema']) is not int or (data['version'],data['web_schema']) not in ((1,4),(2,5),(3,6),(4,7),(5,8),(6,9),(7,10),(VERSION,WEB_VERSION)) or data['kind']!=kind or not valid_int(data['created_at'],0,253402300799):
+    if not isinstance(data,dict) or set(data)!={'format','version','web_schema','kind','created_at','tables','sequences'} or data['format']!=FORMAT or type(data['version']) is not int or type(data['web_schema']) is not int or (data['version'],data['web_schema']) not in ((1,4),(2,5),(3,6),(4,7),(5,8),(6,9),(7,10),(8,11),(VERSION,WEB_VERSION)) or data['kind']!=kind or not valid_int(data['created_at'],0,253402300799):
         raise ValueError('unsupported manifest')
     tables=TABLES[kind]
     legacy=data['version']<VERSION
     missing=set()
-    for introduced,tables_added in ((2,ORG_TABLES),(3,REMINDER_TABLES),(4,VIEW_TABLES),(5,PLANNING_TABLES),(6,BUDGET_TABLES),(7,HISTORY_TABLES),(8,PURCHASE_AUDIT_TABLES)):
+    for introduced,tables_added in ((2,ORG_TABLES),(3,REMINDER_TABLES),(4,VIEW_TABLES),(5,PLANNING_TABLES),(6,BUDGET_TABLES),(7,HISTORY_TABLES),(8,PURCHASE_AUDIT_TABLES),(9,PRICE_AUDIT_TABLES)):
         if data['version']<introduced:
             missing |= tables_added
     if kind=='personal':
