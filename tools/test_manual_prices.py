@@ -156,6 +156,7 @@ class Tests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'invalid observation correction history'):
                 inspect(db)
         data.update(version=8,web_schema=11)
+        del data['tables']['purchase_replacements']
         del data['tables']['offer_changes']
         del data['tables']['observation_changes']
         old=packages.decode(packages.encode(data),'personal')
@@ -163,6 +164,7 @@ class Tests(unittest.TestCase):
             packages.insert_personal(db,old)
             self.assertEqual(overview(db,1,v,100001)['low'],100)
         with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE purchase_replacements')
             db.execute('DROP TABLE offer_changes')
             db.execute('DROP TABLE observation_changes')
             db.execute('UPDATE web_schema SET version=11')
@@ -173,7 +175,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],11)
             self.assertEqual(inspect(db),2)
         with closing(open_web_db(self.path)) as db:
-            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],13)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],14)
             self.assertEqual(overview(db,1,v,100001)['low'],100)
 
     def test_http_exclusion_confirmation_and_history(self):
@@ -270,12 +272,14 @@ class Tests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'invalid offer correction history'):
                 inspect(db)
         data.update(version=9,web_schema=12)
+        del data['tables']['purchase_replacements']
         del data['tables']['offer_changes']
         old=packages.decode(packages.encode(data),'personal')
         with closing(open_web_db(self.path.with_name('offer-old.sqlite'))) as db:
             packages.insert_personal(db,old)
             self.assertEqual(offer_revision(db,a),(0,'active'))
         with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE purchase_replacements')
             db.execute('DROP TABLE offer_changes')
             db.execute('UPDATE web_schema SET version=12')
         with patch('web_schema.init_offer_changes',side_effect=RuntimeError('test')):
@@ -285,7 +289,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],12)
             self.assertEqual(inspect(db),2)
         with closing(open_web_db(self.path)) as db:
-            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],13)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],14)
             self.assertEqual(offer_revision(db,a),(0,'active'))
 
     def test_http_offer_correction(self):

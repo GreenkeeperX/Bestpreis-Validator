@@ -97,6 +97,7 @@ class Tests(unittest.TestCase):
             packages.insert_personal(db,data)
             self.assertEqual(history.totals(db)['paid'],250)
         data.update(version=6,web_schema=9)
+        del data['tables']['purchase_replacements']
         del data['tables']['offer_changes']
         del data['tables']['observation_changes']
         del data['tables']['purchase_changes']
@@ -106,6 +107,7 @@ class Tests(unittest.TestCase):
 
     def test_migration_and_rollback(self):
         with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE purchase_replacements')
             db.execute('DROP TABLE offer_changes')
             db.execute('DROP TABLE observation_changes')
             db.execute('DROP TABLE purchase_changes')
@@ -118,7 +120,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(inspect(db),2)
             self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],9)
         with closing(open_web_db(self.path)) as db:
-            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],13)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],14)
         for backup in self.path.parent.glob('*.pre-migration-*.sqlite'):
             with closing(sqlite3.connect(backup)) as db:
                 self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],9)
@@ -166,6 +168,7 @@ class Tests(unittest.TestCase):
             history.correct(db,pid,0,cashback=50)
             data=packages.decode(packages.export(db,'personal'),'personal')
         data.update(version=7,web_schema=10)
+        del data['tables']['purchase_replacements']
         del data['tables']['offer_changes']
         del data['tables']['observation_changes']
         del data['tables']['purchase_changes']
@@ -178,6 +181,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(history.changes(db,pid)[2],1)
             self.assertEqual(inspect(db),2)
         with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE purchase_replacements')
             db.execute('DROP TABLE offer_changes')
             db.execute('DROP TABLE observation_changes')
             db.execute('DROP TABLE purchase_changes')
@@ -194,6 +198,87 @@ class Tests(unittest.TestCase):
             self.assertEqual(history.changes(db,pid)[2],1)
             self.assertEqual(inspect(db),2)
         self.assertIn('Altbestand',self.request('GET','/purchase-changes?id='+str(pid))[2])
+
+    def test_replacement_chain_totals_snapshot_and_restore(self):
+        self.add()
+        with closing(open_web_db(self.path)) as db:
+            planning.set_plan(db,1,0,quantity=5,unit=1000)
+            pid=history.record(db,1,1,'2020-01-01',1,900,'Shop')
+            planning.set_plan(db,1,2,quantity=5,unit=700)
+            new=history.replace_purchase(db,pid,0,'2020-01-02',2,1800,'Correct',100,100,'Wrong quantity')
+            self.assertEqual(history.totals(db),dict(count=1,paid=1800,cashback=100,net=1700,comparable=1,delta=-300))
+            self.assertEqual(planning.planned_rows(db)[0]['remaining_quantity'],3)
+            self.assertEqual(db.execute('SELECT revision FROM wishes').fetchone()[0],4)
+            self.assertEqual(db.execute('SELECT planned_unit_cents FROM purchase_history WHERE id=?',(new,)).fetchone()[0],1000)
+            with self.assertRaises(ValueError):
+                history.correct(db,pid,1,voided=0)
+            newer=history.replace_purchase(db,new,0,'2020-01-03',3,2700,'Correct',100,0,'Wrong date and quantity')
+            with self.assertRaises(ValueError):
+                history.correct(db,pid,1,voided=0)
+            history.correct(db,newer,0,voided=1)
+            history.correct(db,pid,1,voided=0)
+            self.assertEqual(history.totals(db)['paid'],900)
+            with self.assertRaises(ValueError):
+                history.correct(db,new,1,voided=0)
+            with self.assertRaises(ValueError):
+                history.replace_purchase(db,pid,2,'2020-01-01',1,1000,'Shop',None,0,'Already has successor')
+            self.assertEqual(inspect(db),2)
+            history.correct(db,pid,2,voided=1)
+            history.correct(db,newer,1,voided=0)
+            self.assertEqual(history.totals(db)['paid'],2700)
+
+    def test_replacement_atomicity_package_and_migration(self):
+        self.add()
+        with closing(open_web_db(self.path)) as db:
+            pid=history.record(db,1,0,'2020-01-01',1,900)
+            db.execute("""CREATE TEMP TRIGGER fail_replacement BEFORE INSERT ON purchase_replacements
+                BEGIN SELECT RAISE(ABORT,'test'); END""")
+            before=list(db.iterdump())
+            with self.assertRaises(sqlite3.IntegrityError):
+                history.replace_purchase(db,pid,0,'2020-01-01',1,800,'',None,0,'Wrong price')
+            self.assertEqual(list(db.iterdump()),before)
+            db.execute('DROP TRIGGER fail_replacement')
+            new=history.replace_purchase(db,pid,0,'2020-01-01',1,800,'',None,0,'Wrong price')
+            data=packages.decode(packages.export(db,'personal'),'personal')
+            self.assertNotIn('purchase_replacements',packages.decode(packages.export(db,'sync'),'sync')['tables'])
+        with closing(open_web_db(self.path.with_name('replacement-copy.sqlite'))) as db:
+            packages.insert_personal(db,data)
+            self.assertEqual(history.totals(db)['paid'],800)
+            self.assertEqual(history.replacement_links(db,pid)[0]['replacement_id'],new)
+            with db:
+                db.execute('UPDATE purchase_replacements SET original_revision=2 WHERE original_id=?',(pid,))
+            with self.assertRaisesRegex(ValueError,'invalid purchase replacement history'):
+                inspect(db)
+        data.update(version=10,web_schema=13)
+        del data['tables']['purchase_replacements']
+        old=packages.decode(packages.encode(data),'personal')
+        self.assertEqual(old['tables']['purchase_replacements'],[])
+        with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE purchase_replacements')
+            db.execute('UPDATE web_schema SET version=13')
+        with patch('web_schema.init_purchase_replacements',side_effect=RuntimeError('test')):
+            with self.assertRaises(RuntimeError):
+                open_web_db(self.path)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],13)
+            self.assertEqual(inspect(db),2)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],14)
+            self.assertEqual(history.totals(db)['paid'],800)
+
+    def test_http_replacement(self):
+        self.add()
+        with closing(open_web_db(self.path)) as db:
+            pid=history.record(db,1,0,'2020-01-01',1,900)
+        fields=dict(id=pid,revision=0,day='2020-01-02',quantity=2,paid='8',merchant='Shop',discount='',cashback='0',reason='<wrong>')
+        self.assertEqual(self.request('POST','/purchase-replace',{'csrf':'bad'})[0],403)
+        self.assertEqual(self.post('/purchase-replace',**fields)[0],400)
+        self.assertEqual(self.post('/purchase-replace',**fields,confirm=1)[0],303)
+        self.assertEqual(self.post('/purchase-replace',**fields,confirm=1)[0],400)
+        body=self.request('GET','/purchase-changes?id='+str(pid))[2]
+        self.assertIn('Ersatzbuchung #2',body)
+        self.assertIn('&lt;wrong&gt;',body)
+        self.assertEqual(self.post('/purchase-void',id=pid,revision=1,voided=0,confirm=1)[0],400)
 
     def test_history_http_record_correct_void(self):
         self.add('Purchase test')
