@@ -227,3 +227,11 @@ R27: gezielte statische Prüfung der genannten Mutationspfade auf Basis 9f4a9be;
 | purchase_history, purchase_planning, review_reminders, test_revision_guard | 2ec2669 | obere ID-/Revision-Grenzen in Mutationspfaden | R27 | eingereicht, CI offen |
 
 Keine Schemaänderung. Keine vollständige lokale Testausführung. Schema-/Indexprüfung, Sicherungs-/Restoreinvarianten und praktische Browserabnahme bleiben offen.
+
+## 27.9c.2 – R29
+
+| ID | Prio | Befund und Korrektur |
+|---|---|---|
+| R29 | P1 | Gleichbleibende Versionsmarker und Tabellenmenge erlaubten fehlende bzw. manipulierte Indizes/Spalten/FKs/CHECKs sowie zusätzliche persistierte Views/Trigger. Für Web-Schema 15 wird eine ausschließlich aus dem gemeinsamen Migrations-DDL in RAM gebaute Referenz der main.sqlite_master-Objekte mit tatsächlichen Objekten verglichen. SQL-Tokenvergleich ignoriert Leerraum und unquoted ASCII-Wort-Großschreibung, aber nicht Stringliterale, Quoting, Operatoren, Prädikate oder Constraints. SQLite-interne Objekte ausgenommen, TEMP-Objekte nicht Teil von main. Bei Abweichung konservativ abweisen, nicht reparieren. |
+
+Prüftiefe: web_schema.py, backup_db.py und test_web_schema.py (Basis 4098a10), gezielte Layout-, Migrations-, Inspect- und Snapshot-Pfade. Kein vollständiger unabhängiger Review. Testfälle mit gültigem Marker und integrity_check=ok, fehlendem/falschem Index, zusätzlicher Spalte/View/Trigger sowie geänderter FK-/CHECK-DDL; kein Snapshot veröffentlicht, Quelldatei unverändert. Historische Layouts vor Web-Schema 15 weiterhin mit bisheriger Layoutprüfung; reale Upgrades und Kosten des aktuellen Vergleichs auf Zielhardware offen. DDL-Vergleich ist kein Sandboxschutz gegen gleichberechtigte lokale Prozesse. Keine Schemaänderung oder Migration für vorhandene reguläre v15-Dateien. CI ausstehend.

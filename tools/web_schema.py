@@ -6,6 +6,9 @@ restore over a running database or open an untrusted uploaded SQLite database.
 """
 import secrets
 import sqlite3
+import re
+from contextlib import closing
+from functools import lru_cache
 from pathlib import Path
 from private_files import prepare_database
 
@@ -70,8 +73,110 @@ def check_layout(db, version, tables):
         marker=[tuple(r) for r in db.execute('SELECT id,version FROM web_schema')]
         if version!=2 or not ((marker==[(1,1)] and tables==BASE_COMPLETE) or (marker==[(1,2)] and tables==V2_COMPLETE) or (marker==[(1,3)] and tables==V3_COMPLETE) or (marker==[(1,4)] and tables==V4_COMPLETE) or (marker==[(1,5)] and tables==V5_COMPLETE) or (marker==[(1,6)] and tables==V6_COMPLETE) or (marker==[(1,7)] and tables==V7_COMPLETE) or (marker==[(1,8)] and tables==V8_COMPLETE) or (marker==[(1,9)] and tables==V9_COMPLETE) or (marker==[(1,10)] and tables==V10_COMPLETE) or (marker==[(1,11)] and tables==V11_COMPLETE) or (marker==[(1,12)] and tables==V12_COMPLETE) or (marker==[(1,13)] and tables==V13_COMPLETE) or (marker==[(1,14)] and tables==V14_COMPLETE) or (marker==[(1,WEB_VERSION)] and tables==COMPLETE)):
             raise ValueError('incomplete or unsupported web schema')
+        if marker==[(1,WEB_VERSION)]:
+            check_current_schema(db)
     elif tables & (CHECK_TABLES | JOURNAL_TABLES | CORRECTION_TABLES | ORGANIZATION_TABLES | REMINDER_TABLES | VIEW_TABLES | PLANNING_TABLES | BUDGET_TABLES | HISTORY_TABLES | PURCHASE_AUDIT_TABLES | PRICE_AUDIT_TABLES | OFFER_AUDIT_TABLES | PURCHASE_REPLACEMENT_TABLES | VARIANT_AUDIT_TABLES):
         raise ValueError('orphan web component')
+
+
+def apply_schema(db,version,marker):
+    """Shared trusted DDL for migrations and the empty in-memory reference."""
+    if not db.in_transaction:
+        raise ValueError('migration transaction required')
+    if version==0:
+        # executescript would commit implicitly; execute known statements
+        # individually instead so DDL and marker roll back together.
+        statement=''
+        for line in SCHEMA.splitlines(keepends=True):
+            statement+=line
+            if sqlite3.complete_statement(statement):
+                db.execute(statement)
+                statement=''
+        if statement.strip():
+            raise ValueError('incomplete base migration')
+        version=1
+    if version==1:
+        db.execute('ALTER TABLE wishes ADD COLUMN revision INTEGER NOT NULL DEFAULT 0')
+        db.execute('CREATE INDEX alternatives_variant ON alternatives(variant_id)')
+        db.execute('PRAGMA user_version=2')
+    if marker==0:
+        db.execute("""CREATE TABLE IF NOT EXISTS imported_links (
+            url TEXT PRIMARY KEY, wish_id INTEGER NOT NULL REFERENCES wishes(id),
+            source TEXT NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+        init_prices(db,managed=True)
+        init_lifecycle(db,managed=True)
+        init_sources(db,managed=True)
+        db.execute('CREATE TABLE web_schema(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL)')
+        db.execute('INSERT INTO web_schema VALUES(1,1)')
+    if marker<2:
+        init_checks(db)
+    if marker<3:
+        init_journal(db)
+    if marker<4:
+        init_corrections(db)
+    if marker<5:
+        init_organization(db)
+    if marker<6:
+        init_reminders(db)
+    if marker<7:
+        init_views(db)
+    if marker<8:
+        init_planning(db)
+    if marker<9:
+        init_budgets(db)
+    if marker<10:
+        init_history(db)
+    if marker<11:
+        init_purchase_changes(db)
+    if marker<12:
+        init_observation_changes(db)
+    if marker<13:
+        init_offer_changes(db)
+    if marker<14:
+        init_purchase_replacements(db)
+    if marker<15:
+        init_variant_changes(db)
+    db.execute('UPDATE web_schema SET version=? WHERE id=1',(WEB_VERSION,))
+
+
+# Compare SQL tokens, ignoring formatting and unquoted keyword case only.
+# Quoted text is preserved byte-for-byte; in particular CHECK string literals
+# must not be changed. Do not normalize away constraints, index predicates,
+# quoted names or operators. This is a deliberately conservative policy.
+DDL_TOKEN=re.compile(r"""'(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|\[[^\]]*\]|[A-Za-z_][A-Za-z_0-9]*|[0-9]+|[^\s]""")
+
+
+@lru_cache(maxsize=256)
+def ddl_tokens(sql):
+    if len(sql)>16384:
+        raise ValueError('current web schema structure mismatch')
+    return tuple(t.lower() if t[0] not in "'`\"[" else t for t in DDL_TOKEN.findall(sql))
+
+
+def schema_objects(db):
+    return {(kind,name,table):ddl_tokens(sql) if sql is not None else None
+            for kind,name,table,sql in db.execute(
+                "SELECT type,name,tbl_name,sql FROM main.sqlite_master WHERE name NOT GLOB 'sqlite_*'")}
+
+
+@lru_cache(maxsize=1)
+def canonical_schema():
+    # Derive expected objects exclusively from application-owned DDL, never
+    # from an existing database. No personal data or disk files are involved.
+    with closing(sqlite3.connect(':memory:')) as db:
+        db.execute('PRAGMA foreign_keys=ON')
+        db.execute('BEGIN IMMEDIATE')
+        apply_schema(db,0,0)
+        return schema_objects(db)
+
+
+def check_current_schema(db):
+    expected=canonical_schema()
+    actual=schema_objects(db)
+    if actual!=expected:
+        # Object names may be attacker- or operator-controlled; no names/SQL
+        # from the inspected database in errors.
+        raise ValueError('current web schema structure mismatch')
 
 
 def open_web_db(path):
@@ -104,60 +209,7 @@ def open_web_db(path):
                 # adding the new marker. No writes have occurred yet.
                 destination=path.with_name(path.name+'.pre-migration-'+secrets.token_hex(8)+'.sqlite')
                 snapshot(path,destination)
-            if version==0:
-                # executescript would commit implicitly; execute known statements
-                # individually instead so DDL and marker roll back together.
-                statement=''
-                for line in SCHEMA.splitlines(keepends=True):
-                    statement+=line
-                    if sqlite3.complete_statement(statement):
-                        db.execute(statement)
-                        statement=''
-                if statement.strip():
-                    raise ValueError('incomplete base migration')
-                version=1
-            if version==1:
-                db.execute('ALTER TABLE wishes ADD COLUMN revision INTEGER NOT NULL DEFAULT 0')
-                db.execute('CREATE INDEX alternatives_variant ON alternatives(variant_id)')
-                db.execute('PRAGMA user_version=2')
-            if marker==0:
-                db.execute("""CREATE TABLE IF NOT EXISTS imported_links (
-                    url TEXT PRIMARY KEY, wish_id INTEGER NOT NULL REFERENCES wishes(id),
-                    source TEXT NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
-                init_prices(db,managed=True)
-                init_lifecycle(db,managed=True)
-                init_sources(db,managed=True)
-                db.execute('CREATE TABLE web_schema(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL)')
-                db.execute('INSERT INTO web_schema VALUES(1,1)')
-            if marker<2:
-                init_checks(db)
-            if marker<3:
-                init_journal(db)
-            if marker<4:
-                init_corrections(db)
-            if marker<5:
-                init_organization(db)
-            if marker<6:
-                init_reminders(db)
-            if marker<7:
-                init_views(db)
-            if marker<8:
-                init_planning(db)
-            if marker<9:
-                init_budgets(db)
-            if marker<10:
-                init_history(db)
-            if marker<11:
-                init_purchase_changes(db)
-            if marker<12:
-                init_observation_changes(db)
-            if marker<13:
-                init_offer_changes(db)
-            if marker<14:
-                init_purchase_replacements(db)
-            if marker<15:
-                init_variant_changes(db)
-            db.execute('UPDATE web_schema SET version=? WHERE id=1',(WEB_VERSION,))
+            apply_schema(db,version,marker)
             check_layout(db,2,table_names(db))
             inspect(db)
         db.commit()

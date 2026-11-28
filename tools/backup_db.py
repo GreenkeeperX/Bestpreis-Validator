@@ -66,6 +66,10 @@ def inspect(db):
         layouts[15]=layouts[14] | VARIANT_AUDIT_TABLES
         if version!=2 or len(marker)!=1 or marker[0][0]!=1 or marker[0][1] not in layouts or tables!=layouts[marker[0][1]]:
             raise ValueError('incomplete or unsupported web schema')
+        if marker[0][1]==15:
+            # Local import avoids the migration module's dependency on inspect.
+            from web_schema import check_current_schema
+            check_current_schema(db)
         if marker[0][1]>=3:
             if db.execute("""SELECT 1 FROM import_batches b WHERE
                 b.row_count!=(SELECT count(*) FROM import_entries e WHERE e.batch_id=b.id)

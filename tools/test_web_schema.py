@@ -230,6 +230,56 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             snapshot(self.path,self.path.with_name('broken.sqlite'))
 
+    def test_current_schema_structure_detects_tampering(self):
+        from managed_backups import create_backup
+        for n,statements in enumerate((
+            ('DROP INDEX alternatives_variant',),
+            ('DROP INDEX alternatives_variant','CREATE INDEX alternatives_variant ON alternatives(wish_id)'),
+            ('ALTER TABLE products ADD COLUMN extra TEXT',),
+            ('CREATE VIEW unexpected_view AS SELECT 1',),
+            ("CREATE TRIGGER unexpected_trigger AFTER INSERT ON products BEGIN SELECT 1; END",),
+            ("PRAGMA writable_schema=ON",
+             "UPDATE sqlite_master SET sql=replace(sql,' REFERENCES wishes(id)','') WHERE name='alternatives'",
+             "PRAGMA schema_version=1234",
+             "PRAGMA writable_schema=OFF"),
+            ("PRAGMA writable_schema=ON",
+             "UPDATE sqlite_master SET sql=replace(sql,'''must''','''other''') WHERE name='wishes'",
+             "PRAGMA schema_version=1235",
+             "PRAGMA writable_schema=OFF"),
+        )):
+            path=self.path.with_name(f'tampered-{n}.sqlite')
+            with closing(open_web_db(path)) as db:
+                self.assertEqual(inspect(db),2)
+            with closing(sqlite3.connect(path)) as db,db:
+                original=db.execute("SELECT sql FROM sqlite_master WHERE name IN ('alternatives','wishes') ORDER BY name").fetchall()
+                for statement in statements:
+                    db.execute(statement)
+                if statements[0]=='PRAGMA writable_schema=ON':
+                    self.assertNotEqual(db.execute("SELECT sql FROM sqlite_master WHERE name IN ('alternatives','wishes') ORDER BY name").fetchall(),original)
+            with closing(sqlite3.connect(path)) as db:
+                self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],15)
+                self.assertEqual(db.execute('PRAGMA integrity_check').fetchone()[0],'ok')
+                with self.assertRaisesRegex(ValueError,'schema structure mismatch'):
+                    inspect(db)
+            before=path.read_bytes()
+            with self.assertRaisesRegex(ValueError,'schema structure mismatch'):
+                open_web_db(path)
+            with self.assertRaisesRegex(ValueError,'schema structure mismatch'):
+                snapshot(path,path.with_name(f'bad-copy-{n}.sqlite'))
+            self.assertFalse(path.with_name(f'bad-copy-{n}.sqlite').exists())
+            with self.assertRaisesRegex(ValueError,'schema structure mismatch'):
+                create_backup(path)
+            self.assertEqual(path.read_bytes(),before)
+
+    def test_current_schema_allows_ddl_formatting_and_temp_objects(self):
+        from web_schema import ddl_tokens
+        self.assertEqual(ddl_tokens("CREATE TABLE t(x TEXT CHECK(x='A B'))"),
+                         ddl_tokens("create table t ( x text check ( x = 'A B' ) )"))
+        self.assertNotEqual(ddl_tokens("CHECK(x='A B')"),ddl_tokens("CHECK(x='a b')"))
+        with closing(open_web_db(self.path)) as db:
+            db.execute('CREATE TEMP VIEW local_test AS SELECT 1')
+            self.assertEqual(inspect(db),2)
+
     def test_current_open_does_not_reserve_writer(self):
         with closing(open_web_db(self.path)) as db, db:
             db.execute("INSERT INTO wishes(title,intent,research) VALUES ('Committed','must','idea')")

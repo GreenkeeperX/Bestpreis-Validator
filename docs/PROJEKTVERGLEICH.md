@@ -185,3 +185,5 @@ Etappe 27.9b.1: Gemeinsame skalare Feldgrenzen innerhalb eines Projekts (nicht z
 R27: direkte IDs und erwartete Revisionen vor Mutation prüfen, auch wenn HTTP bereits validiert; bool/float/str können bei SQLite-Gleichheit gültige IDs treffen. Eigene projektbezogene Negativtests empfehlen, kein gemeinsamer Pflichtkern.
 
 27.9c.1 R28: bei interaktiven Korrekturen nicht nur Objektversion, sondern relevante Zuordnungs-/Kontextversion binden und im selben Writer-Lock prüfen (ABA-Problem). Für Pokédex, eShop-Kompass, VR-Navigator und Buch-Radar je nach eigener Zuordnungs-/Archivlogik prüfen; keine verpflichtende gemeinsame Implementierung.
+
+R29: Versionsmarker durch Strukturprüfung ergänzen. Für SQLite-Projekte vertrauenswürdige DDL-Referenz oder explizite strukturierte Signatur (Tabellen, Spalten, FK, CHECK, Indizes, Trigger) prüfen; für JSON-Projekte analog erwartete Schema-/Version-/Invariantenprüfung. Vor striktem Einsatz alte echte Bestände und Kosten messen; keine stillschweigende Reparatur, kein Pflichtkern.
