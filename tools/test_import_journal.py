@@ -114,6 +114,7 @@ class Tests(unittest.TestCase):
 
     def test_backup_and_v2_migration(self):
         with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE purchase_history')
             db.execute('DROP TABLE personal_budgets')
             db.execute('DROP TABLE purchase_plans')
             db.execute('DROP TABLE saved_views')
@@ -128,7 +129,7 @@ class Tests(unittest.TestCase):
             db.execute('DROP TABLE import_batches')
             db.execute('UPDATE web_schema SET version=2')
         with closing(open_web_db(self.path)) as db:
-            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],9)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],10)
         old,=self.path.parent.glob('*.pre-migration-*.sqlite')
         with closing(sqlite3.connect(old)) as db:
             self.assertEqual(inspect(db),2)

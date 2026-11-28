@@ -206,3 +206,6 @@ Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschrän
 - [x] C3b.2a: persönliche Budgetgrenzen je Kalendermonat/Kategorie/Kaufprojekt, Revision, Vergleich mit bekannten Plänen und separat offenen/mehrmonatigen Kosten, Schema 9 und Paket v6 (v1–v5 lesbar); vier Tests, CI ausstehend.
 - [x] C3b.2b: Budgetbedienung über Kaufplanung/Kostenübersicht, explizites Anlegen/Ändern/Entfernen, getrennte Budgetarten, unvollständige Vergleiche und flexible Monatsbelastung sichtbar; ein zusätzlicher HTTP-Test, CI ausstehend.
 - [ ] C3b.2 CI-Abnahme; anschließend C3b.3 Kaufhistorie und Plan-/Ist-Vergleich.
+
+- [x] C3b.3a: Kaufhistorie mit Teilkäufen, tatsächlichem Kaufdatum/Menge/bezahlt/Händler, optionalem bereits eingerechnetem Rabatt, ausschließlich realisiertem Cashback, historischem Stückpreis-Schätzsnapshot, revisionsgeschützter Korrektur/Storno/Wiederaufnahme. Keine automatische Lebenszyklusänderung. Schema 10, Paket v7 (v1–v6 lesbar); vier Tests, CI ausstehend.
+- [ ] C3b.3b: UI, HTTP-Tests und Abschluss der Regression; Ist-Budgetvergleich nach tatsächlichem Kaufmonat und organisatorischer Zuordnung separat.

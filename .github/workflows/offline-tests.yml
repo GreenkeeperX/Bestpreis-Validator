@@ -52,3 +52,5 @@ jobs:
       - run: python tools/test_purchase_planning.py
 
       - run: python tools/test_personal_budgets.py
+
+      - run: python tools/test_purchase_history.py

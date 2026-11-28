@@ -97,6 +97,7 @@ class Tests(unittest.TestCase):
 
     def test_v3_migration_and_backup_of_removed_evidence(self):
         with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute('DROP TABLE purchase_history')
             db.execute('DROP TABLE personal_budgets')
             db.execute('DROP TABLE purchase_plans')
             db.execute('DROP TABLE saved_views')
@@ -109,7 +110,7 @@ class Tests(unittest.TestCase):
             db.execute('DROP TABLE source_changes')
             db.execute('UPDATE web_schema SET version=3')
         with closing(open_web_db(self.path)) as db:
-            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],9)
+            self.assertEqual(db.execute('SELECT version FROM web_schema').fetchone()[0],10)
             import_rows(db,[(A,'First','List')])
             remove(db,1,0,A,'List')
         before,=self.path.parent.glob('*.pre-migration-*.sqlite')
