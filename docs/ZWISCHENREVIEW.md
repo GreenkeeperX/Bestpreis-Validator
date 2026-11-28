@@ -276,3 +276,15 @@ Grenzen konservativ entsprechend GUI-Backups gewählt, keine Leistungszusage auf
 | managed_backups, test_managed_backups | 7498388 | Restore-Vergleich, Belegversion, Altbestand NUL/BLOB, Sequenzen, Fingerprint | R33/R06 | eingereicht, CI offen |
 
 Keine Änderung der DB oder des JSON-Paketformats. Digestvergleich setzt die unterstützten rowid-Tabellen voraus. Keine vollständige lokale Ausführung, keine Praxisabnahme.
+
+## 27.9c.6 – R34
+
+| ID | Prio | Befund / Maßnahme |
+|---|---|---|
+| R34 | P1 | Journalprüfungen ließen inkonsistente Abbruchsuffixe, gebrochene Zielzuordnungen und nichtganzzahlige Positionen zu; fehlerhafte Vorschauhashlisten konnten außerdem Ausnahmen außerhalb des erwarteten Validierungspfads auslösen. Gemeinsame strukturelle Prüfung vor Preview/Apply/Cancel und Inspect, typ-/längen-/formatgeprüfte Hashliste vor bestätigter Übernahme, globaler Duplikatcheck vor Insert. Rein transiente Fehler bleiben sicherbar und per ausdrücklicher neuer Vorschau ersetzbar; skalare Altbestände getrennt diagnostizieren. |
+
+| Datei | Basis | Prüftiefe | Befund | Status |
+|---|---|---|---|---|
+| import_journal, backup_db, test_import_journal | 0dab75c | Journalzustände, Zielbindung, Hashliste, Duplikate, Snapshot-Pfad | R34/R25 | eingereicht, CI offen |
+
+Keine Schema-/Paketversionsänderung, keine Reparatur vorhandener Daten, keine lokale Vollausführung. Historische Daten und reale Abnahme offen.

@@ -1,6 +1,7 @@
 """Persistent local import batches. Data and journal progress commit together."""
 import hashlib
 import json
+import re
 import secrets
 import time
 from contextlib import contextmanager
@@ -52,6 +53,42 @@ def validate_stats(total,duplicates,rejected,row_count):
         raise ValueError('inconsistent import counters')
 
 
+def inspect_progress(db,bid=None):
+    """Structural journal invariants, separate from scalar package diagnosis."""
+    if db.execute("""SELECT 1 FROM import_batches b WHERE (? IS NULL OR b.id=?) AND (
+        b.row_count!=(SELECT count(*) FROM import_entries e WHERE e.batch_id=b.id)
+        OR b.offset!=(SELECT count(*) FROM import_entries e WHERE e.batch_id=b.id AND e.status!='pending')
+        OR (b.status='open')!=(b.offset<b.row_count)
+        OR (b.status='cancelled')!=EXISTS(SELECT 1 FROM import_entries e WHERE e.batch_id=b.id AND e.status='cancelled')
+        OR (b.target_id IS NOT NULL AND b.row_count>?)
+        OR EXISTS(SELECT 1 FROM import_entries e WHERE e.batch_id=b.id AND
+            (typeof(e.position)!='integer' OR e.position<0 OR e.position>=b.row_count
+             OR (e.position<b.offset)=(e.status='pending')
+             OR (e.status IN ('new','existing'))!=(e.wish_id IS NOT NULL)
+             OR (e.status='pending')!=(e.decided_at IS NULL)
+             OR (b.target_id IS NOT NULL AND (e.status IN ('new','ambiguous')
+                    OR (e.status='existing' AND e.wish_id!=b.target_id)))
+             OR (e.status='cancelled' AND EXISTS(SELECT 1 FROM import_entries later
+                    WHERE later.batch_id=e.batch_id AND later.position>e.position
+                    AND later.status!='cancelled'))))) LIMIT 1""",(bid,bid,PAGE)).fetchone():
+        raise ValueError('inconsistent import journal')
+
+
+def checked_preview_hashes(raw,n):
+    # Preview tokens are transient, not personal package data. A malformed
+    # stored hash list may never authorize any wish/source write.
+    if not isinstance(raw,str) or len(raw)>PAGE*70+2:
+        raise ValueError('invalid import preview')
+    try:
+        values=json.loads(raw)
+    except (ValueError,RecursionError):
+        raise ValueError('invalid import preview') from None
+    if not isinstance(values,list) or len(values)!=n or any(
+            not isinstance(v,str) or not re.fullmatch(r'[0-9a-f]{64}',v) for v in values):
+        raise ValueError('invalid import preview')
+    return values
+
+
 def create(db,rows,stats,target):
     if not db.in_transaction:
         raise ValueError('journal transaction required')
@@ -64,9 +101,11 @@ def create(db,rows,stats,target):
         raise ValueError('four open imports; resume or cancel one')
     if db.execute('SELECT count(*) FROM import_batches').fetchone()[0]>=MAX_BATCHES:
         raise ValueError('journal full; remove finished imports explicitly')
-    # Validate each page, including explicit target, before writing any rows.
+    # Validate each page and global URL uniqueness before writing any rows.
     for off in range(0,len(rows),PAGE):
         plan_import(db,rows[off:off+PAGE],target)
+    if len({r[0] for r in rows})!=len(rows):
+        raise ValueError('duplicate import row across pages')
     now=int(time.time())
     tid,rev=target or (None,None)
     bid=db.execute("""INSERT INTO import_batches(created_at,updated_at,status,source,total,duplicates,rejected,row_count,target_id,target_revision)
@@ -106,6 +145,7 @@ def preview(db,bid):
     b=batch(db,bid)
     if b['status']!='open':
         raise ValueError('import not open')
+    inspect_progress(db,bid)
     rows=page_rows(db,b)
     plan=plan_import(db,rows,target_of(b))
     key=secrets.token_urlsafe(24)
@@ -122,6 +162,7 @@ def apply(db,key,action,picked):
     if b is None:
         return None,'Vorschau abgelaufen oder bereits verwendet',True
     bid=b['id']
+    inspect_progress(db,bid)
     rows=page_rows(db,b)
     n=len(rows)
     if action=='cancel':
@@ -140,12 +181,12 @@ def apply(db,key,action,picked):
     now=int(time.time())
     outcomes={}
     if chosen:
+        expected=checked_preview_hashes(b['preview_hashes'],n)
         try:
             current=plan_import(db,chosen,target)
         except ValueError:
             db.execute('UPDATE import_batches SET preview_key=NULL,preview_hashes=NULL WHERE id=?',(bid,))
             return bid,'Vorhaben geändert. Bitte erneut prüfen oder Rest abbrechen.',True
-        expected=json.loads(b['preview_hashes'])
         if any(hash_plan(o)!=expected[i] for i,o in zip(indices,current)):
             db.execute('UPDATE import_batches SET preview_key=NULL,preview_hashes=NULL WHERE id=?',(bid,))
             return bid,'Zuordnung geändert. Bitte neue Vorschau ausdrücklich bestätigen.',True
@@ -178,6 +219,7 @@ def cancel(db,bid):
     b=batch(db,bid)
     if b['status']!='open':
         raise ValueError('import not open')
+    inspect_progress(db,bid)
     now=int(time.time())
     db.execute("UPDATE import_entries SET status='cancelled',decided_at=? WHERE batch_id=? AND status='pending'",(now,bid))
     db.execute("""UPDATE import_batches SET status='cancelled',offset=row_count,updated_at=?,preview_key=NULL,preview_hashes=NULL

@@ -152,6 +152,68 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             snapshot(self.path,self.path.with_name('invalid.sqlite'))
 
+    def test_cancelled_suffix_and_target_invariants(self):
+        from wish_store import add_wish
+        with closing(open_web_db(self.path)) as db:
+            first=add_wish(db,'Target')
+            second=add_wish(db,'Other')
+            rows=[(f'https://shop.example/a/{i}',f'Item {i}','List') for i in range(3)]
+            with journal.transaction(db):
+                bid=journal.create(db,rows,{'total':3,'duplicates':0,'rejected':0},(first,0))
+                journal.cancel(db,bid)
+            self.assertEqual(inspect(db),2)
+            for sql,args in (
+                ("UPDATE import_entries SET status='skipped' WHERE position=2",()),
+                ("UPDATE import_entries SET status='existing',wish_id=? WHERE position=0",(second,)),
+                ("UPDATE import_entries SET status='new',wish_id=? WHERE position=0",(first,)),
+                ("UPDATE import_entries SET status='ambiguous' WHERE position=0",()),
+                ("UPDATE import_entries SET position=0.5 WHERE position=0",()),
+                ("UPDATE import_batches SET status='done'",()),
+            ):
+                db.execute('BEGIN')
+                try:
+                    db.execute(sql,args)
+                    with self.assertRaisesRegex(ValueError,'inconsistent import journal'):
+                        inspect(db)
+                finally:
+                    db.rollback()
+            self.assertEqual(inspect(db),2)
+            with db:
+                db.execute("UPDATE import_entries SET status='skipped' WHERE position=2")
+        dest=self.path.with_name('invalid-cancel.sqlite')
+        with self.assertRaisesRegex(ValueError,'inconsistent import journal'):
+            snapshot(self.path,dest)
+        self.assertFalse(dest.exists())
+
+    def test_malformed_preview_cannot_authorize_import(self):
+        k=self.preview()
+        with closing(open_web_db(self.path)) as db:
+            for raw in ('[]','{}','[1,2,3]','not json','["a","b","c"]','x'*8000):
+                with db:
+                    db.execute('UPDATE import_batches SET preview_hashes=?',(raw,))
+                before=list(db.iterdump())
+                with self.assertRaisesRegex(ValueError,'invalid import preview'):
+                    with journal.transaction(db):
+                        journal.apply(db,k,'all',[])
+                self.assertEqual(list(db.iterdump()),before)
+                self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],0)
+            self.assertEqual(inspect(db),2)  # transient damage, full backup still possible
+        status,_,body=self.post('/import-resume',id=1)
+        self.assertEqual(status,200)
+        self.assertEqual(self.post('/commit',key=key(body))[0],200)
+
+    def test_cross_page_duplicate_rejected_before_write(self):
+        with closing(open_web_db(self.path)) as db:
+            rows=[(f'https://shop.example/a/{i}','Title','List') for i in range(100)]
+            rows.append(rows[0])
+            with journal.transaction(db):
+                before=list(db.iterdump())
+                with self.assertRaisesRegex(ValueError,'duplicate import row across pages'):
+                    journal.create(db,rows,{'total':101,'duplicates':0,'rejected':0},None)
+                # Even if caller handles validation failure within its transaction.
+                self.assertEqual(list(db.iterdump()),before)
+            self.assertEqual(db.execute('SELECT count(*) FROM import_batches').fetchone()[0],0)
+
     def test_double_confirmation_serialized(self):
         k=self.preview()
         with closing(open_web_db(self.path)) as db:

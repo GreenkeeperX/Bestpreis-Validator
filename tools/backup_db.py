@@ -70,15 +70,8 @@ def inspect(db):
         if version!=2 or len(marker)!=1 or marker[0][0]!=1 or marker[0][1] not in layouts or tables!=layouts[marker[0][1]]:
             raise ValueError('incomplete or unsupported web schema')
         if marker[0][1]>=3:
-            if db.execute("""SELECT 1 FROM import_batches b WHERE
-                b.row_count!=(SELECT count(*) FROM import_entries e WHERE e.batch_id=b.id)
-                OR b.offset!=(SELECT count(*) FROM import_entries e WHERE e.batch_id=b.id AND e.status!='pending')
-                OR (b.status='open')!=(b.offset<b.row_count)
-                OR EXISTS(SELECT 1 FROM import_entries e WHERE e.batch_id=b.id AND
-                    (e.position<0 OR e.position>=b.row_count OR (e.position<b.offset)=(e.status='pending')
-                     OR (e.status IN ('new','existing'))!=(e.wish_id IS NOT NULL)
-                     OR (e.status='pending')!=(e.decided_at IS NULL))) LIMIT 1""").fetchone():
-                raise ValueError('inconsistent import journal')
+            from import_journal import inspect_progress
+            inspect_progress(db)
         if marker[0][1]>=4 and db.execute("""SELECT 1 FROM source_changes r
             LEFT JOIN source_changes o ON o.id=r.undo_of
             WHERE r.action='restore' AND (o.id IS NULL OR o.action!='remove'

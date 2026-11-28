@@ -193,3 +193,5 @@ R30: Strukturprüfung vor Migration/Sicherung auch auf historische Layouts anwen
 R31/R32: Pre-Migration-Backups ebenfalls begrenzen, niemals still löschen; Veröffentlichung mit Datei-/Verzeichnis-fsync, no-overwrite und Fehler-/Inodeprüfung testen. Für SQLite-Projekte und JSON-Dateiersatz der Geschwisterprojekte jeweils separat bewerten; echte Strom-/Platten-/Crashfälle nicht durch bloße Mock-Tests als erledigt markieren.
 
 R33: Restore-Vergleiche nicht allein anhand SQL-Dump-Text, Zähler oder ungerahmter Stringkonkatenation durchführen; typisierte Werte, eindeutige Framing-Regeln, Reihenfolge und eine konsistente Lesetransaktion prüfen. Versionswechsel im Prüfverfahren macht alte Erfolgsbelege veraltet, löscht aber keine Backups. Für Pokédex/Buch-Radar und JSON-Geschwister jeweils geeignete eigenständige Prüfungen bewerten.
+
+R34: Bei paginierten persistenten Importen Zustandsautomaten und kontextbezogene Zuordnung zusätzlich zu SQLite-FKs prüfen; transiente Vorschauen strikt validieren und ohne Änderung der Nutzdaten neu erzeugbar halten. Für eShop-Kompass, VR-Navigator, Pokédex und Buch-Radar je nach Importarchitektur bewerten.
