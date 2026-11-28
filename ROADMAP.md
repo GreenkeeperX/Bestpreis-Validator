@@ -4,7 +4,7 @@ Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Protot
 
 ## Produktfokus und nächste Freigabe (P0)
 
-Stand Etappe 27.9a / fortlaufender Senior-Review (CI 46158803191 und 46158866520 bestätigen Variantenkorrektur; private SQLite-Dateipfade implementiert, neue CI offen): nächster arbeitsfähiger Meilenstein ist die manuelle Kaufzentrale auf einer abgesicherten lokalen Testkopie. Import-Grundpfad (inkl. Browserexport/Journal) vorhanden; reversible Herkunftsbelege und protokollierte Web-Archivaktionen umgesetzt; GUI-Vollsicherung/Restore in neue Datei als Prototyp umgesetzt; getrennte JSON-Datenpakete mit Restore in separate Kopie als Prototyp umgesetzt; Kategorien/Tags/Kaufprojekte mit Filtern und Gruppenübersicht umgesetzt; nächste Reihenfolge: Zwischenreview und lokale Installations-/Sicherungsabnahme, Sammelverbindungstest/Protokoll; echte Portalproben und Abgleichqueue parallel, danach automatisierte Preise und Deal-/Sparvorteile. Keine produktive Freigabe vor realer Abnahme. Bestehende Detailaufgaben unten bleiben maßgeblich; erledigte Teilschritte von offenen Resten trennen.
+Stand Etappe 27.9a / fortlaufender Senior-Review (CI 46159272215 und 46159323335 bestätigen private SQLite-Dateipfade; 264 Python + 5 Node je Matrixlauf; nächste Etappe 27.9b): nächster arbeitsfähiger Meilenstein ist die manuelle Kaufzentrale auf einer abgesicherten lokalen Testkopie. Import-Grundpfad (inkl. Browserexport/Journal) vorhanden; reversible Herkunftsbelege und protokollierte Web-Archivaktionen umgesetzt; GUI-Vollsicherung/Restore in neue Datei als Prototyp umgesetzt; getrennte JSON-Datenpakete mit Restore in separate Kopie als Prototyp umgesetzt; Kategorien/Tags/Kaufprojekte mit Filtern und Gruppenübersicht umgesetzt; nächste Reihenfolge: Zwischenreview und lokale Installations-/Sicherungsabnahme, Sammelverbindungstest/Protokoll; echte Portalproben und Abgleichqueue parallel, danach automatisierte Preise und Deal-/Sparvorteile. Keine produktive Freigabe vor realer Abnahme. Bestehende Detailaufgaben unten bleiben maßgeblich; erledigte Teilschritte von offenen Resten trennen.
 
 Aktualisierte Freigabereihenfolge (verbindliche Priorisierung; Einzelaufgaben in den ursprünglichen Abschnitten und R-Befunden unten):
 1. P0/P1: CI-Basis 46104164771 grün; Etappe 27: Revisions-/Integritäts- und Korrekturgrenzen (R09/R16/R19/R15/R17), danach Detailgrenzen (R11).
@@ -19,7 +19,7 @@ Aktualisierte Freigabereihenfolge (verbindliche Priorisierung; Einzelaufgaben in
 Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universeller Produktkatalog. Erfolg bedeutet, dass der Nutzer verstreute Listen zusammenführt, den Bestand schnell sichtet, priorisiert, überholte Pläne verwirft oder archiviert und relevante Anschaffungen samt Preis und Herkunft wiederfindet. Technische Produktdetails sind optional und keine Freigabevoraussetzung.
 
 - [x] Eingangsbereich Zu erledigen für ungesichtete Vorhaben, Linkimport ohne Pflicht zur Produktpflege und klickbare Herkunftslinks (Prototyp). Offene Konflikt-/Duplikataufgaben und reale Portalabnahme siehe A.
-- [x] Kaufvorhaben als zentrale Einheit, mehrere Links/Alternativen, optionale Produktpflege, Kategorien/Projekte, Kaufabsicht/Priorität/Zielpreis/Notizen, keine doppelte Planung von Alternativen. Detailpagination und Korrekturen offen (R11/A).
+- [x] Kaufvorhaben als zentrale Einheit, mehrere Links/Alternativen, optionale Produktpflege, Kategorien/Projekte, Kaufabsicht/Priorität/Zielpreis/Notizen, keine doppelte Planung von Alternativen. Detailpagination und weitergehende Identitätskorrekturen offen (R11/A); R19-Kernkorrekturen CI-bestätigt.
 - [x] Lebenszyklus-Prototyp getrennt von Kaufabsicht/Recherche und Archivflag: aktiv, zurückgestellt, erledigt, verworfen, reaktivieren; Entscheidung mit Zeitpunkt protokolliert. Priorität und persönliche Sichtung gespeichert; Bestandsdaten bleiben erhalten.
 - [x] Web-Archivcheckbox durch explizite protokollierte Lebenszyklusaktionen ersetzt; normale Bearbeitung erhält Archivstatus. Alter eigenständiger CLI-Pfad nicht umgestellt.
 - [x] Wiedervorlage mit Audit und Fälligkeitsansicht (C2a).
@@ -34,6 +34,27 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [x] Gruppierung, Spaltenwahl, gespeicherte Ansichten und explizite Standard-Klappzustände (C2c).
 - [ ] Reale UI-Abnahme, Komfort der Klappzustände, Bilder, gemeinsame aktive Abgleichzuordnungen und weitere Filter absichern.
 - [ ] Erste alltagstaugliche Version erst nach Backup-/Migrationssicherheit und Bedien-/Importtests. Automatische Preise, Quellenprüfung und Importe parallel weiterführen; keine Produktdetail-Vollständigkeit verlangen.
+
+## Aktueller Arbeitsplan ab Etappe 27.9b (28.11.2026)
+
+Die nachstehenden Etappen konkretisieren die Freigabereihenfolge; die ursprünglichen Anforderungen und R-Befunde bleiben erhalten. CI-Bestätigung ist keine praktische Freigabe.
+
+| Etappe | Schwerpunkt | Status / Gate |
+|---|---|---|
+| 26 | Senior-Review, HTTP-/SQL-Grundstabilisierung | abgegrenzte Korrekturen CI-bestätigt |
+| 27.1–27.8b | Revisionen, Quellenkonflikte, Kauf-/Preis-/Angebots-/Varianten-Audits | Kernpfade CI-bestätigt; Restbefunde R16/R19 unten |
+| 27.9a | private DB-/Sidecar-/Snapshot-Dateipfade | CI-bestätigt; reale Installation offen |
+| 27.9b | R15/R21: Schreib-/Export-/Restore-Validierung, Altbestände, Grenzwerte | nächste Umsetzung; Feld-/Schreibpfadmatrix, Regressionen, keine stille Reparatur |
+| 27.9c | R17/R19/R06: Schema-/Restore-Invarianten, veraltete Formulare nach Variantenstatuswechsel, Transaktionen und Fehlerfälle | offen |
+| 28.1–28.3 | R03/R11/R05: modulare Webgrenzen, bedarfsgerechte paginierte Details, reproduzierbare Benchmarks 100/1.000/5.000/10.000 | offen; Baseline vor Optimierung, fachliche Summen erhalten |
+| 29 | R06/R17: Installation, Update/Rollback, externe Sicherung, monatlicher automatisierter Restore-Test | offen |
+| 30 | R08: reale lokale UI-/UX-/Ressourcenabnahme, erste manuelle lokale Testversion | Freigabegate; keine produktive Freigabe allein aus CI |
+| 31–32 | A/R10/R14/R16: reale Portalexporte, Identität, GTIN-Konflikte, reversible Zuordnung/Zusammenführung | offen; zulässige unabhängige Proben parallel |
+| 33–35 | D/E: Quellenverwaltung, persistente Queue, zulässige Adapter, Preisverläufe/-regeln/-wecker | offen |
+| 36–38 | F: Google Shopping/mydealz, Cashback/Gutscheine, quellenübergreifende Bestpreisvalidierung | offen; belegte Bedingungen, keine Pflichtabos |
+| 39 | G/H: optionale Recherche-/Komfortfunktionen, gestufte Gesamtabnahme | offen |
+
+R07/R18 und der vollständige unabhängige Senior-Review bleiben querschnittlich. Keine zusätzliche Aufgabenliste; Details in den folgenden Abschnitten.
 
 ## 0.1 – Machbarkeit und Vorlagenwahl (P0)
 - [x] Repository initialisieren und Projektziel definieren.
@@ -229,7 +250,7 @@ Befundbasis: docs/ZWISCHENREVIEW.md (7d381b9). Keine produktive Abnahme.
 - [ ] R03/R05: Web-UI schrittweise modularisieren, Restmengen-/Budgetabfragen messen und belegte Engpässe verbessern.
 - [ ] R06/R08: Migrationsgrenzen, Installation, Update/Rollback, monatliche Restore-Prüfung, externe Sicherung und reale Browser-/Mobil-/Tastatur-/Ressourcenabnahme.
 - [ ] R07: README und langfristige Dokumentation konsolidieren, Testbelege erhalten.
-- [x] R09: atomare Vorhabenrevision bei Kaufkorrektur (77598e6), CI 46104952558 bestätigt. Audit verbleibt R19.
+- [x] R09: atomare Vorhabenrevision bei Kaufkorrektur (77598e6), CI 46104952558 bestätigt. Audit und Ersatzketten inzwischen unter R19 CI-bestätigt.
 - [ ] R10: zulässige reale Portalexporte und getrennte Adapter-Holdouts, Abgleichqueue; keine Freigabe ohne Nachweis.
 
 ## Ergänzung Senior-Review (Basis 1da9968)
@@ -239,7 +260,7 @@ Befundbasis: docs/ZWISCHENREVIEW.md (7d381b9). Keine produktive Abnahme.
 - [ ] R15 (P1): übergroße SQLite-IDs liefern HTTP 400 statt Verbindungsabbruch; implementiert, CI 46104164771 erfolgreich. Eingabe-/Paketvalidierung und Snapshot-Konsistenz systematisch prüfen.
 - [ ] R11 (P1): Varianten-/Angebotsdetail paginieren; Historien nur bei Bedarf, volle Bestpreis-/Tiefstpreissummen fachlich erhalten; Messung der Antwortgröße.
 - [ ] R16 (P1): exakte URL mit ungelöstem Entfernungsbeleg als Konflikt in Vorschau und Journal überspringen; explizite Zuordnung/Wiederherstellung weiterhin möglich. Implementiert (77598e6), CI 46104952558 bestätigt. Geänderte URL mit gleicher unbestätigter Portal-Kennung (Geizhals/Idealo/Amazon) bei ungelöster Entfernung oder inaktivem Vorhaben: Konflikt in Vorschau, Journal und Revisionsabgleich implementiert (aa59d23), CI 46106207945 und 46106250193 bestätigt. Andere aktive Varianten werden nicht automatisch zusammengeführt. Reale Portalproben, skalierbare Kennungsindizes und weitergehende Identitäts-/Konflikthistorie verbleiben Etappe 31/32; keine allgemeine Identitätsgarantie.
-- [ ] R17 (P1): private SQLite-Dateien und Sidecars (0600, Eigentümer, reguläre Datei, keine Hard-/Symlinks), unmittelbares Elternverzeichnis (Eigentümer, nicht gruppen-/weltbeschreibbar), Web-/Legacy-Öffnen und Snapshot-Quelle/Ziel prüfen (33ab215, Testfixture 67cdc7a); Bestandsrechte nicht automatisch ändern. Erste CI 46159224068 rot wegen fremder Testdatei 0644; korrigierte CI offen. Weiter offen: Schema-/Paket-Invarianten, Wiederherstellungsgrenzen und praktische Installation/Abnahme; keine automatische Löschung von Sicherungen.
+- [ ] R17 (P1): private SQLite-Dateien und Sidecars (0600, Eigentümer, reguläre Datei, keine Hard-/Symlinks), unmittelbares Elternverzeichnis (Eigentümer, nicht gruppen-/weltbeschreibbar), Web-/Legacy-Öffnen und Snapshot-Quelle/Ziel prüfen (33ab215, Testfixture 67cdc7a); Bestandsrechte nicht automatisch ändern. Erste CI 46159224068 rot wegen fremder Testdatei 0644; korrigierte CI 46159272215 und 46159323335 erfolgreich. Weiter offen: Schema-/Paket-Invarianten, Wiederherstellungsgrenzen und praktische Installation/Abnahme; keine automatische Löschung von Sicherungen.
 - [ ] R18 (P1): CI-Fail-fast diagnostisch verbessern, einheitlicher Test-Runner/Discovery, explizite Node-Version, Actions-Versionen und Abhängigkeiten prüfen, Syntaxprüfung und Browser-E2E; unabhängige Holdouts statt nur eigener Fixtures. 
 - [ ] R19 (P1): Kaufkorrektur-Audit für Cashback und Storno/Wiederaufnahme, revisionsgebunden und atomar, mit vorher/nachher-Werten, Zeitstempel, paginierter Anzeige und Sicherungs-/Paketprüfung implementiert (b9d29f1), Schema 11/Paket 8; CI 46106767936 und 46106832972 bestätigt. Ältere Korrekturen ohne Belege bleiben ausdrücklich unbekannt. Weitere Kaufkorrekturen (Datum, Menge, Betrag, Händler, Rabatt, Cashback) über atomare verknüpfte Ersatzbuchung mit Pflichtbegründung, ursprünglichem Schätzsnapshot und höchstens einer aktiven Buchung pro Kette implementiert (d57f2f5). Reaktivierung nur wenn alle anderen Ketteneinträge storniert; weitere Ersatzbuchungen nur am Kettenende. Keine automatische Übertragung in alte, nicht verknüpfte Buchungen. Schema 14/Paket 11, CI 46149196423 und 46149259822 bestätigt. Reversibler Ausschluss fehlerhafter Preisbeobachtungen samt Begründung, Revisionsschutz aller verknüpften Vorhaben, Historie, konsistente Filter für Bestpreis/Tiefstpreis/Zielpreis/Vorhabenliste implementiert (f0f1eb6), Schema 12/Paket 9, CI 46108636867 und 46108680877 bestätigt. Ältere gültige Beobachtungen nur innerhalb der Frist als aktuell; gültige Nichtverfügbarkeit bleibt maßgeblich. Angebotspause/Wiederaufnahme und revisionsgeschützter Ersatz sachlich fehlerhafter Händler-/URL-/Zustandsdaten implementiert (b68843f), mit Pflichtbegründung, Historie und atomarem Revisionsschutz aller verknüpften Vorhaben. Pausierte Angebote nur aus aktuellen Vergleichen nehmen; fehlerhaft ersetzte auch aus historischen Tiefs. Ersatzangebot ohne alte Beobachtungen, keine automatische Zuordnung zu bestehendem Angebot. Schema 13/Paket 10, CI 46148953501 und 46149008282 bestätigt. Variantenkorrektur (27.8b, 86ad197): vorhabensbezogener Ausschluss/Wiederaufnahme und neuer Ersatz ohne Preisübernahme, gemeinsame Varianten anderer Vorhaben unverändert, Revision/Begründung/Audit, Schutz vor neuer Erfassung aus ausgeschlossener Zuordnung, konsistente Preisfilter. Schema 15/Paket 12, CI 46158803191 und 46158866520 bestätigt. Doppelte GTINs (auch unveränderte belegte GTIN) ablehnen; kein automatisches Zusammenführen, keine globale Metadatenkorrektur. Weitergehende Identitäts-/GTIN-Korrektur und explizite Zuordnung bestehender Varianten verbleiben Etappe 32; vollständige praktische/Lastabnahme offen; keine stillschweigende Preis-/Bestandsänderung.
 - [ ] R20 (P2): vor LAN-/Mehrnutzerbetrieb separates Sicherheitsmodell, Authentifizierung und HTTPS/Proxy-Abnahme; bis dahin strikt Loopback.

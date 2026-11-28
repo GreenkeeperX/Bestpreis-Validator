@@ -74,7 +74,7 @@ Basis 09769b90ddcbbc6d8a4c9d24438a79ea2f2800ea; CI 46104952558 vollständig erfo
 | `docs/QUELLEN.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
 | `docs/TESTBERICHT.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
 | `docs/ZWISCHENREVIEW.md` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
-| `tools/backup_db.py` | 33ab215 / 67cdc7a | gezielte Dateipolitik-/Snapshot-/Legacy-/Regressionspfade | R17 (frühere Befunde siehe oben) | CI 46159224068 Fixturefehler, Korrektur-CI offen |
+| `tools/backup_db.py` | 33ab215 / 67cdc7a | gezielte Dateipolitik-/Snapshot-/Legacy-/Regressionspfade | R17 (frühere Befunde siehe oben) | CI 46159272215/46159323335 bestätigt; Vollreview offen |
 | `tools/browser_export.js` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
 | `tools/browser_export.py` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
 | `tools/data_packages.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
@@ -98,7 +98,7 @@ Basis 09769b90ddcbbc6d8a4c9d24438a79ea2f2800ea; CI 46104952558 vollständig erfo
 | `tools/source_corrections.py` | 73dc58b | gezielte Revisions-/Transaktionspfade | R22 | CI 46106000686 bestätigt; Vollreview offen |
 | `tools/source_links.py` | aa59d23 | gezielte Konflikt-/Vorschau-/Regressionspfade | R16 (weitere frühere Befunde siehe oben) | CI 46106250193 bestätigt; Vollreview offen |
 | `tools/source_registry.py` | — | inventarisiert; vollständiger Review offen | — | kein eigener CI-Schritt nachgewiesen |
-| `tools/store_v2.py` | 33ab215 / 67cdc7a | gezielte Dateipolitik-/Snapshot-/Legacy-/Regressionspfade | R17 (frühere Befunde siehe oben) | CI 46159224068 Fixturefehler, Korrektur-CI offen |
+| `tools/store_v2.py` | 33ab215 / 67cdc7a | gezielte Dateipolitik-/Snapshot-/Legacy-/Regressionspfade | R17 (frühere Befunde siehe oben) | CI 46159272215/46159323335 bestätigt; Vollreview offen |
 | `tools/test_backup_now.py` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/test_browser_export.js` | — | inventarisiert; vollständiger Review offen | — | CI-Schritt 46104952558 |
 | `tools/test_data_packages.py` | 09769b9 → 96ae4ad | statisch gelesen; keine vollständige unabhängige Abnahme | R21/R22 | R21 CI 46105168515 erfolgreich; Vollreview offen |
@@ -120,11 +120,11 @@ Basis 09769b90ddcbbc6d8a4c9d24438a79ea2f2800ea; CI 46104952558 vollständig erfo
 | `tools/test_source_links.py` | 09769b9 (Basis vorheriger Etappe) | gezielte Pfade in Etappe 27.1 | R09/R16 | CI-Schritt 46104952558; Vollreview offen |
 | `tools/test_source_registry.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
 | `tools/test_web_preview.py` | 09769b9 | gezielte statische Pfade | R02/R04/R21 | CI-Schritt 46104952558 |
-| `tools/test_web_schema.py` | 33ab215 / 67cdc7a | gezielte Dateipolitik-/Snapshot-/Legacy-/Regressionspfade | R17 (frühere Befunde siehe oben) | CI 46159224068 Fixturefehler, Korrektur-CI offen |
+| `tools/test_web_schema.py` | 33ab215 / 67cdc7a | gezielte Dateipolitik-/Snapshot-/Legacy-/Regressionspfade | R17 (frühere Befunde siehe oben) | CI 46159272215/46159323335 bestätigt; Vollreview offen |
 | `tools/web_preview.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
-| `tools/web_schema.py` | 33ab215 / 67cdc7a | gezielte Dateipolitik-/Snapshot-/Legacy-/Regressionspfade | R17 (frühere Befunde siehe oben) | CI 46159224068 Fixturefehler, Korrektur-CI offen |
+| `tools/web_schema.py` | 33ab215 / 67cdc7a | gezielte Dateipolitik-/Snapshot-/Legacy-/Regressionspfade | R17 (frühere Befunde siehe oben) | CI 46159272215/46159323335 bestätigt; Vollreview offen |
 | `tools/wish_lifecycle.py` | 86ad197 | gezielte Varianten-/Preisfilter-/Audit-/Migration-/Paket- bzw. Regressionspfade | R19 (frühere Befunde siehe oben) | CI 46158866520 bestätigt; Vollreview offen |
-| `tools/wish_store.py` | 33ab215 / 67cdc7a | gezielte Dateipolitik-/Snapshot-/Legacy-/Regressionspfade | R17 (frühere Befunde siehe oben) | CI 46159224068 Fixturefehler, Korrektur-CI offen |
+| `tools/wish_store.py` | 33ab215 / 67cdc7a | gezielte Dateipolitik-/Snapshot-/Legacy-/Regressionspfade | R17 (frühere Befunde siehe oben) | CI 46159272215/46159323335 bestätigt; Vollreview offen |
 
 Nächste Reviewblöcke: Datenbankmutationen/Revisionen und Paket-/Backupgrenzen; Offline-Extraktion/Identität; HTTP/UI/Import/Quellen; Testarchitektur/CI; Dokumentation und reale Ressourcen-/Betriebsabnahme. Prioritäten verbindlich in ROADMAP.md. Matrix nach jedem Abschnitt fortschreiben.
 
@@ -142,8 +142,10 @@ Etappe 27.8a: R19 Angebotspause/-ersatz CI-bestätigt (46148953501/46149008282, 
 
 Etappe 27.8b: R19 Kauf-Ersatzketten CI 46149259822 bestätigt (259 Python + 5 Node je Matrixlauf). Varianten-Audit auf Vorhaben/Variante, Ausschluss/Wiederaufnahme und Ersatz ohne Übertragung von Angeboten/Preisen. Globale Variante und andere Vorhaben unverändert, Korrekturbelege und Originalhistorie lesbar, Mutationen bei ausgeschlossener Zuordnung abweisen, aktuelle und historische Preisfilter konsistent angepasst. Schema 15/Paket 12, Formate 1–11 lesbar. Drei neue Testmethoden, CI 46158803191 offen. Keine globale Metadatenkorrektur, keine Wiederverwendung belegter GTINs/automatische Zusammenführung; Etappe 32. Stale Angebots-/Beobachtungskorrekturformulare nach Ausschluss und Wiederaufnahme übergreifend weiter prüfen, Erfassungsformulare bereits revisionsgebunden. SQL-Zusatzkosten, Detailgrenzen, unabhängige Browser-/Lastabnahme offen. Inventar unverändert (63 Dateien). Keine manipulationssichere externe Auditierung.
 
-Etappe 27.9a: R19 Variantenkorrektur CI 46158866520 bestätigt (262 Python + 5 Node je Matrixlauf). R17 Dateipolitik: 33ab215 gemeinsame private DB-/Sidecar-/Elternverzeichnisprüfung in Web/Legacy/Snapshot; keine eigenmächtige Bestandsrechteänderung, vertrauenswürdige Vorfahren und gleichberechtigte Prozesse vorausgesetzt. 67cdc7a korrigiert Testfixture nach CI 46159224068 (fremde DB 0644 löste neue Schutzgrenze statt Schemafehler aus). Korrektur-CI 46159272215 offen; keine praktische Installations-/Restore-Abnahme. Inventar +1 Python-Datei (64 Dateien, 50 Python, 2 JS, 22 Testdateien). Neue Dateizeile ergänzt; volle unabhängige Abnahme ausstehend. Nächster Schwerpunkt R15/R21 Paket-/Schreibvalidierung und R19 stale Korrekturformulare.
+Etappe 27.9a: R19 Variantenkorrektur CI 46158866520 bestätigt (262 Python + 5 Node je Matrixlauf). R17 Dateipolitik: 33ab215 gemeinsame private DB-/Sidecar-/Elternverzeichnisprüfung in Web/Legacy/Snapshot; keine eigenmächtige Bestandsrechteänderung, vertrauenswürdige Vorfahren und gleichberechtigte Prozesse vorausgesetzt. 67cdc7a korrigiert Testfixture nach CI 46159224068 (fremde DB 0644 löste neue Schutzgrenze statt Schemafehler aus). Korrektur-CI 46159272215 und 46159323335 erfolgreich; keine praktische Installations-/Restore-Abnahme. Inventar +1 Python-Datei (64 Dateien, 50 Python, 2 JS, 22 Testdateien). Neue Dateizeile ergänzt; volle unabhängige Abnahme ausstehend. Nächster Schwerpunkt R15/R21 Paket-/Schreibvalidierung und R19 stale Korrekturformulare.
 
 | Datei | Commit | Prüftiefe | Befund | Status |
 |---|---|---|---|---|
-| `tools/private_files.py` | 33ab215 | Implementierung und gezielte statische Prüfung | R17 | CI offen, lokale Abnahme offen |
+| `tools/private_files.py` | 33ab215 | Implementierung und gezielte statische Prüfung | R17 | CI 46159323335 bestätigt, lokale Abnahme offen |
+
+Stand 27.9a bestätigt: 64 versionierte Dateien, 50 Python, 2 JS, 22 separate Testdateien; web_preview.py 129161 Bytes. Beide CI-Jobs 46159323335 mit je 264 Python + 5 Node erfolgreich (538 Ausführungen). R19-Kernkorrekturen CI-bestätigt, globale GTIN/Identität Etappe 32 und veraltete Korrekturformulare 27.9c bleiben offen. R17-Dateipolitik CI-bestätigt, weitere Integritäts-/Restore-Grenzen offen. Keine Gleichsetzung von Inventar, CI, unabhängiger Prüfung und praktischer Abnahme. Nächster Schwerpunkt R15/R21 (27.9b).
