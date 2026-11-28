@@ -12,7 +12,9 @@ Stand: 28.11.2026. [x] abgeschlossen, [ ] offen. Keine geplante Funktion als imp
 - [ ] Unabhängige Quellenbelege für Varianten, Verkäufer, Menge und Rabatte; Konflikte und Adapterversionen absichern. Manuelle Angaben sind noch kein Nachweis.
 - [x] Gemeinsamer synthetischer Fixture-Korpus (15 Fälle) und Baseline-Benchmark mit getrenntem Precision/Recall; exportierbar.
 - [ ] Unabhängigen Holdout und Identitäts-/Angebotsbenchmark ergänzen; externe Adapter mit denselben Fixtures messen.
-- [ ] Microdata und referenzierte JSON-LD-Offers gezielt untersuchen; Baseline: 7/9 EUR-Rohpreise erkannt.
+- [x] Experimentellen Extraktor v2 für eingeschränkte Microdata und lokale JSON-LD-Offer-Referenzen entwickeln: 9/9 Rohpreise im bekannten Korpus, 9 zusätzliche Tests.
+- [ ] v2 unabhängig prüfen und in die Review-Pipeline integrieren; komplexes Microdata, doppelte JSON-Schlüssel, formatübergreifende Widersprüche, gemeinsame Referenzen und Bedingungen absichern. Keine automatische Bestätigung.
+- [x] CI für Python 3.12/3.13 eingerichtet; erster Lauf erfolgreich (46086956152); neue Module zum Workflow hinzugefügt.
 - [x] Spezialkandidaten Catalog Forge, product-matcher, CommerceLens, extruct und price-parser vertieft dokumentieren.
 - [x] Erweiterte Vorlagensuche und erste dokumentierte Struktur-/Lizenz-/Codeprüfung durchführen.
 - [x] Quellen-Machbarkeit und Prüfprotokoll dokumentieren.
@@ -23,6 +25,8 @@ Stand: 28.11.2026. [x] abgeschlossen, [ ] offen. Keine geplante Funktion als imp
 - [ ] Architekturentscheidung mit gewichteter Matrix und Ausschlussgründen dokumentieren.
 
 ## 0.2 – Grundgerüst (P0)
+- [x] Experimenteller SQLite-Kern: Kaufwunsch, Kaufabsicht, Recherchestatus, Zielpreis, Produkt, Variante, Alternativen (6 Tests; CLI add/list).
+- [ ] Schema-Migrationen, mehrere Varianten desselben Modells, CRUD, sichere Backups, Angebote/Beobachtungen und Weboberfläche ergänzen; Prototyp noch nicht produktiv.
 - [ ] Datenmodell: Kaufprojekt, Kaufwunsch, Produkt, Variante, Kennung, Quelle, Händler, Angebot, Beobachtung, Preisregel, Recherche, Kauf.
 - [ ] Lokale persistente Datenhaltung, Migrationen, API, responsive deutsche Oberfläche.
 - [ ] Installation Linux/Docker, Sicherheitsmodell, Backups, Tests und Releases.
