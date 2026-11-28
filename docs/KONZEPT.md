@@ -14,8 +14,14 @@ Stand: 28.11.2026. Arbeitstitel KaufKompass abgelöst; Ziel unverändert: ein lo
 | Gesamtpreis | Versand, Zustand, Menge, Währung, Gutscheine, Cashback, Mitgliedschaft, Mindestbestellwert, Gebühren, Zubehör; regulärer vs persönlich erreichbarer Preis | EUR-Neuware, Stückzahl eins, bestätigte Versandkosten, Ausschluss erkannter Bedingungen; weiter offen |
 | Recherche | Anforderungen, gewichtete Kriterien, Kandidaten, Tests/Videos/Notizen, offene Fragen, optional KI mit nachvollziehbarer Importvorschau | Alternativenmodell vorhanden; Recherchefunktionen offen |
 | Planung | Kaufprojekte, Budget, Mengen, Kaufzeitpunkt, Abhängigkeiten, Kaufhistorie, Alternativen nach Kauf pausieren | offen |
-| Oberfläche | Jetzt, Wunschliste, Recherche, Preise, Planung, Archiv, Einlesen, Einstellungen; globale Suche, kompakte Tabellen und Karten, Filter, Zu erledigen | Wunschliste, Archiv und Einlesen in lokaler Vorschau; weitere Reiter offen |
-| Betrieb | Linux, optional Docker/PWA, lokale Daten, keine Pflichtabos, kompakter einklappbarer Status in Einstellungen, keine aufdringlichen Benachrichtigungen, Backups monatlich wiederherstellen | CLI- und lokale HTTP-Prototypen, CI unter Python 3.12/3.13; Betriebskonzept noch umzusetzen |
+| Oberfläche | Jetzt, Wunschliste, Recherche, Preise, Planung, Archiv, Einlesen, Einstellungen; globale Suche, kompakte Tabellen und Karten, Filter, Zu erledigen | Jetzt (manuelle Zielpreise), Wunschliste, Archiv und Einlesen in lokaler Vorschau; weitere Reiter offen |
+| Betrieb | Linux, optional Docker/PWA, lokale Daten, keine Pflichtabos, kompakter einklappbarer Status in Einstellungen, keine aufdringlichen Benachrichtigungen, Backups monatlich wiederherstellen | CLI- und lokale HTTP-Prototypen, CI unter Python 3.12/3.13; manuelle SQLite-Sicherung und Restore in neue Datei; automatisierte Betriebs-/Migrationssicherheit offen |
+
+## Parallelisierte Entwicklung und Freigabe
+
+1. Nutzbare Grundanwendung: Wunschliste und manueller Preismanager mit Jetzt-Ansicht sind als lokale Vorschau vorhanden. Weiter mit Preisregeln, Angebotskorrekturen, Variantenpflege, Importen, Recherche und Planung.
+2. Betriebssicherheit (P0): Sicherung und Restore-Grundlage vorhanden. Einheitliche Schema-Migrationen, Backup vor Upgrade, monatlicher Restore-Test, Sicherheitsprüfung, Installationsweg, LAN-Authentifizierung und Ressourcenmessungen bleiben offen. Bis zur Abnahme nur Testdaten verwenden.
+3. Automatische Datenbeschaffung (P0): zulässige Quellenproben, praktische Vorlagenvergleiche, unabhängiger Matching-/Extraktions-Holdout, Adapter, Abrufversuche und persistente Warteschlange. Kein automatischer Bestpreis ohne Beleg. Diese Arbeiten nicht durch weitere reine UI-Ausbaustufen verdrängen.
 
 ## Entwicklungspfad
 
