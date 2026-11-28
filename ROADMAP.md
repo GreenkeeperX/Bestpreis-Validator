@@ -190,3 +190,6 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 - [ ] Unabhängiger Matching-Testbestand, externe Adaptervergleichsmessungen und zulässige Live-Quellenproben parallel fortführen.
 
 Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschränkungen und übertragbare Erkenntnisse.
+
+- [x] C2a.1: isolierte Kalender-/Sichtungsregeln und vier Testmethoden in CI aufgenommen; noch keine UI oder persistente Wiedervorlage. CI-Ergebnis ausstehend.
+- [ ] C2a.2: Web-Schema 6, persönliche Datenpakete v3 mit v1/v2-Kompatibilität, Audit/Revision, Fälligkeitsfilter, Einstellungen und HTTP-/Migrationstests. C2b/C2c/C3 bleiben offen.
