@@ -65,6 +65,30 @@ Der manuelle Bestpreis wird je Variante aus der letzten Beobachtung jedes Angebo
 
 Tests: `python3 tools/test_manual_prices.py`.
 
+### Jetzt-Ansicht
+
+Unter **Jetzt** werden aktuelle manuell erfasste Zielpreisangebote angezeigt, pro Kaufwunsch und Variante jeweils das günstigste vergleichbare Angebot. Archivierte Wünsche, fehlende Zielpreise, veraltete, nicht verfügbare oder bedingte Angebote sowie unbekannter Versand werden ausgeschlossen. Filter nach Kaufabsicht; Recherchefortschritt bleibt sichtbar. Keine Kaufempfehlung und keine Live-Verifikation.
+
+### Manuelle SQLite-Sicherung und Wiederherstellung
+
+Vor Änderungen an Testdaten oder Updates:
+
+```sh
+mkdir -p -m 700 backups
+python3 tools/backup_db.py backup data/web-preview.sqlite "backups/web-preview-$(date +%Y%m%d-%H%M%S).sqlite"
+```
+
+Für einen Wiederherstellungstest die konkrete Sicherungsdatei auswählen, Anwendung zunächst beenden und in eine **neue** Datei wiederherstellen:
+
+```sh
+python3 tools/backup_db.py restore backups/DATEINAME.sqlite data/restore-test.sqlite
+python3 tools/web_preview.py --db data/restore-test.sqlite
+```
+
+DATEINAME durch den tatsächlichen Dateinamen ersetzen. Keine vorhandene Datenbank oder SQLite-Nebendatei wird überschrieben. Sicherung verwendet die SQLite Backup API (auch WAL-Inhalte), prüft unterstützte Schemaversion, Datenbankintegrität und Fremdschlüssel, legt die Zieldatei mit restriktiven Rechten an. Zielverzeichnis muss existieren, auf einem Linux-Dateisystem liegen und vertrauenswürdig sein. Sicherung enthält alle privaten Daten unverschlüsselt; niemals in Git oder öffentlich ablegen. Keine automatische Sicherung, keine komplette Migrationsgarantie oder externe Sicherung. Weiterhin nur Testdaten verwenden.
+
+Tests: `python3 tools/test_backup_now.py`.
+
 ## Datenschutz
 
 Dieses Repository ist öffentlich. Private Wunschlisten, Kontodaten, Cookies, Zugangsdaten, echte Kaufdaten und private Screenshots gehören ausschließlich in lokale Datenverzeichnisse und niemals in Git.
