@@ -48,6 +48,41 @@ def _init_sources(db):
         db.execute('INSERT INTO source_component VALUES(1,1)')
 
 
+def _identity_conflicts(db, rows):
+    """Find conservative changed-URL conflict hints, never identity matches.
+
+    Stream only relevant removal/inactive evidence once per portal page.
+    Full URL identity and existing source-label semantics remain unchanged.
+    """
+    # Local import avoids the dependency cycle with portal_links.checked_url.
+    from portal_links import product_key
+    keys={product_key(url) for url,_,_ in rows}-{None}
+    if not keys:
+        return {}
+    result={}
+    for row in db.execute("""SELECT c.url,c.source,w.id,w.revision,w.title,w.archived,
+        EXISTS(SELECT 1 FROM source_evidence e WHERE e.wish_id=c.wish_id AND e.url=c.url)
+        FROM source_changes c JOIN wishes w ON w.id=c.wish_id
+        WHERE c.action='remove'
+        AND NOT EXISTS(SELECT 1 FROM source_changes n WHERE n.wish_id=c.wish_id
+            AND n.url=c.url AND n.source=c.source AND n.id>c.id)
+        AND NOT EXISTS(SELECT 1 FROM source_evidence e WHERE e.wish_id=c.wish_id
+            AND e.url=c.url AND e.source=c.source)"""):
+        old_url,origin,wid,rev,title,archived,has_other=row
+        key=product_key(old_url)
+        if key in keys:
+            result.setdefault(key,[]).append((old_url,origin,has_other,(wid,rev,title,archived,'removed_identity')))
+    for row in db.execute("""SELECT DISTINCT e.url,w.id,w.revision,w.title,w.archived
+        FROM source_evidence e JOIN wishes w ON w.id=e.wish_id
+        LEFT JOIN wish_lifecycle l ON l.wish_id=w.id
+        WHERE w.archived=1 OR COALESCE(l.state,'active')!='active'"""):
+        old_url,wid,rev,title,archived=row
+        key=product_key(old_url)
+        if key in keys:
+            result.setdefault(key,[]).append((old_url,None,False,(wid,rev,title,archived,'inactive_identity')))
+    return result
+
+
 def plan_import(db, rows, target=None):
     """Read-only preview. Owners and revisions are rechecked under the write lock."""
     if not 1<=len(rows)<=100:
@@ -57,6 +92,8 @@ def plan_import(db, rows, target=None):
         row=db.execute('SELECT revision FROM wishes WHERE id=?',(wid,)).fetchone()
         if row is None or row[0]!=rev:
             raise ValueError('wish missing or revision conflict')
+    from portal_links import product_key
+    identity_conflicts=_identity_conflicts(db,rows)
     plan=[]
     seen=set()
     for url,title,source in rows:
@@ -75,12 +112,29 @@ def plan_import(db, rows, target=None):
             AND NOT EXISTS(SELECT 1 FROM source_evidence e WHERE e.wish_id=c.wish_id AND e.url=c.url AND e.source=c.source)
             AND (c.source=? OR NOT EXISTS(SELECT 1 FROM source_evidence e WHERE e.wish_id=c.wish_id AND e.url=c.url))
             ORDER BY w.id""",(url,source)))
-        plan.append(owners+removed)
+        # Changed URL: preserve explicit removals and inactive wish decisions.
+        # A current exact owner is already known; inactive identity alone must
+        # not block reimport of that same wish. An explicitly re-added origin
+        # on the new URL is also not an unresolved conflict for that origin.
+        exact_ids={o[0] for o in owners}
+        exact_origin_ids={r[0] for r in db.execute(
+            'SELECT wish_id FROM source_evidence WHERE url=? AND source=?',(url,source)
+        )} if owners else set()
+        hints=set()
+        for old_url,origin,has_other,hint in identity_conflicts.get(product_key(url),()):
+            if old_url==url:
+                continue
+            if hint[4]=='removed_identity':
+                if (origin==source or not has_other) and hint[0] not in exact_origin_ids:
+                    hints.add(hint)
+            elif hint[0] not in exact_ids:
+                hints.add(hint)
+        plan.append(owners+removed+tuple(sorted(hints)))
     return tuple(plan)
 
 
 def import_conflict(owners):
-    return len(owners)>1 or any(o[4]=='removed' for o in owners)
+    return len(owners)>1 or any(o[4] in ('removed','removed_identity','inactive_identity') for o in owners)
 
 
 def import_rows(db, rows, *, target=None, expected=None, managed=False):

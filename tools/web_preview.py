@@ -781,7 +781,13 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
             if target is not None:
                 status='Zuordnen / Herkunft ergänzen'
                 if any(o[0]!=target[0] for o in owners):
-                    status+=' · Konflikt: URL auch anderen Vorhaben zugeordnet; keine Zusammenführung'
+                    status+=' · Konflikt: andere Vorhaben betroffen; keine Zusammenführung'
+                if any(o[4] in ('removed','removed_identity','inactive_identity') for o in owners):
+                    status+=' · Frühere manuelle Entscheidung beachten; ausdrückliche Zuordnung'
+            elif any(o[4]=='removed_identity' for o in owners):
+                status='Konflikt: gleiche unbestätigte Portal-Kennung wie manuell entfernter Link – wird übersprungen; bitte ausdrücklich zuordnen'
+            elif any(o[4]=='inactive_identity' for o in owners):
+                status='Konflikt: gleiche unbestätigte Portal-Kennung wie inaktives Vorhaben – wird übersprungen; bitte ausdrücklich zuordnen'
             elif any(o[4]=='removed' for o in owners):
                 status='Konflikt: manuell entfernt – wird übersprungen; bitte ausdrücklich zuordnen oder wiederherstellen'
             elif import_conflict(owners):
@@ -797,7 +803,7 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS):
                 if keys[identity]>1:
                     body+='<p>Gleiche Portal-Kennung in mehreren unterschiedlichen URLs dieser Liste – manuell prüfen; keine automatische Zusammenführung.</p>'
             for wid,rev,name,archived,state in owners:
-                body+=f'<p><a href="/wish?id={wid}">#{wid} {esc(name)}</a> · {"Quellenbeleg entfernt" if state=="removed" else STATES[state]}{" · Archiviert" if archived else ""}</p>'
+                body+=f'<p><a href="/wish?id={wid}">#{wid} {esc(name)}</a> · { {"removed":"Quellenbeleg entfernt","removed_identity":"Andere URL, Quellenbeleg entfernt","inactive_identity":"Andere URL, inaktives Vorhaben"}.get(state,STATES.get(state,"Unbekannt")) }{" · Archiviert" if archived else ""}</p>'
             body+='</article>'
         body+='<button>Nur markierte Links übernehmen</button> <button formaction="/commit">Alle Links dieser Seite bestätigen</button></form>'
         for action,label in [("/import-skip","Diese Seite überspringen"),("/import-cancel","Rest abbrechen")]:

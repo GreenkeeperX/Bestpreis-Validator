@@ -124,6 +124,86 @@ class Tests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],1)
             self.assertEqual(db.execute('SELECT count(*) FROM source_evidence').fetchone()[0],0)
 
+    def test_changed_portal_url_removed_and_explicit_assignment(self):
+        for old,new,other in (
+            ('https://geizhals.de/old-a123.html','https://www.geizhals.de/new-a123.html?variant=blue','https://geizhals.de/new-a124.html'),
+            ('https://www.idealo.de/preisvergleich/OffersOfProduct/123_old.html','https://idealo.de/preisvergleich/OffersOfProduct/123_new.html','https://idealo.de/preisvergleich/OffersOfProduct/124_new.html'),
+            ('https://www.amazon.de/dp/B012345678','https://amazon.de/gp/product/B012345678?tag=test','https://amazon.de/dp/B012345679'),
+        ):
+            with self.subTest(url=old), closing(open_web_db(self.path)) as db:
+                import_rows(db,[(old,'Original','List')])
+                wid=db.execute('SELECT wish_id FROM imported_links WHERE url=?',(old,)).fetchone()[0]
+                decide(db,[(wid,0)],'discard')
+                remove(db,wid,1,old,'List')
+                for origin in ('List','Other'):
+                    rows=[(new,'Do not recreate',origin)]
+                    plan=plan_import(db,rows)
+                    self.assertIn('removed_identity',[o[4] for o in plan[0]])
+                    self.assertEqual(import_rows(db,rows,expected=plan),(0,1))
+                    self.assertIsNone(db.execute('SELECT 1 FROM imported_links WHERE url=?',(new,)).fetchone())
+                self.assertEqual(import_rows(db,[(other,'Different product','List')]),(1,0))
+                import_rows(db,[(new,'Explicit','List')],target=(wid,2))
+                self.assertEqual(import_rows(db,[(new,'Repeat','List')]),(0,1))
+                self.assertEqual(db.execute('SELECT wish_id FROM imported_links WHERE url=?',(new,)).fetchone()[0],wid)
+                self.assertEqual(db.execute('SELECT state FROM wish_lifecycle WHERE wish_id=?',(wid,)).fetchone()[0],'discarded')
+                self.assertEqual(db.execute('SELECT revision FROM wishes WHERE id=?',(wid,)).fetchone()[0],3)
+
+    def test_changed_url_inactive_and_restoration(self):
+        old='https://geizhals.de/old-a555.html'
+        new='https://geizhals.de/new-a555.html'
+        rows=[(new,'New','List')]
+        with closing(open_web_db(self.path)) as db:
+            import_rows(db,[(old,'Original','List')])
+            before=plan_import(db,rows)
+            decide(db,[(1,0)],'archive')
+            self.assertEqual(plan_import(db,rows)[0][0][4],'inactive_identity')
+            with self.assertRaises(ValueError):
+                import_rows(db,rows,expected=before)
+            self.assertEqual(import_rows(db,rows),(0,1))
+            decide(db,[(1,1)],'restore')
+            event=remove(db,1,2,old,'List')
+            self.assertEqual(plan_import(db,rows)[0][0][4],'removed_identity')
+            restore(db,1,3,event)
+            self.assertEqual(plan_import(db,rows),((),))
+            # Active same-key URLs remain only unverified hints, not merges.
+            self.assertEqual(import_rows(db,rows),(1,0))
+            self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],2)
+
+    def test_changed_url_origin_and_provider_boundaries(self):
+        old='https://geizhals.de/old-a777.html'
+        new='https://geizhals.de/new-a777.html'
+        with closing(open_web_db(self.path)) as db:
+            import_rows(db,[(old,'Original','List')])
+            import_rows(db,[(old,'Original','Extra')])
+            remove(db,1,1,old,'List')
+            self.assertEqual(plan_import(db,[(new,'Same','List')])[0][0][4],'removed_identity')
+            self.assertEqual(plan_import(db,[(new,'Same','Different')]),((),))
+            self.assertEqual(plan_import(db,[('https://idealo.de/preisvergleich/OffersOfProduct/777.html','Other provider','List')]),((),))
+            self.assertEqual(plan_import(db,[('https://geizhals.de.evil.example/new-a777.html','Other host','List')]),((),))
+            self.assertEqual(plan_import(db,[('https://geizhals.de:8443/new-a777.html','Other port','List')]),((),))
+
+    def test_http_changed_url_conflict_and_stale_preview(self):
+        old='https://www.amazon.de/dp/B012345678'
+        new='https://www.amazon.de/gp/product/B012345678'
+        with closing(open_web_db(self.path)) as db:
+            import_rows(db,[(old,'Original','List')])
+        status,_,body=self.post('/preview',raw=new,source='List',mode='urls')
+        self.assertEqual(status,200)
+        key=re.search(r'name="key" value="([^"]+)"',body).group(1)
+        with closing(open_web_db(self.path)) as db:
+            remove(db,1,0,old,'List')
+        status,_,body=self.post('/commit',key=key)
+        self.assertEqual(status,409)
+        self.assertIn('gleiche unbestätigte Portal-Kennung',body)
+        key=re.search(r'name="key" value="([^"]+)"',body).group(1)
+        status,_,body=self.post('/commit',key=key)
+        self.assertEqual(status,200)
+        self.assertIn('1 mehrdeutig übersprungen',body)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],1)
+            self.assertEqual(db.execute('SELECT count(*) FROM source_evidence').fetchone()[0],0)
+            self.assertEqual(db.execute('SELECT status FROM import_entries').fetchone()[0],'ambiguous')
+
     def test_rollback_on_audit_failure(self):
         with closing(open_web_db(self.path)) as db:
             import_rows(db,[(A,'First','List')])
