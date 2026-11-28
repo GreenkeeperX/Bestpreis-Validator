@@ -5,6 +5,11 @@ Stand: 28.11.2026. [x] abgeschlossen, [ ] offen. Keine geplante Funktion als imp
 ## 0.1 – Machbarkeit und Vorlagenwahl (P0)
 - [x] Repository initialisieren und Projektziel definieren.
 - [x] Erste Kandidaten und Übernahmepotentiale aus eigenen Projekten identifizieren.
+- [x] Erweiterte Vorlagenrecherche: weitere Tracker, Wunschlisten, Produktmatching, Datenextraktion und Testmethodik; Ergebnisse in docs/PROJEKTVERGLEICH.md.
+- [x] Erste statische Codeprüfung der Kernkandidaten; weitere Detailprüfungen offen.
+- [x] Offline-Prototyp zur Angebotsvalidierung (tools/offer_validation.py): 5 synthetische Unit-Tests lokal bestanden. Kein Live-Adapter.
+- [ ] Prototyp mit Preisextraktion verbinden; GTIN allein nicht als Beweis einer Händlerzuordnung behandeln; Herkunft, Varianten, Menge und Verkäufer separat validieren.
+- [ ] Reproduzierbare gemeinsame Fixture-Suite und Kandidaten-Benchmark erstellen.
 - [x] Erweiterte Vorlagensuche und erste dokumentierte Struktur-/Lizenz-/Codeprüfung durchführen.
 - [x] Quellen-Machbarkeit und Prüfprotokoll dokumentieren.
 - [x] Offline-Prototyp für strukturierte EUR-Angebotskandidaten entwickeln; 11 synthetische Tests bestanden.
