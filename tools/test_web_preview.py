@@ -216,6 +216,20 @@ class Tests(unittest.TestCase):
         with closing(open_web_db(self.path)) as db:
             self.assertEqual(list(db.iterdump()),before)
 
+    def test_web_benchmark_smoke(self):
+        from benchmark_web import benchmark
+        report=benchmark(12,1,(('list','/'),('detail','/wish?id=1'),('budgets','/budgets?kind=category')))
+        self.assertEqual(report['counts']['wishes'],12)
+        self.assertEqual(report['counts']['alternatives'],29)
+        self.assertEqual(report['counts']['source_evidence'],24)
+        self.assertEqual(report['counts']['price_observations'],2570)
+        for sample in report['routes'].values():
+            self.assertGreater(sample['response_bytes'],0)
+            self.assertGreater(sample['route_sql_statements'],0)
+            self.assertGreater(sample['python_peak_bytes'],0)
+            self.assertGreaterEqual(sample['median_ms'],0)
+        self.assertGreater(report['routes']['detail']['response_bytes'],report['routes']['list']['response_bytes'])
+
     def test_add_edit_archive(self):
         self.assertEqual(self.add()[0],303)
         self.assertIn('110,99',self.request('GET','/')[2])

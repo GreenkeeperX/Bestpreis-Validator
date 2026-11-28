@@ -352,3 +352,11 @@ GET-Routing in web_get.py, POST-Routing in web_post.py, Paket-/Sicherungsrouten 
 ## 28.1g.3 – R03/R02
 
 web_post.py auf 39 Zeilen (zuvor 297, split inkl. Abschlussumbruch) reduziert; web_mutations.py (314) enthält sechs fachliche Aktionsgruppen. 46 DB-POST-Pfade und neun Storage-Pfade, exakte Zuordnung, Importzeitprüfung gegen doppelte Registrierung, unbekannte Pfade wie zuvor 404 nach Host/Form/CSRF-Prüfung. Keine Änderung der DB-Lebensdauer oder fachlichen Transaktionsgrenzen; kein vorzeitiges Routing vor Validierung. Neue Regression für Anzahl, Disjunktheit, exakte Pfade, ungültige CSRF und unveränderte DB. Basis 98c91bb. CI ausstehend. Abschlussreview der Architektur und Baseline-Messung vor Lazy Loading noch offen.
+
+28.1g.2 CI 46168750818 bestätigt (299 Python + 5 Node je Matrixlauf); 28.1g.3 CI 46168831858 bestätigt (300 + 5, 610 Ausführungen); vier Joblogs geprüft.
+
+## 28.1h / 28.2a – R03/R05/R11
+
+Gezielte Architekturprüfung an c4b51f2: Transport/Host/CSRF vor Dispatch, getrennte GET-/POST-/Storage-Pfade, serverlokale Vorschauzustände, bestehende Fachtransaktionen und neun Storage-/46 Fach-POST-Routen durch CI bestätigt. Rest: web_get baut weiterhin große Seiten zusammen, POST-Gruppen in einem Modul, kompatible Altimporte in web_preview, HTTP-Ausgaben teils innerhalb offener Lesetransaktionen. Kein Vollreview aller Dateien; keine erneute große Umstrukturierung vor Messung. R03 abgegrenzte Modularisierung CI-bestätigt, Restpunkte offen.
+
+Benchmark tools/benchmark_web.py: ausschließlich synthetische private Temp-DB, Schema/Integritätsprüfung vor Messung, 100/1.000/5.000/10.000 Vorhaben, dichtes Detail mit 24 Varianten/72 Angeboten/2.520 Beobachtungen. 12 GET-Pfade per Loopback, Warmup und wiederholte Laufzeiten, Antwortbytes, separate SQL-Trace-Messung nach DB-Open, separate Python-tracemalloc-Messung, kumulatives Linux-Prozess-RSS separat. Keine Browsermessung, kein Echtbestand, kein Netzwerkabruf an Anbieter. Zeiten nicht als harte CI-Grenze. Messlauf ausstehend. R05/R11 offen bis Baseline/Vergleich und Zielhardware-Abnahme.

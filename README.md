@@ -270,3 +270,7 @@ Etappe 27.9b.1 (in Arbeit): Basistextgrenzen, Legacy-Zielpreis und Entscheidungs
 28.1g.2: GET/POST in tools/web_get.py und tools/web_post.py, Paket-/Sicherungsrouting in tools/web_storage_routes.py, expliziter per-server Zustand in tools/web_state.py. Einstieg, URLs und Datenformate unverändert. 28.1g.1 CI 46168326156 bestätigt (298 Python + 5 Node je Matrixlauf), neue CI ausstehend.
 
 28.1g.3: fachliche POST-Aktionen in tools/web_mutations.py in sechs Gruppen getrennt; web_post.py übernimmt nur validierten Dispatch und Fehlerbehandlung. Exakte Routen, keine Schemaänderung. CI offen.
+
+### Performance-Baseline (synthetisch)
+
+Aus dem Repository: `python tools/benchmark_web.py --sizes 100 1000 5000 10000 --repeat 3`. Erzeugt ausschließlich eigene temporäre Datenbanken, führt lokale HTTP-GETs durch und gibt JSON-Zeilen aus. Kein Zugriff auf eigene Kaufvorhaben und keine Anbieterabrufe. Laufzeiten nach Warmup; SQL-Trace zählt nur nach DB-Open, Python-Peak separat mit tracemalloc; Linux-RSS ist kumulatives Prozessmaximum, kein routenspezifischer Speicherwert. Ergebnisse hängen von Hardware und Umgebung ab. 28.1g.3 CI bestätigt, 28.2a Messlauf offen.

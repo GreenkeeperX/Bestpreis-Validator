@@ -209,3 +209,5 @@ R35/R36: historische Diagnosewerte vor Anzeige und Cool-down-Entscheidung prüfe
 28.1g.2: serverlokale transiente Vorschauen und Locks als expliziten Zustand modellieren, nie modulglobal teilen; CSRF und Vorschautoken über zwei Instanzen gegenprüfen. Transport vor Fachrouting; separate Sicherungsrouten mit unveränderten Sicherheitsgrenzen. Geschwisterprojekte eigenständig bewerten.
 
 28.1g.3: explizite exakte Routenzuordnung nach zentraler Validierung, doppelte Pfade als Startfehler erkennen; Fachaktionen entlang Domänen trennen. Unbekannte Pfade und unveränderten Datenbestand testen.
+
+28.2a: synthetische, reproduzierbare Größenstaffel und bewusst dichte Detailansicht vor Performanceänderungen messen; Antwortbytes, SQL-Statements, Laufzeiten und Python-Speicher getrennt ausweisen, keine CI-Zeitwerte als Zielhardware-Nachweis. Für Geschwisterprojekte eigenständig bewerten.
