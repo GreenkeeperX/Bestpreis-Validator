@@ -16,7 +16,7 @@ Bei ohnehin stattfindenden zulässigen Quellenabrufen auch verfügbare Produktbi
 
 | Bereich | Ziel | Aktueller Stand |
 |---|---|---|
-| Kaufwünsche | Muss/möchte/eventuell/beobachten, Kaufidee ohne Modell, Recherche unabhängig, Priorität, Dringlichkeit, Mengen, Zeitpunkte, Notizen, Kategorien, Tags | SQLite-Prototyp, Zielpreis, Archivierung und Revisionsschutz; lokale Browser-Vorschau mit Bearbeitung, Suche und Filter |
+| Kaufwünsche | Muss/möchte/eventuell/beobachten, Kaufidee ohne Modell, Recherche unabhängig, Priorität, Dringlichkeit, Mengen, Zeitpunkte, Notizen, Kategorien, Tags | SQLite-Prototyp, Zielpreis, Lebenszyklus, Archivierung, Priorität, persönliche Sichtung und Revisionsschutz; Browser-Vorschau mit sortierbarer Tabelle und Massenentscheidungen |
 | Import | Geizhals, Idealo, Amazon (Listen und Preiswecker), beliebige Händlerlinks, TXT/CSV/JSON/XLSX, Browser-Lesezeichen, Browserimport privater Listen ohne Passworttransfer; Vorschau und Herkunft, keine Duplikate oder Überschreibung manueller Änderungen | URL-/CSV-Textimport mit Vorschau, Bestätigung, Quelllabel und exakter URL-Deduplikation; keine bestätigten Live-Adapter |
 | Produktidentität | Modell, Varianten, GTIN/EAN/ASIN/MPN, n:m-Kandidaten, vorsichtiges Matching, reversible Zusammenführung | GTIN-Prüfung und n:m-SQLite-Prototyp; neue Alternativen im Browser anlegen, keine automatische Zuordnung |
 | Preisquellen | Geizhals, Idealo, Amazon, Händler, Keepa optional, mydealz, Google Shopping/SearXNG, billiger.de, Hersteller, eBay; EU/Gebraucht später; offizielle/zulässige Zugriffe bevorzugen | Quellenübersicht und statische Vorlagenprüfung; offline JSON-LD/Microdata, manuelle Review-Pipeline |
@@ -24,12 +24,12 @@ Bei ohnehin stattfindenden zulässigen Quellenabrufen auch verfügbare Produktbi
 | Gesamtpreis | Versand, Zustand, Menge, Währung, Gutscheine, Cashback, Mitgliedschaft, Mindestbestellwert, Gebühren, Zubehör; regulärer vs persönlich erreichbarer Preis | EUR-Neuware, Stückzahl eins, bestätigte Versandkosten, Ausschluss erkannter Bedingungen; weiter offen |
 | Recherche | Anforderungen, gewichtete Kriterien, Kandidaten, Tests/Videos/Notizen, offene Fragen, optional KI mit nachvollziehbarer Importvorschau | Alternativenmodell vorhanden; Recherchefunktionen offen |
 | Planung | Kaufprojekte, Budget, Mengen, Kaufzeitpunkt, Abhängigkeiten, Kaufhistorie, Alternativen nach Kauf pausieren | offen |
-| Oberfläche | Jetzt, Wunschliste, Recherche, Preise, Planung, Archiv, Einlesen, Einstellungen; globale Suche, kompakte Tabellen und Karten, Filter, Zu erledigen | Jetzt (manuelle Zielpreise), Wunschliste, Archiv und Einlesen in lokaler Vorschau; weitere Reiter offen |
+| Oberfläche | Jetzt, Wunschliste, Recherche, Preise, Planung, Archiv, Einlesen, Einstellungen; globale Suche, kompakte Tabellen und Karten, Filter, Zu erledigen | Jetzt (manuelle Zielpreise), Vorhaben, Zu erledigen, Archiv und Einlesen in lokaler Vorschau; weitere Reiter offen |
 | Betrieb | Linux, optional Docker/PWA, lokale Daten, keine Pflichtabos, kompakter einklappbarer Status in Einstellungen, keine aufdringlichen Benachrichtigungen, Backups monatlich wiederherstellen | CLI- und lokale HTTP-Prototypen, CI unter Python 3.12/3.13; manuelle SQLite-Sicherung und Restore in neue Datei; automatisierte Betriebs-/Migrationssicherheit offen |
 
 ## Gemeinsame Bedienstandards
 
-Der verbindliche UI/UX-Zielentwurf steht in [OBERFLAECHE.md](OBERFLAECHE.md). Kompakte sortierbare Vorhabentabellen sind der Standard; sinnvolle Bereiche, Gruppen und Zeilen sind ein-/ausklappbar, Filter/Sortierung/Klappzustände bleiben pro Ansicht erhalten. Kartenansicht optional, responsive Mobilansicht. Umsetzung noch offen.
+Der verbindliche UI/UX-Zielentwurf steht in [OBERFLAECHE.md](OBERFLAECHE.md). Kompakte sortierbare Vorhabentabellen sind der Standard. Erste Tabelle, einklappbare Zeilen/Filter, Priorität und Schnellsichtung sind implementiert; Gruppierung, gemerkte Zustände, Kartenansicht und vollständige responsive Abnahme bleiben offen.
 
 Wie in den Geschwisterprojekten: Verbindungstest mit Quellen-/Extraktionsdiagnose, manueller und zeitgesteuerter Abgleich, persistenter Fortschritt und kopierbares Protokoll, einklappbare Einstellungen mit Status und Speicherplatz, persönliche Sicherung mit GUI-Download/Restore, gesonderter Export und Restore von Abgleichsdaten ohne Überschreiben persönlicher Daten, optional vollständiges Wiederherstellungspaket, lokal gecachte Produktbilder je Variante und einheitliche semantische Farbcodierung samt Legende. Diese Funktionen sind bis auf die bereits vorhandene CLI-Sicherung/Restore-Grundlage noch nicht implementiert; die Einzelaufgaben sind in ROADMAP.md priorisiert.
 
