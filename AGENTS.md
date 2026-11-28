@@ -14,3 +14,6 @@
 - Tests für Regeln, Parser, Migrationen, Sicherheit, HTTP/UI und Ausfallverhalten. Tests und Grenzen ehrlich berichten.
 - ROADMAP.md zentral pflegen, keine Sammlung redundanter Umsetzungsberichte. README für Nutzung, docs für dauerhafte Entscheidungen.
 - Bei relevanten Verbesserungen Übertragbarkeit auf eShop-Kompass, VR-Navigator, Pokédex, Buch-Radar und Webpage Analyzer bewerten, nicht automatisch dort Änderungen vornehmen.
+- Übernimm die bewährten Bedienstandards aus eShop-Kompass, VR-Navigator und Pokédex als Anforderungen: Verbindungstest, manueller/automatischer Abgleich, Fortschritt und kopierbares Protokoll, GUI-Sicherung und Wiederherstellung, getrennte Abgleichsdaten mit eigenem Export/Import, lokal gecachte Produktbilder und semantische Farben mit Legende. Einzelheiten und offene Umsetzung stehen in ROADMAP.md.
+- Farbcodierung: Gold nur für belegten Bestpreis, Grün positiv, Blau Rabatt, Violett prüfen/Recherche/veraltet, Rot negativ/Fehler/teurer, Grau neutral; Text/Icon und Kontrast zusätzlich. Keine Farbänderung als alleinige Information.
+- Persönliche Sicherung und abgerufene Daten logisch trennen; nie manuelle Angaben durch Abgleichsdaten ersetzen. Bilder lokal, keine Drittanbieter-Requests vom Client standardmäßig, Rechte und Speichergrenzen beachten.
