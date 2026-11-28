@@ -57,6 +57,9 @@ Mit gesetztem BPV_EXTERNAL_BACKUP_DIR (nur lokale Betreiberkonfiguration, nicht 
 docker compose -f compose.yaml -f compose.backup.yaml config --quiet
 docker compose -f compose.yaml -f compose.backup.yaml up -d
 docker compose -f compose.yaml -f compose.backup.yaml exec -T bestpreis python tools/external_backups.py --db /data/bestpreis.sqlite --backup-dir /backup
-````
+```
 
 Alternativ Basis compose.image.yaml und exaktes BPV_IMAGE. CLI nur für lokale Betreiber, kein HTTP-Endpunkt und kein Scheduler. Wiederverwendete Snapshot-/Inspect-Grenzen 128 MiB, 30 s (kooperativ, keine harte OS-I/O-Frist), maximal 30 verwaltete Namen, exklusiver Zielordner-Lock, kein Überschreiben, keine automatische Löschung; freier Speicher wird grob vorgeprüft, echte Schreibfehler bleiben maßgeblich. Bei unterbrochenen temporären Snapshotnamen wird abgebrochen; Betreiber prüft diese privat. Restore mit vorhandenem Snapshot-Verfahren nur in eine neue Datei, nie in die aktive DB. Container-Test mit getrennten Mounts/Recreate und reale Abnahme offen (29.2c).
+
+## 29.2c – isolierte Container-Prüfung
+Erweiterter CI-Smoke: beide Compose-Basen mit optionalem Override vergleichen, fehlende Konfiguration und fehlendes Host-Verzeichnis ablehnen, reale Mount-Typen und Isolation prüfen, unsichere Zielrechte ohne Pfadoffenlegung ablehnen. Externe Sicherung via CLI, danach aktiven Bestand per HTTP ändern und Container neu erstellen. Wiederherstellung in separatem Container ohne aktives Datenvolume, mit read-only Sicherungsmount und separatem Restore-Mount; logischer Digest, Rechte, Überschreibschutz und unveränderter Snapshot-Hash. Nur synthetische CI-Daten, temporäre Bind-Verzeichnisse und benanntes Wegwerfvolume; keine persönlichen Sicherungen in Artefakten. CI-Ergebnis noch offen. Getrennte Mounts auf einem CI-Datenträger simulieren keine physische Ausfallsicherheit.

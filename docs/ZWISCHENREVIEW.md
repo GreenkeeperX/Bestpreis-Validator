@@ -424,3 +424,15 @@ Referenzstand 62afc5c: PR-CI 46182036026 erfolgreich (Jobs 141093533277/14109353
 | tools/test_managed_backups.py | b4059be + Änderung | vier synthetische externe Regressionen | R38/R39 | CI offen |
 
 Übertragbarkeit: für SQLite-Projekte getrennte Betreiber-Mounts, unveränderliche Snapshots und Restore in neue Dateien prüfen; für dateibasierte Projekte formatgerechte atomare Sicherungen. Keine Änderung anderer Projekte. Keine vollständige Review-Abdeckung behauptet.
+
+## Etappe 29.2c – erweiterter Container-Smoke
+| ID | Priorität | Befund und Maßnahme |
+|---|---|---|
+| R40 | P0 | Frühere Container-CI prüft nur das aktive Datenvolume; eine Sicherung außerhalb davon ist erst nach Restore ohne Originalvolume belastbar nachgewiesen. Neue Prüfung mit getrennten Bind-Mounts, echter CLI, Rechte-/Konfigurationsfehlern, Recreate und read-only Sicherung im unabhängigen Restore-Container eingereicht. CI und reale Abnahme offen. |
+
+| Datei | Basis | Prüftiefe | Befunde | Status |
+|---|---|---|---|---|
+| .github/workflows/container-smoke.yml | e9a8350 + Änderung | gezielte statische Prüfung der Compose-Parität, Mount- und Restore-Verträge, synthetischer Negativfälle und Wegwerf-Cleanup | R38–R40 | erweiterte CI offen |
+| compose.backup.yaml, tools/external_backups.py, tools/test_managed_backups.py | e9a8350 | erneute gezielte Prüfung der Schnittstellen; beide Backup-Testschritte erfolgreich | R38/R39 | vollständige Matrix und erweiterte Container-CI offen |
+
+Übertragbarkeit: unabhängigen Restore ohne Zugriff auf den produktiven Speicher bei allen Geschwisterprojekten formatgerecht testen; keine Änderung anderer Projekte.

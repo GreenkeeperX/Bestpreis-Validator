@@ -6,6 +6,7 @@ on:
       - .dockerignore
       - compose.yaml
       - compose.image.yaml
+      - compose.backup.yaml
       - tools/**
       - .github/workflows/container-smoke.yml
   pull_request:
@@ -14,6 +15,7 @@ on:
       - .dockerignore
       - compose.yaml
       - compose.image.yaml
+      - compose.backup.yaml
       - tools/**
       - .github/workflows/container-smoke.yml
   workflow_dispatch:
@@ -127,6 +129,141 @@ jobs:
           assert r.status==200 and b'Synthetic container smoke' in r.read()
           c.close()
           PY
+      - name: Verify optional external mount, backup and independent restore
+        run: |
+          set -eu
+          export BPV_EXTERNAL_BACKUP_DIR="$RUNNER_TEMP/bpv-external"
+          restore_dir="$RUNNER_TEMP/bpv-restore"
+          sudo install -d -m 0700 -o 10001 -g 10001 "$BPV_EXTERNAL_BACKUP_DIR" "$restore_dir"
+          stack() { docker compose -f compose.image.yaml -f compose.backup.yaml "$@"; }
+          # Compare both supported base stacks with the optional mount.
+          docker compose -f compose.yaml -f compose.backup.yaml config --format json > "$RUNNER_TEMP/build-backup-compose.json"
+          stack config --format json > "$RUNNER_TEMP/image-backup-compose.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])
+          build=json.loads((root/'build-backup-compose.json').read_text())
+          image=json.loads((root/'image-backup-compose.json').read_text())
+          build['services']['bestpreis'].pop('build')
+          assert image['services']['bestpreis'].pop('pull_policy')=='never'
+          assert build==image
+          mounts={v['target']:v for v in image['services']['bestpreis']['volumes']}
+          assert set(mounts)=={'/data','/backup'}
+          assert mounts['/data']['type']=='volume'
+          assert mounts['/backup']['type']=='bind'
+          assert mounts['/backup']['source']==os.environ['BPV_EXTERNAL_BACKUP_DIR']
+          assert mounts['/backup']['bind']['create_host_path'] is False
+          PY
+          if env -u BPV_EXTERNAL_BACKUP_DIR docker compose -f compose.image.yaml -f compose.backup.yaml config --quiet >/dev/null 2>&1; then
+            echo 'Missing external configuration unexpectedly accepted' >&2
+            exit 1
+          fi
+          missing="$RUNNER_TEMP/bpv-missing-target"
+          test ! -e "$missing"
+          if BPV_EXTERNAL_BACKUP_DIR="$missing" stack run --rm --no-deps -T bestpreis python -c 'raise SystemExit(0)' >/dev/null 2>&1; then
+            echo 'Missing host mount unexpectedly accepted' >&2
+            exit 1
+          fi
+          test ! -e "$missing"
+          # Recreate with the optional mount, retaining the original named volume.
+          stack up --no-build --pull never -d --force-recreate --wait --wait-timeout 90
+          cid="$(stack ps -q bestpreis)"
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$cid")" = none
+          test "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$cid")" = true
+          test -z "$(docker port "$cid")"
+          docker inspect "$cid" | python -c 'import json,sys; m={x["Destination"]:x for x in json.load(sys.stdin)[0]["Mounts"]}; assert m["/data"]["Type"]=="volume" and m["/backup"]["Type"]=="bind" and m["/backup"]["RW"] and m["/data"]["Source"]!=m["/backup"]["Source"]'
+          # The operator CLI must fail on an unsafe target without disclosing paths.
+          sudo chmod 0755 "$BPV_EXTERNAL_BACKUP_DIR"
+          if stack exec -T bestpreis python tools/external_backups.py --db /data/bestpreis.sqlite --backup-dir /backup > "$RUNNER_TEMP/backup-error.txt" 2>&1; then
+            echo 'Unsafe directory unexpectedly accepted' >&2
+            exit 1
+          fi
+          grep -q '^External backup failed;' "$RUNNER_TEMP/backup-error.txt"
+          if grep -qE '/data|/backup|Traceback' "$RUNNER_TEMP/backup-error.txt"; then exit 1; fi
+          sudo chmod 0700 "$BPV_EXTERNAL_BACKUP_DIR"
+          name="$(stack exec -T bestpreis python tools/external_backups.py --db /data/bestpreis.sqlite --backup-dir /backup)"
+          printf '%s\n' "$name" | grep -Eq '^backup-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{16}\.sqlite        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bpv-offline-amd64-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/bpv-image/bestpreis-image.tar.gz
+            ${{ runner.temp }}/bpv-image/metadata.json
+            ${{ runner.temp }}/bpv-image/os-packages.tsv
+            ${{ runner.temp }}/bpv-image/python-packages.json
+            ${{ runner.temp }}/bpv-image/SHA256SUMS
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
+      - name: Remove disposable CI volume
+        if: always()
+        run: docker compose down --volumes
+      - name: Remove disposable CI bind directories
+        if: always()
+        run: sudo rm -rf -- "$RUNNER_TEMP/bpv-external" "$RUNNER_TEMP/bpv-restore"
+
+          export BACKUP_NAME="$name"
+          stack exec -T -e BACKUP_NAME bestpreis python - <<'PY'
+          import os, stat
+          from pathlib import Path
+          from contextlib import closing
+          import sqlite3
+          p=Path('/backup')/os.environ['BACKUP_NAME']
+          s=p.stat()
+          assert stat.S_IMODE(s.st_mode)==0o600 and s.st_uid==10001 and s.st_nlink==1
+          with closing(sqlite3.connect(p.as_uri()+'?mode=ro',uri=True)) as db:
+              assert db.execute('SELECT title FROM wishes').fetchall()==[('Synthetic container smoke',)]
+          PY
+          before="$(sudo sha256sum "$BPV_EXTERNAL_BACKUP_DIR/$name" | cut -d ' ' -f1)"
+          # Change the live database via the HTTP application after the snapshot.
+          stack exec -T bestpreis python - <<'PY'
+          import http.client, re
+          from urllib.parse import urlencode
+          c=http.client.HTTPConnection('127.0.0.1',8788,timeout=10)
+          c.request('GET','/')
+          r=c.getresponse()
+          assert r.status==200
+          token=re.search(r'name="csrf" value="([^"]+)"',r.read().decode()).group(1)
+          c.close()
+          c=http.client.HTTPConnection('127.0.0.1',8788,timeout=10)
+          c.request('POST','/add',urlencode(dict(csrf=token,title='Synthetic after backup',intent='want',research='idea')),{'Content-Type':'application/x-www-form-urlencoded'})
+          r=c.getresponse()
+          assert r.status==303
+          r.read()
+          c.close()
+          PY
+          stack up --no-build --pull never -d --force-recreate --wait --wait-timeout 90
+          stack exec -T bestpreis python - <<'PY'
+          import sqlite3
+          from contextlib import closing
+          with closing(sqlite3.connect('file:/data/bestpreis.sqlite?mode=ro',uri=True)) as db:
+              assert db.execute('SELECT title FROM wishes ORDER BY id').fetchall()==[('Synthetic container smoke',),('Synthetic after backup',)]
+          PY
+          # Restore in an independent disposable container, with no original
+          # data volume mounted and the snapshot mount read-only.
+          docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true --user 10001:10001 --env BACKUP_NAME --env PYTHONPATH=/app/tools --mount "type=bind,src=$BPV_EXTERNAL_BACKUP_DIR,dst=/backup,readonly" --mount "type=bind,src=$restore_dir,dst=/restore" "$BPV_IMAGE" python - <<'PY'
+          import os, stat, sqlite3
+          from pathlib import Path
+          from contextlib import closing
+          from managed_backups import copy_checked, logical_digest
+          assert not Path('/data/bestpreis.sqlite').exists()
+          source=Path('/backup')/os.environ['BACKUP_NAME']
+          target=Path('/restore/restored.sqlite')
+          copy_checked(source,target)
+          assert logical_digest(source)==logical_digest(target)
+          assert stat.S_IMODE(target.stat().st_mode)==0o600
+          with closing(sqlite3.connect(target.as_uri()+'?mode=ro',uri=True)) as db:
+              assert db.execute('SELECT title FROM wishes').fetchall()==[('Synthetic container smoke',)]
+          try:
+              copy_checked(source,target)
+          except FileExistsError:
+              pass
+          else:
+              raise AssertionError('restore overwrote an existing file')
+          PY
+          test "$(sudo sha256sum "$BPV_EXTERNAL_BACKUP_DIR/$name" | cut -d ' ' -f1)" = "$before"
+          echo 'External snapshot, independent restore and persistence verified'
       - name: Retain tested offline image (not a release)
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
