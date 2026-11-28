@@ -17,7 +17,7 @@ Phase 0: Vorlagen- und Quellenprüfung. Erste Codebefunde und vorläufige Archit
 
 ### Offline-Prototyp
 
-`python3 tools/price_probe.py --self-test` führt zehn synthetische Tests aus. `python3 tools/price_probe.py produktseite.html` extrahiert unbestätigte EUR-Angebotskandidaten aus lokalem UTF-8-HTML; keine Netzwerkverbindung, kein automatischer Bestpreis, keine zusätzlichen Pakete. Weitere Details: [Testbericht](docs/TESTBERICHT.md).
+`python3 tools/price_probe.py --self-test` führt elf synthetische Tests aus. `python3 tools/price_probe.py produktseite.html` extrahiert unbestätigte EUR-Angebotskandidaten aus lokalem UTF-8-HTML; keine Netzwerkverbindung, kein automatischer Bestpreis, keine zusätzlichen Pakete. Weitere Details: [Testbericht](docs/TESTBERICHT.md).
 
 ## Datenschutz
 
