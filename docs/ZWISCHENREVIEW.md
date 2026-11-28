@@ -330,3 +330,9 @@ R36-Testkorrektur (Basis e866fdf): beide CI-Läufe 46167377013/46167469798 rot, 
 | web_planning.py | 127 | neuer Renderer |
 
 Keine vollständige lokale Ausführung oder praktische Browserabnahme; keine Leistungszusage aus Zeilenzahlen.
+
+CI nach R36-Fixture-Korrektur 46167728162 bestätigt (295 Python + 5 Node je Matrixlauf), 28.1b/c CI 46167794199 bestätigt (296 + 5, 602 Ausführungen), vier Joblogs geprüft.
+
+## 28.1d–f – R03
+
+24 Funktionen und WISH_COLUMNS in web_organization.py (7), web_import.py (6), web_wishes.py (11 Funktionen einschließlich Datenabfrage für Detailvorschau; WISH_COLUMNS als Konstante) ausgelagert. Import-Preview schreibt wie zuvor einen transienten Token innerhalb der vom Handler gehaltenen Transaktion, jetzt expliziter CSRF-Parameter; keine neue Transaktionsgrenze. Sonstige Renderer lesen nur, Bulk-Auswahlparser bleibt unverändert. Routen/SQL/Formfelder unverändert. Basis 1a34b67. Hauptdatei 1075 → 659 Zeilen (split, inkl. abschließendem Umbruch); Organisation 103, Import 122, Vorhaben 220. Re-Exports und query_only-Regression sowie GET-Routen eingereicht; CI offen. Weitere HTTP-Grenzen/Performance/Praxisabnahme offen. Keine lokale Vollausführung.

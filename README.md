@@ -262,3 +262,5 @@ Etappe 27.9b.1 (in Arbeit): Basistextgrenzen, Legacy-Zielpreis und Entscheidungs
 28.1a: gemeinsame HTML-/Preis-Hilfen in tools/web_common.py, Einstellungen/Backup-/Paketdarstellung in tools/web_settings.py. Einstieg weiterhin tools/web_preview.py, unveränderte URLs. Temporäre Sicherungsnamen werden in den Einstellungen bei Bedarf ausgeklappt angezeigt, niemals automatisch bereinigt. CI ausstehend.
 
 28.1b/c: Preis-/Varianten-/Angebotsdarstellung in tools/web_prices.py, Kaufhistorie in tools/web_purchases.py und Kaufplanung/Kostenübersichten/Budgets in tools/web_planning.py. Start und Routen unverändert; keine Schema-/Paketänderung. CI nach korrigiertem R36-Testaufbau ausstehend.
+
+28.1d–f: Organisation in tools/web_organization.py, Importdarstellung in tools/web_import.py, Vorhaben/Ansichten in tools/web_wishes.py; bisheriger Start und Routen unverändert. Importvorschau bleibt bewusst ein transaktionaler Token-Schreibpfad. 28.1c CI bestätigt (296 Python + 5 Node je Matrixlauf), neue CI offen.

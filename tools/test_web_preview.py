@@ -111,6 +111,49 @@ class Tests(unittest.TestCase):
             with self.subTest(route=route):
                 self.assertEqual(self.request('GET',route)[0],200)
 
+    def test_extracted_organization_import_wish_renderers(self):
+        import web_preview as web
+        import web_organization
+        import web_import
+        import web_wishes
+        import import_journal as journal
+        from wish_lifecycle import list_wishes
+        for module,names in (
+            (web_organization,('org_options','organization_panel','organization_manager','group_panel','bulk_org_selection','bulk_org_form','bulk_org_preview_page')),
+            (web_import,('browser_export_panel','import_form','preview_page','journal_panel','import_detail','result_page')),
+            (web_wishes,('wish_form','decision_panel','correction_form','correction_history','WISH_COLUMNS','selected_columns','columns_panel','saved_views_panel','wish_page_details','wish_table','wish_table_rows')),
+        ):
+            for name in names:
+                self.assertIs(getattr(web,name),getattr(module,name))
+        self.assertEqual(self.add('<Test>')[0],303)
+        with closing(open_web_db(self.path)) as db:
+            with journal.transaction(db):
+                bid=journal.create(db,[('https://shop.example/a','Test','List')],{'total':1,'duplicates':0,'rejected':0},None)
+                body=web_import.preview_page(db,bid,self.csrf)
+                self.assertIn('Importvorschau',body)
+                self.assertIn('name="csrf" value="'+self.csrf+'"',body)
+            self.assertIsNotNone(db.execute('SELECT preview_key FROM import_batches').fetchone()[0])
+            w=dict(db.execute('SELECT * FROM wishes WHERE id=1').fetchone())
+            db.execute('PRAGMA query_only=ON')
+            before=list(db.iterdump())
+            rows=list_wishes(db,organization=True,reminders=True)
+            for body,fragment in (
+                (web_organization.organization_panel(db,w,self.csrf),'Kategorie'),
+                (web_organization.organization_manager(db,self.csrf),'Kaufprojekte'),
+                (web_organization.group_panel(db,{'archived':0}),'Gruppenübersicht'),
+                (web_organization.bulk_org_form(db,self.csrf,[(1,0)]),'Massenorganisation'),
+                (web_import.journal_panel(db,self.csrf),'Importjournal'),
+                (web_import.import_detail(db,bid,0),'Importjournal'),
+                (web_wishes.wish_form(self.csrf,w),'&lt;Test&gt;'),
+                (web_wishes.decision_panel(db,w,self.csrf),'Entscheidungsprotokoll'),
+                (web_wishes.correction_history(db,w,self.csrf,0),'Quellenkorrekturen'),
+                (web_wishes.wish_table(db,rows,self.csrf,{'columns':'','sort':'id','dir':'desc'}),'&lt;Test&gt;'),
+            ):
+                self.assertIn(fragment,body)
+            self.assertEqual(list(db.iterdump()),before)
+        for route in ('/','/wish?id=1','/organization','/import','/import-detail?id='+str(bid)):
+            self.assertEqual(self.request('GET',route)[0],200)
+
     def test_add_edit_archive(self):
         self.assertEqual(self.add()[0],303)
         self.assertIn('110,99',self.request('GET','/')[2])

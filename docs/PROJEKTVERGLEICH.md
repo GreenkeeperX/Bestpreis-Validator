@@ -201,3 +201,5 @@ R35/R36: historische Diagnosewerte vor Anzeige und Cool-down-Entscheidung prüfe
 28.1a: Monolith schrittweise entlang funktionaler Darstellungsgrenzen zerlegen, bisherige Schnittstellen per explizitem Re-Export erhalten und Regressionen vor weiteren Optimierungen nutzen. Für große UI-Dateien der Geschwisterprojekte unabhängig bewerten. Temporäre Backupnamen ohne Inhaltszugriff und automatische Löschung anzeigen; laufende Vorgänge nicht als verwaist behaupten.
 
 28.1b/c: fachliche Renderer separat von HTTP-Schreibpfaden auslagern, öffentliche Imports vorerst kompatibel halten; query_only-Regression und bestehende HTTP-Tests gegen unbeabsichtigte Mutationen. Keine Performancebehauptung aus geringerer Größe der Hauptdatei. Bei Geschwisterprojekten unabhängig prüfen.
+
+28.1d–f: Fachseiten mit expliziten Abhängigkeiten auslagern, versteckte Closure-Abhängigkeiten wie CSRF-Token als Parameter übergeben, schreibende Vorschau nicht als rein lesenden Renderer ausgeben. Geschwisterprojekte eigenständig bewerten.
