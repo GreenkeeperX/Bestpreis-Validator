@@ -172,3 +172,23 @@ Isoliertes SQLite-Experiment mit originalen Schemaausschnitten bestätigt Speich
 | tools/manual_prices.py, tools/web_preview.py | 09ed3e2 | gezielte Textschreibpfade | R21 | CI ausstehend; übrige Pfade offen |
 | tools/wish_lifecycle.py | 09ed3e2 | gezielte Entscheidungsschreibpfade | R15 | CI ausstehend |
 | tools/data_packages.py, tools/test_data_packages.py | 09ed3e2 | Pakettext-/Zeitgrenzen und neue Regressionen | R15/R21 | CI ausstehend, übrige Invarianten offen |
+
+
+27.9b.1 Abschluss: [CI 46161140595](https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46161140595) für b160852b81abbce07bbf2d69be57d5a06483e024, beide Matrixjobs erfolgreich; beide Joblogs mit je 267 Python + 5 Node (544 Ausführungen) geprüft. 65 versionierte Dateien, 51 Python, 2 JS, 22 separate Testdateien. Vollreview weiter offen.
+
+## Etappe 27.9b.2 – neue Teilbefunde
+
+| ID | Prio | Feld / Schreibpfad | Befund / Maßnahme |
+|---|---|---|---|
+| R24 | P1 | source_registry.reserve/finish, source_checks | Ungültige Zeit-/Dauer-/Statuswerte konnten in SQLite gespeichert werden, aber sync-Paket scheitert. Gemeinsamer Validator mit Paket, Start-/End-/Cool-down-Bereich, exakter int, HTTP-Status nur für HTTP-Quelle. Fehler vor Write; rückwärts springende Systemzeit wird nicht als falscher erfolgreicher Abschluss gespeichert; bestehender Lease-Recovery bleibt. Praktische Uhr-/Altbestands-/Snapshot-Prüfung offen. |
+| R25 | P1 | import_journal.create, import_batches | Ungeprüfte Zähler (negative Werte, SQLite-Affinität, widersprüchliche Summen). Parservertrag total = row_count + duplicates + rejected, exakt int, je 0..2000 (total/row_count mindestens 1); gemeinsamer Validator vor Write und Paketannahme. Falsche historische Zähler nicht automatisch reparieren; explizite Diagnose. |
+| R21 (Teil) | P1 | source_links.checked_url/plan_import, list_import.parse_list | Gemeinsame Titel-/Quellen-/URL-Textgrenzen inkl. UTF-8 vor Identitätsprüfung; Parser lehnt Surrogates ab. Direktes Importziel: positive int-ID und nichtnegative exakte int-Revision im SQLite-Bereich. |
+
+Isoliertes SQLite-Experiment mit Schemaausschnitten bestätigt u. a. negative Journalzähler und fake-Diagnosestatus, Ende vor Beginn, negative Dauer, HTTP-Code bei TLS-Quelle. Kein kompletter lokaler Checkout. Zusätzliche Regressionen in test_data_packages.py; CI ausstehend. Keine Schema-/Paketversionsänderung; keine Änderung regulär vom Parser erzeugter Zähler. Semantische Altbestands-/Vollsicherungsdiagnose bleibt offen.
+
+| Datei | Geprüfte Basis | Prüftiefe | Befunde | Status |
+|---|---|---|---|---|
+| tools/source_registry.py | b160852 | gezielte Diagnose-/Mutationspfade | R24 | Regression eingereicht; Vollreview offen |
+| tools/import_journal.py | b160852 | gezielte Create-/Statistikpfade | R25 | Regression eingereicht; übrige Journalinvarianten offen |
+| tools/source_links.py, tools/list_import.py, tools/field_validation.py | b160852 | gezielte skalare Schreib- und Parsergrenzen | R21/R25 | CI ausstehend; Vollreview offen |
+| tools/data_packages.py, tools/test_data_packages.py | b160852 | gezielte Sync-/Journalvalidierung und Regressionen | R24/R25 | CI ausstehend; übrige Invarianten offen |

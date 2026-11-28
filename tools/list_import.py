@@ -113,11 +113,19 @@ def unique_object(pairs):
     return result
 
 
+from field_validation import BASE_TEXT_LIMITS, checked_text
+
+
 def parse_list(raw, mode, source):
     """Return validated rows and visible counters. Strict except unsupported bookmark links."""
-    source=source.strip()
-    if not source or len(source)>100 or '\x00' in source or len(raw.encode('utf-8'))>MAX_FILE:
-        raise ImportInputError('Quelle fehlt oder Eingabe überschreitet 1.000.000 Bytes.')
+    try:
+        if not isinstance(source,str) or not isinstance(raw,str):
+            raise ValueError('invalid input type')
+        source=checked_text(source.strip(),BASE_TEXT_LIMITS['source'])
+        if len(raw.encode('utf-8'))>MAX_FILE:
+            raise ValueError('input size')
+    except ValueError:
+        raise ImportInputError('Quelle fehlt oder Eingabe überschreitet 1.000.000 Bytes.') from None
     raw=raw.lstrip('\ufeff')
     if mode=='csv':
         # Both German spreadsheet semicolon and standard comma delimiters.
@@ -176,8 +184,10 @@ def parse_list(raw, mode, source):
                 rejected+=1
                 continue
         title=title.strip() or url
-        if len(title)>2048 or '\x00' in title:
-            raise ImportInputError('Ungültiger oder zu langer Titel.')
+        try:
+            checked_text(title,BASE_TEXT_LIMITS['title'])
+        except ValueError:
+            raise ImportInputError('Ungültiger oder zu langer Titel.') from None
         if url in seen:
             duplicates+=1
             continue

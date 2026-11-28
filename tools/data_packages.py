@@ -12,7 +12,8 @@ from pathlib import Path
 import managed_backups as backups
 from backup_db import inspect
 from web_schema import open_web_db, WEB_VERSION, COMPLETE
-from source_registry import SOURCES, STATUSES
+from source_registry import validate_finished_check
+from import_journal import validate_stats
 from source_links import checked_url
 from offer_validation import normalize_gtin
 from manual_prices import MAX_CENTS, PRICE_AUDIT_TABLES, validate_reason, OFFER_AUDIT_TABLES, OFFER_STATES, VARIANT_AUDIT_TABLES
@@ -64,7 +65,7 @@ from purchase_planning import TABLES as PLANNING_TABLES, validate as validate_pl
 from personal_budgets import TABLES as BUDGET_TABLES, validate as validate_budget
 from purchase_history import TABLES as HISTORY_TABLES, AUDIT_TABLES as PURCHASE_AUDIT_TABLES, REPLACEMENT_TABLES as PURCHASE_REPLACEMENT_TABLES, validate as validate_purchase
 SEQUENCES={'import_batches','source_changes','organization_labels','organization_changes','reminder_changes','saved_views','personal_budgets','purchase_history'}
-TEXT_LIMIT={**BASE_TEXT_LIMITS,'url':2048,'source':100,
+TEXT_LIMIT={**BASE_TEXT_LIMITS,
             'gtin':14,'imported_at':40,'intent':30,'research':30,'state':30,'action':30,'old_state':30,'new_state':30,
             'status':30,'condition':30,'availability':30,'source_id':40,'kind':20,'name_key':240,'due_date':10,'old_date':10,'new_date':10,'view_state':8192,'planned_start':10,'planned_end':10,'scope_key':19,'purchased_on':10,'merchant_text':200,'reason':500}
 TIMES={'created_at','updated_at','decided_at','reviewed_at','observed_at','changed_at','started_at','finished_at','last_success','next_at'}
@@ -208,14 +209,10 @@ def validate_row(table,columns,row):
         raise ValueError('invalid price')
     if table=='wish_decisions' and (r['action'] not in ('keep','defer','discard','done','archive','restore') or any(r[c] not in ('active','deferred','done','discarded') for c in ('old_state','new_state')) or any(r[c] not in (0,1) for c in ('old_archived','new_archived'))):
         raise ValueError('invalid decision')
+    if table=='import_batches':
+        validate_stats(*(r[k] for k in ('total','duplicates','rejected','row_count')))
     if table=='source_checks':
-        sid=r['source_id']
-        if sid not in SOURCES or SOURCES[sid].mode=='none' or r['status'] not in set(STATUSES)-{'running'}:
-            raise ValueError('invalid source diagnostic')
-        if r['finished_at'] is None or r['finished_at']<r['started_at'] or r['next_at']<r['started_at'] or (r['last_success'] is not None and r['last_success']>r['finished_at']):
-            raise ValueError('invalid diagnostic times')
-        if r['http_status'] is not None and (SOURCES[sid].mode!='http' or not 100<=r['http_status']<=599):
-            raise ValueError('invalid HTTP status')
+        validate_finished_check(*(r[k] for k in SYNC['source_checks']))
 
 
 def decode(raw,kind):

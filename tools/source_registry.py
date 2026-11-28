@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from extraction_v2 import extract_v2
+from field_validation import MAX_TIMESTAMP, valid_int
 
 @dataclass(frozen=True)
 class Source:
@@ -135,7 +136,7 @@ def run_worker(source_id):
             raise ValueError('worker result')
         code=result.get('http_status')
         delay=result.get('retry_after',0)
-        if code is not None and (type(code) is not int or not 100<=code<=599):
+        if code is not None and (SOURCES[source_id].mode!='http' or not valid_int(code,100,599)):
             raise ValueError('worker HTTP status')
         if type(delay) is not int or not 0<=delay<=2**31-1:
             raise ValueError('worker cooldown')
@@ -146,9 +147,25 @@ def run_worker(source_id):
         return {'status':'internal_error'}
 
 
+def validate_finished_check(source_id,status,started,finished,last_success,next_at,duration_ms,http_status):
+    if (not isinstance(source_id,str) or source_id not in SOURCES or SOURCES[source_id].mode=='none'
+            or not isinstance(status,str) or status not in set(STATUSES)-{'running'}):
+        raise ValueError('invalid source diagnostic')
+    if (not all(valid_int(v,0,MAX_TIMESTAMP) for v in (started,finished,next_at))
+            or finished<started or next_at<started
+            or (last_success is not None and not valid_int(last_success,0,finished))):
+        raise ValueError('invalid diagnostic times')
+    if duration_ms is not None and not valid_int(duration_ms):
+        raise ValueError('invalid diagnostic duration')
+    if http_status is not None and (SOURCES[source_id].mode!='http' or not valid_int(http_status,100,599)):
+        raise ValueError('invalid HTTP status')
+
+
 def reserve(db,source_id,now):
-    if source_id not in SOURCES or SOURCES[source_id].mode=='none':
+    if not isinstance(source_id,str) or source_id not in SOURCES or SOURCES[source_id].mode=='none':
         raise ValueError('source not enabled')
+    if not valid_int(now,0,MAX_TIMESTAMP-COOLDOWN):
+        raise ValueError('invalid diagnostic start')
     try:
         db.execute('BEGIN IMMEDIATE')
         # Expired runs are explicitly marked interrupted; lease exceeds worker limit.
@@ -171,13 +188,20 @@ def reserve(db,source_id,now):
 
 
 def finish(db,source_id,started,result,now,duration_ms):
-    status=result['status']
+    if not isinstance(result,dict) or not valid_int(result.get('retry_after',0),0,2**31-1):
+        raise ValueError('invalid diagnostic result')
+    status=result.get('status')
+    if not isinstance(status,str) or not valid_int(now,0,MAX_TIMESTAMP):
+        raise ValueError('invalid diagnostic result')
     delay=max(COOLDOWN,BLOCK_COOLDOWN if status=='http_blocked' else 0,result.get('retry_after',0))
+    next_at=now+delay
+    validate_finished_check(source_id,status,started,now,now if status in SUCCESS else None,
+                            next_at,duration_ms,result.get('http_status'))
     with db:
         cursor=db.execute("""UPDATE source_checks SET status=?,finished_at=?,next_at=?,duration_ms=?,http_status=?,
             last_success=CASE WHEN ? THEN ? ELSE last_success END
             WHERE source_id=? AND started_at=? AND status='running'""",
-            (status,now,max(started,now)+delay,duration_ms,result.get('http_status'),status in SUCCESS,now,source_id,started))
+            (status,now,next_at,duration_ms,result.get('http_status'),status in SUCCESS,now,source_id,started))
         return cursor.rowcount==1
 
 

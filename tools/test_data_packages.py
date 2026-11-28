@@ -253,6 +253,82 @@ class Tests(unittest.TestCase):
                 packages.export(db,'personal')
             self.assertEqual(db.execute('SELECT title FROM wishes').fetchone()[0],'x'*2049)
 
+    def test_source_check_write_package_parity(self):
+        from field_validation import MAX_TIMESTAMP
+        with closing(open_web_db(self.path)) as db:
+            for stamp in (-1,True,1.5,MAX_TIMESTAMP):
+                with self.assertRaises(ValueError):
+                    reserve(db,'geizhals',stamp)
+            self.assertEqual(db.execute('SELECT count(*) FROM source_checks').fetchone()[0],0)
+            self.assertEqual(reserve(db,'geizhals',100),'started')
+            before=tuple(db.execute('SELECT * FROM source_checks').fetchone())
+            for result,stamp,duration in (
+                ({'status':'fake'},101,12),({'status':'running'},101,12),
+                ({'status':'tls_ok'},99,12),({'status':'tls_ok'},101,-1),
+                ({'status':'tls_ok'},101,True),({'status':'tls_ok'},MAX_TIMESTAMP,12),
+                ({'status':'tls_ok','http_status':200},101,12),
+                ({'status':'tls_ok','retry_after':True},101,12),
+                ({'status':'tls_ok','retry_after':2**31},101,12)):
+                with self.assertRaises(ValueError):
+                    finish(db,'geizhals',100,result,stamp,duration)
+                self.assertEqual(tuple(db.execute('SELECT * FROM source_checks').fetchone()),before)
+            self.assertTrue(finish(db,'geizhals',100,{'status':'tls_ok'},101,0))
+            self.assertFalse(finish(db,'geizhals',100,{'status':'tls_ok'},101,0))
+            data=packages.decode(packages.export(db,'sync'),'sync')
+            self.assertEqual(data['tables']['source_checks'],[['geizhals','tls_ok',100,101,101,161,0,None]])
+        name=packages.restore(self.path,data)
+        with closing(open_web_db(backups.private_dir(self.path)/name)) as db:
+            self.assertEqual(inspect(db),2)
+            self.assertEqual(packages.decode(packages.export(db,'sync'),'sync')['tables'],data['tables'])
+
+    def test_import_journal_counter_parity(self):
+        import import_journal as journal
+        rows=[('https://shop.example/a','Title','List')]
+        good={'total':3,'duplicates':1,'rejected':1}
+        with closing(open_web_db(self.path)) as db:
+            for stats in ({'total':-1,'duplicates':0,'rejected':0},
+                          {'total':True,'duplicates':0,'rejected':0},
+                          {'total':1,'duplicates':-1,'rejected':1},
+                          {'total':4,'duplicates':1,'rejected':1},
+                          {'total':2001,'duplicates':2000,'rejected':0}):
+                with self.assertRaises(ValueError),journal.transaction(db):
+                    journal.create(db,rows,stats,None)
+            self.assertEqual(db.execute('SELECT count(*) FROM import_batches').fetchone()[0],0)
+            with journal.transaction(db):
+                journal.create(db,rows,good,None)
+            data=packages.decode(packages.export(db,'personal'),'personal')
+            bad=json.loads(packages.encode(data))
+            cols=packages.PERSONAL['import_batches']
+            bad['tables']['import_batches'][0][cols.index('total')]=4
+            with self.assertRaisesRegex(ValueError,'import_batches'):
+                packages.decode(packages.encode(bad),'personal')
+        name=packages.restore(self.path,data)
+        with closing(open_web_db(backups.private_dir(self.path)/name)) as db:
+            self.assertEqual(inspect(db),2)
+            self.assertEqual(packages.decode(packages.export(db,'personal'),'personal')['tables'],data['tables'])
+
+    def test_import_scalar_boundaries(self):
+        from wish_store import add_wish
+        from source_links import plan_import
+        from list_import import parse_list,ImportInputError
+        for field in ('url','title'):
+            raw=json.dumps([{'url':'https://shop.example/a','title':'A',field:'\ud800'}])
+            with self.assertRaises(ImportInputError):
+                parse_list(raw,'json','List')
+        with closing(open_web_db(self.path)) as db:
+            wid=add_wish(db,'Valid')
+            rows=[('https://shop.example/a','ä'*2048,'s'*100)]
+            for target in ((True,0),(wid,False),(wid,2**63)):
+                with self.assertRaises(ValueError):
+                    plan_import(db,rows,target)
+            for bad in (('https://shop.example/a','\ud800','List'),
+                        ('https://shop.example/a','Title','\ud800')):
+                with self.assertRaises(ValueError):
+                    import_rows(db,[bad])
+            self.assertEqual(db.execute('SELECT count(*) FROM source_evidence').fetchone()[0],0)
+            import_rows(db,rows,target=(wid,0))
+            self.assertEqual(len(packages.decode(packages.export(db,'personal'),'personal')['tables']['source_evidence']),1)
+
     def test_invalid_diagnostic_and_types(self):
         data=json.loads(self.export('sync'))
         data['tables']['source_checks']=[['geizhals','running',100,None,None,160,None,None]]

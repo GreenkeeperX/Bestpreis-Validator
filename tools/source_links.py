@@ -1,11 +1,14 @@
 """Versioned, additive source evidence and explicit wish assignment (offline)."""
 from revision_guard import NEXT_REVISION
 from urllib.parse import urlsplit
+from field_validation import BASE_TEXT_LIMITS, checked_text, valid_int
 
 
 def checked_url(raw):
-    raw = raw.strip()
-    if not raw or len(raw)>2048 or any(c.isspace() or ord(c)<32 or ord(c)==127 or c=='\\' for c in raw):
+    if not isinstance(raw,str):
+        raise ValueError('Ungültige URL')
+    raw = checked_text(raw.strip(),BASE_TEXT_LIMITS['url'])
+    if any(c.isspace() or ord(c)<32 or ord(c)==127 or c=='\\' for c in raw):
         raise ValueError('Ungültige URL')
     p = urlsplit(raw)
     if p.scheme not in ('https','http') or not p.hostname or p.username is not None or p.password is not None:
@@ -89,17 +92,22 @@ def plan_import(db, rows, target=None):
         raise ValueError('invalid import length')
     if target is not None:
         wid, rev=target
+        if not valid_int(wid,1) or not valid_int(rev):
+            raise ValueError('invalid import target')
         row=db.execute('SELECT revision FROM wishes WHERE id=?',(wid,)).fetchone()
         if row is None or row[0]!=rev:
             raise ValueError('wish missing or revision conflict')
+    seen=set()
+    for url,title,source in rows:
+        if checked_url(url)!=url or url in seen:
+            raise ValueError('invalid or duplicate import row')
+        checked_text(title,BASE_TEXT_LIMITS['title'])
+        checked_text(source,BASE_TEXT_LIMITS['source'])
+        seen.add(url)
     from portal_links import product_key
     identity_conflicts=_identity_conflicts(db,rows)
     plan=[]
-    seen=set()
     for url,title,source in rows:
-        if checked_url(url)!=url or url in seen or not title.strip() or len(title)>2048 or not source.strip() or len(source)>100 or '\x00' in title or '\x00' in source:
-            raise ValueError('invalid or duplicate import row')
-        seen.add(url)
         owners=tuple(tuple(r) for r in db.execute("""SELECT DISTINCT w.id,w.revision,w.title,w.archived,
             COALESCE(l.state,'active') FROM source_evidence e JOIN wishes w ON w.id=e.wish_id
             LEFT JOIN wish_lifecycle l ON l.wish_id=w.id WHERE e.url=? ORDER BY w.id""",(url,)))

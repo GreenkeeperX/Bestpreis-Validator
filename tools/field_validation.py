@@ -6,7 +6,7 @@ code points, not UTF-8 bytes; package byte/row limits are separate.
 MAX_INT = 2**63-1
 MAX_TIMESTAMP = 253402300799
 BASE_TEXT_LIMITS = {'title':2048,'notes':10000,'manufacturer':200,
-                    'model':200,'description':200,'name':200}
+                    'model':200,'description':200,'name':200,'url':2048,'source':100}
 
 
 def valid_int(value, low=0, high=MAX_INT):

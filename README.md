@@ -238,3 +238,5 @@ Etappe 27.9a: Variantenkorrektur CI-bestätigt (46158866520, 262 Python + 5 Node
 Aktueller bestätigter Stand (28.11.2026, 27.9a): Web-Schema 15, SQLite-Basis 2, persönliche/Abgleich-JSON-Pakete 12 (1–11 lesbar); 264 Python + 5 Node je Matrixlauf, [CI 46159323335](https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46159323335). Nächste Arbeit 27.9b (R15/R21). Keine produktive Freigabe; die vollständige aktuelle Aufgabenliste und Freigabereihenfolge stehen in ROADMAP.md.
 
 Etappe 27.9b.1 (in Arbeit): Basistextgrenzen, Legacy-Zielpreis und Entscheidungszeit vor dem Schreiben mit Paketgrenzen abgestimmt; Zeilenfehler beim Paketvalidieren ohne private Feldwerte lokalisiert. Keine automatische Altbestandsreparatur. Neue Regressionen eingereicht, CI noch nicht bestätigt; übrige R15/R21-Prüfungen offen. Schema-/Paketversionen unverändert.
+
+27.9b.1 CI 46161140595 bestätigt (267 Python + 5 Node je Matrixlauf). 27.9b.2 in Arbeit: gemeinsame Diagnose- und Importjournal-Zählerregeln, exakte Importziel- und UTF-8-Grenzen; neue Regressionen eingereicht, CI ausstehend. Keine Schemaänderung, keine produktive Freigabe.

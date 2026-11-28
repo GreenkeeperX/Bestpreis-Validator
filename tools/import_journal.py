@@ -5,6 +5,7 @@ import secrets
 import time
 from contextlib import contextmanager
 from source_links import plan_import, import_rows, import_conflict
+from field_validation import valid_int
 
 PAGE=100
 MAX_OPEN=4
@@ -44,11 +45,21 @@ def transaction(db):
         raise
 
 
+def validate_stats(total,duplicates,rejected,row_count):
+    if (not valid_int(row_count,1,2000) or not valid_int(total,1,2000)
+            or not valid_int(duplicates,0,2000) or not valid_int(rejected,0,2000)
+            or total!=row_count+duplicates+rejected):
+        raise ValueError('inconsistent import counters')
+
+
 def create(db,rows,stats,target):
     if not db.in_transaction:
         raise ValueError('journal transaction required')
     if not 1<=len(rows)<=2000 or (target is not None and len(rows)>PAGE):
         raise ValueError('invalid journal length')
+    if not isinstance(stats,dict) or set(stats)!={'total','duplicates','rejected'}:
+        raise ValueError('invalid import counters')
+    validate_stats(stats['total'],stats['duplicates'],stats['rejected'],len(rows))
     if db.execute("SELECT count(*) FROM import_batches WHERE status='open'").fetchone()[0]>=MAX_OPEN:
         raise ValueError('four open imports; resume or cancel one')
     if db.execute('SELECT count(*) FROM import_batches').fetchone()[0]>=MAX_BATCHES:
