@@ -31,3 +31,20 @@ Referenzen:
 
 ## Testmatrix
 Mindestens 30 Fälle je Geizhals/Idealo/Amazon, 50 andere Händler, 30 Varianten und 30 Duplikate, 20 Rabattfälle, 15 B-Ware/Gebraucht, 15 nicht verfügbar, 20 dynamisch (Überschneidungen zulässig). Für einen ersten Offline-Smoke-Test synthetische Fälle ausreichend, nicht als Qualitätsbenchmark ausgeben.
+
+## Sparvorteile: Quellenprüfung (28.11.2026)
+
+| Quelle | Rolle | Befund / Status |
+|---|---|---|
+| [TopCashback](https://www.topcashback.de/) | Primärbeleg für Cashback und dort veröffentlichte Gutscheine | Hilfe und Händlerbedingungen öffentlich auffindbar; zulässige technische Anbindung, Datenfrische und echte Extraktion offen |
+| [Shoop](https://www.shoop.de/) | Primärbeleg | Web-Stichprobe mehrerer Händlerseiten zeigte Fehlermeldungen; kein nutzbarer Adapter nachgewiesen |
+| [PAYBACK](https://www.payback.de/online-shopping) | Optional, Punkte und Coupons | Offizielle Beschreibung vorhanden; persönliche Coupon-Aktivierung erforderlich, wo vorgesehen; kein bestätigter Import |
+| [Cashback Optimizer](https://kolateeprojects.gitlab.io/cashback_optimizer/) | Vorlage und mögliche sekundäre Hinweisquelle | Öffentliche Seite gesichtet: Händlerfilter, Cashback-Vergleich, Wertgutscheine, Mitgliedervorteile, Punkte; Betreiber garantiert keine Aktualität; API, Lizenz und Nutzungsfreigabe offen |
+| iGraal, ShopBack und weitere | Optionale Primärquellen | Zugriffswege, Bedingungen und Adapter offen |
+| Offizielle Händler-/Herstellerseiten | Priorisierte Primärquelle für Rabattcodes, Aktionen, Hersteller-Cashback | Je Quelle und Aktion prüfen |
+| mydealz | Kandidatenhinweise | Primärbeleg vor Preisberechnung erforderlich |
+| Cadooz/BestChoice, Corporate Benefits, Karten- und weitere Vorteilsprogramme | Optional, persönliche Teilnahme | Nur autorisierter lokaler Import bzw. manuelle Erfassung; keine vorausgesetzte Mitgliedschaft |
+
+Referenzen für Kombinationsregeln: https://www.topcashback.de/hilfe/kann-ich-bei-meiner-cashback-transaktion-einen-rabattcode-oder-gutscheinverwenden/ und https://www.payback.de/faq/punktesammeln-online-shopping sowie https://www.payback.de/online-shopping/so-funktionierts. TopCashback nennt nicht dort veröffentlichte Codes als Ausschlussgrund; PAYBACK warnt vor zusätzlichen Rabattcodes im Shop. Bedingungen je Händler prüfen, keine universelle Kombinationsregel ableiten.
+
+Positivliste statt freier Gutschein-Websuche; primärer Beleg, konkrete Bedingungen, Gültigkeit und Abrufzeit verpflichtend für Berechnung. Unbelegte, unklare, abgelaufene oder veraltete Hinweise allenfalls separat zur Prüfung, nicht als bestätigte Ersparnis. Keine beliebigen Gutscheinportale oder Affiliate-Clickbait. Verbindungstest mit begrenzten, zulässigen Stichproben; keine automatischen Kontoanmeldungen, keine Cookies, kein Scraping ohne Rechteprüfung. Bisher reine Web-/Dokumentationssichtung, kein Live-Adapter, keine automatisierten Funktions- oder Kombinationstests.

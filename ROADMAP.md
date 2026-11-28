@@ -85,7 +85,12 @@ Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universelle
 
 ## 0.6 – Händlersuche (P1)
 - [ ] Weitere Bezugsquellen über Produktkennungen suchen; Treffer validieren.
-- [ ] Historische Daten importieren, Händlerfilter, Gutscheine und mydealz.
+- [ ] Historische Daten importieren, Händlerfilter und mydealz als Hinweisquelle.
+- [ ] P0 Preis-/Quellenmodell: Sparvorteile getrennt vom Angebot modellieren (Händler, ggf. Produkt/Kategorie, Quelle, Beleg, Gültigkeit, Abrufzeit, Teilnahme, Berechnungsbasis netto/brutto, Grenzen, Kombinierbarkeit, Verifizierungsstatus). Regulären Zahlbetrag, bedingten Zahlbetrag und effektiven Betrag nach möglichen/realisierten Rückvergütungen getrennt halten; Preisverlauf und Zielpreis nicht mit unsicherem Cashback verfälschen.
+- [ ] P1 Quellenprüfung und Anbindung priorisiert: TopCashback, Shoop, offizielle Händler-/Herstelleraktionen; PAYBACK optional, danach iGraal/ShopBack und weitere zulässige Quellen. Cashback Optimizer als besonders relevante Vorlage und mögliche sekundäre Hinweisquelle prüfen (API/Lizenz/Zugriffsbedingungen offen); kein ungeprüfter Datenimport.
+- [ ] P1 Gutschein-Positivliste: offizielle Händler/Hersteller und Anbieterbelege; Community-/Aggregator-Hinweise nur nach belegter Prüfung. Keine Gutschein-Spam-/Clickbait-Seiten, keine abgelaufenen oder unbelegten Codes in der Preisberechnung. Ablauf und Datenalter, Mindestbestellwert, Neukunden, Produkte, Zahlungsmittel, Deckel und Ausschlüsse prüfen.
+- [ ] P1 Persönliche Sparoptimierung: aktivierbare Portale/Programme, PAYBACK-Coupons, ggf. Wertgutscheine, Mitarbeiter-/Mitgliedervorteile und Kartenangebote. Nur ausdrücklich kompatible Kombinationen berechnen, keine doppelte Vergütung; unklare Bedingungen sichtbar, keine automatischen Käufe, Kontoanmeldungen oder Tracking-Links.
+- [ ] P1 Kompakte Sparhinweise am Angebot, einklappbarer Vergleich samt Rechenweg und Primärquellenlinks; optionale Überwachung erhöhter Raten für aktive Vorhaben, gemeinsame Abgleichsgrenzen. Tests für netto/brutto, Rundung, feste/variable Raten, bis-zu, Punkte, Deckel, Gutschein-Ausschlüsse, fehlende Belege, Ablauf, Doppelzählung, Storno und Teilzahlung. Keine Freigabesperre für Grundanwendung wegen fehlender Cashback-Adapter.
 
 ## 0.7 – Recherche und Alternativen (P1/P2)
 - [ ] P0: einfache Alternativen, Notizen, klickbare Quellen-/Testlinks und offene Recherchefragen direkt am Vorhaben.
