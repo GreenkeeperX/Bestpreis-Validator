@@ -5,7 +5,10 @@ Stand: 28.11.2026. [x] abgeschlossen, [ ] offen. Keine geplante Funktion als imp
 ## 0.1 – Machbarkeit und Vorlagenwahl (P0)
 - [x] Repository initialisieren und Projektziel definieren.
 - [x] Erste Kandidaten und Übernahmepotentiale aus eigenen Projekten identifizieren.
-- [ ] README, Lizenz, Abhängigkeiten, Datenmodell, Adapter, Tests und Wartungsstand der Kandidaten auf Codeebene prüfen.
+- [x] Erweiterte Vorlagensuche und erste dokumentierte Struktur-/Lizenz-/Codeprüfung durchführen.
+- [x] Quellen-Machbarkeit und Prüfprotokoll dokumentieren.
+- [x] Offline-Prototyp für strukturierte EUR-Angebotskandidaten entwickeln; 10 synthetische Tests bestanden.
+- [ ] Verbleibende Kandidaten auf Codeebene vertiefen; Commitstände, Lizenzen und Tests vollständig prüfen.
 - [ ] Kandidaten installieren und mit identischem Testbestand vergleichen.
 - [ ] Quellenproben für Geizhals, Idealo, Amazon, private Listen und einzelne Händler durchführen; Zugriffsbedingungen prüfen.
 - [ ] Architekturentscheidung mit gewichteter Matrix und Ausschlussgründen dokumentieren.
