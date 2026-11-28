@@ -1,0 +1,41 @@
+# Oberfläche und Bedienung – verbindlicher UI/UX-Leitfaden
+
+Stand 28.11.2026. Zielentwurf, noch nicht implementiert. Gilt für alle neuen und überarbeiteten Ansichten; ROADMAP.md bleibt Aufgabenliste. Orientierung an eShop-Kompass, VR-Navigator (docs/oberflaeche.md) und Pokédex; eigenständige Umsetzung.
+
+## Leitidee und Navigation
+
+Kaufvorhaben statt Produktkatalog. Kompakte Tabelle als Desktop-Standard, optionale Kartenansicht, mobile kompakte Liste. Keine Pflicht zur Produktpflege. Hauptnavigation: Jetzt, Vorhaben/Wunschliste, Zu erledigen, Planung, Archiv, Einlesen, Einstellungen; Recherche und Preise zunächst als Unteransichten/Details, später bei Bedarf eigene Reiter. Diese Gruppierung ist eine reversible UX-Arbeitshypothese, keine Streichung von Funktionen. Global: Suche, Aktualisieren mit Laufstatus, Farblegende ?, Hell/Dunkel/System. Keine separate Gesundheitsseite. Keine aufdringlichen Meldungen.
+
+- Jetzt: Zielpreis, Sofortkaufpreis, belegtes Tief, relevante Preisänderung; Kaufabsicht und Recherche sichtbar; keine Kaufempfehlung allein aus Preis.
+- Vorhaben: eine Zeile pro Kaufvorhaben, Alternativen und Bezugsquellen darunter, ohne Doppelzählung. Schnelle Entscheidungen (behalten, zurückstellen, verwerfen, archivieren, erledigen), Priorität, Kategorie, Mengen, Notiz, direkte Quellenlinks.
+- Zu erledigen: ungesichtete Importe, alte persönliche Sichtungen, Wiedervorlage, Duplikate, Konflikte; getrennt davon technische Datenlücken. Nur sinnvolle Prüfaufgaben, kein Zwang zur Produktdatenvollständigkeit.
+- Planung: Gruppen/Projekte, Budget, Kaufzeitpunkt, Ausgaben, Mengen, alternative Produkte nicht doppelt zählen; unbekannte Preise separat ausweisen.
+- Archiv: zurückgestellte, verworfene, erledigte und archivierte Einträge getrennt filterbar, reaktivierbar; keine Wiederaktivierung durch Import.
+- Einlesen: Quelle, Vorschau, Zuordnungen/Konflikte, Bestätigung, Ergebnis, Protokoll.
+- Einstellungen: kompakte Statuskarte, Abgleich, Quellen, Verbindungstest, Sicherung/Restore, Abgleichsdaten, Bilder/Speicher, Protokoll, Darstellung.
+
+## Tabellen und Listen
+
+Standardspalten: Auswahl, auf-/zuklappen, optional kleines Bild, Vorhaben/Produkt, Kaufabsicht, Lebenszyklus, Priorität, aktueller vergleichbarer Preis, Zielpreis, letzte persönliche Sichtung bzw. Alter, Quellen/Links, Aktionen. Weitere Spalten optional: Kategorie, Recherche, Rabatt, Tief, Preisänderung, Datenalter, Anzahl Alternativen/Händler, Wiedervorlage. Keine breite Zwangstabelle; sinnvolle Standardspalten, Spaltenauswahl, kompakt/komfortabel. Kopfzeile beim Scrollen nach Möglichkeit sichtbar; horizontales Scrollen nur falls nötig. Titel bleibt lesbar, Bilder optional.
+
+Alle sinnvoll sortierbaren Datenspalten erhalten klickbare und per Tastatur erreichbare Überschriften mit sichtbarer Richtung und aria-sort. Zahlen/Preise in Cent, Zeitpunkte chronologisch, Status/Priorität nach dokumentierter fachlicher Reihenfolge, Texte nach sprachgerechter Sortierung. Unbekannt bleibt in beiden Richtungen zuletzt; nicht als null. Stabile sekundäre ID-Sortierung; Sortierung und Filter auf gesamtem gefilterten Datenbestand vor Pagination, nicht nur sichtbare Seite. Optionale Mehrfachsortierung; innerhalb von Gruppen klar definierte Sortierung, globale Sortierung ohne Gruppierung möglich. Aktions-/Auswahlspalten nicht künstlich sortierbar machen. Bei gemischten Währungen/Zuständen nur vergleichbare Preise sortieren oder Gruppen ausdrücklich trennen.
+
+Suche mit Löschen (×/Esc), Filter für Kategorie, Kaufabsicht, Lebenszyklus, Priorität, Quelle, Preis, Zielerreichung, Alter/Sichtung. Filterleiste einklappbar, aktive Filter als kompakte Chips mit Anzahl und Zurücksetzen sichtbar. Filter/Sortierung/Pagination getrennt je Reiter; gespeicherte Ansichten, optionale URL-Zustände ohne private Suchinhalte in teilbaren URLs standardmäßig. Gefilterte Liste als CSV exportieren; ausgewählte Spalten/Umfang nennen. Massenaktionen mit explizitem Umfang (Seite/Auswahl/alle gefilterten), Anzahl und Vorschau bei weitreichenden Änderungen; keine stillen Löschungen. Revisionsschutz, Rücknahme soweit möglich.
+
+## Klappzustände und Zusatzinformationen
+
+Gruppen, Tabellenzeilen, Produktalternativen, Händlerangebote, technische Daten, Notizen, Preisverläufe, Bewertung/Quellen, Filter, Zusammenfassungen, Planung, Einstellungen und Protokolle einklappbar, soweit sinnvoll. Überschrift, Anzahl, Status und relevante Summe bleiben eingeklappt sichtbar. Primäre Aktionen, aktive Warnungen/Fehler und wesentliche Informationen nie unzugänglich verstecken. Nicht jede einzelne Zelle klappbar machen; keine unnötig tiefe Verschachtelung.
+
+Einheitliche Pfeile und Trefferflächen, aria-expanded, Fokus/Tastatur. Links, Checkboxen, Sortierüberschriften und Aktionsknöpfe klappen nicht versehentlich die Zeile. Alle auf/zu pro sinnvoller Gruppe/Ansicht; bei großen Beständen begrenzen, Umfang nennen und Details nur bei Bedarf laden. Keine tausenden unsichtbaren DOM-Karten. Klappzustände mit stabilen IDs lokal pro Ansicht merken; Suche kann Treffergruppen vorübergehend öffnen, ohne gespeicherte Zustände zu zerstören. Keine personenbezogenen Daten in URL oder öffentliche Artefakte. Einstellungen zurücksetzbar.
+
+Hover-Karten und Tooltips: kurze Begriffserklärung, ausführlicher Rechenweg, Quellenbeleg oder kompakte Produktkarte mit vorhandenen Daten; Details bei Bedarf aufklappbar. Tastaturfokus/Touch-Info-Knopf, Escape, Randpositionierung, reduzierte Animation, keine externen Abrufe beim Hover. Interaktive Karten als Popover. Fehlende Daten nicht erfinden; keine Pflicht-Netzdiagramme. Links zu Preisvergleich und Hersteller leicht erreichbar.
+
+## Farben und Gestaltung
+
+Semantische Tokens: Gold nur belegter Bestpreis im angegebenen Vergleichsbereich; Grün positiv/Ziel erreicht; Blau Rabatt; Violett Prüfung/Recherche/veraltet; Rot negativ/Aufpreis/Fehler; Grau neutral/unbekannt. Orange nur bei eindeutig definierter Warte-/Laufbedeutung. Text/Icon zusätzlich, gute Kontraste in Hell und Dunkel; gedeckte Grundschrift im Dunkelmodus. Keine farbigen Flächen für jede Eigenschaft. Einheitliche Legende ?. Produktbilder lokal und optional; Platzhalter, einheitliche kleine Größe. Typografie und Abstände kompakt, responsive, keine Animationen als Selbstzweck.
+
+## Umsetzung und Abnahme
+
+Zuerst Vorhabentabelle mit sortierbaren Spalten, Klappen, direkten Links, Such-/Filterzuständen und Lebenszyklusaktionen. Danach Zu erledigen/Schnellsichtung, Import und Planung; Jetzt-Ansicht und Einstellungen nach demselben Muster. Basis-Tooltip/Popover und Farbtokens früh etablieren, zusätzliche Karten datengetrieben ergänzen. Kein Aufschub von Import/Backup/Quellenprüfung wegen rein optischer Perfektion.
+
+UI-Abnahme: Desktop 1366×768 und 1920×1080, mobile ca. 360–430 px, Hell/Dunkel, Tastatur/Touch, lange Titel, leere Daten, unbekannte Preise, große Bestände. Teste Sortierung vor Pagination, stabile Reihenfolge und Nullwerte, Klappzustände/Filterwiederherstellung, Massenaktionsumfang, Links vs. Zeilenklick, Tooltip/Popover, archivierte Einträge, keine unbeabsichtigte Wiederaktivierung. HTTP-Tests allein sind keine visuelle oder Browser-E2E-Abnahme. Performance messen statt behaupten; Serverabfragen paginiert, Details lazy, Bilder lokal, keine vollständige Datenbankübertragung an den Browser.
