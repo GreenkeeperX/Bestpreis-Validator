@@ -254,6 +254,53 @@ class Tests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT count(*) FROM wish_labels').fetchone()[0],0)
             self.assertEqual(db.execute('SELECT revision FROM wishes').fetchone()[0],0)
 
+    def test_grouping_before_pagination_and_counts(self):
+        with closing(open_web_db(self.path)) as db:
+            with db:
+                db.executemany("INSERT INTO wishes(title,intent,research,target_cents) VALUES (?,'want','idea',?)",
+                               [(f'Item {i:02}',i if i!=5 else None) for i in range(65)])
+            a=org.create(db,'category','Alpha')
+            z=org.create(db,'category','Zulu')
+            for wid in range(1,56):
+                org.assign(db,wid,0,a,None,[])
+            org.assign(db,65,0,z,None,[])
+            for direction in ('asc','desc'):
+                first=list_wishes(db,organization=True,group_by='category',sort='target',direction=direction)
+                second=list_wishes(db,organization=True,group_by='category',sort='target',direction=direction,offset=50)
+                self.assertEqual(len(first),51)
+                self.assertTrue(all(r['category_name']=='Alpha' and r['group_count']==55 for r in first))
+                combined=first[:50]+second
+                self.assertEqual(len({r['id'] for r in combined}),65)
+                self.assertIsNone(combined[54]['target_cents'])
+                self.assertEqual(combined[55]['category_name'],'Zulu')
+                self.assertTrue(all(r['category_name'] is None and r['group_count']==9 for r in combined[56:]))
+            filtered=list_wishes(db,organization=True,group_by='category',search='Item 0')
+            self.assertEqual(len(filtered),10)
+            self.assertTrue(all(r['group_count']==10 for r in filtered))
+            with self.assertRaises(ValueError):
+                list_wishes(db,organization=True,group_by='tag')
+            with self.assertRaises(ValueError):
+                list_wishes(db,group_by='category')
+
+    def test_grouping_http_and_archive(self):
+        self.add('Grouped first')
+        self.add('Ungrouped second')
+        with closing(open_web_db(self.path)) as db:
+            project=org.create(db,'project','<Test project>')
+            org.assign(db,1,0,None,project,[])
+        status,_,body=self.request('GET','/?group=project&sort=title&dir=asc')
+        self.assertEqual(status,200)
+        self.assertIn('&lt;Test project&gt; · 1 auf dieser Seite / 1 gefiltert',body)
+        self.assertIn('Ohne Zuordnung · 1 auf dieser Seite / 1 gefiltert',body)
+        self.assertEqual(body.count('name="selection"'),2)
+        self.assertEqual(body.count('id="bulk"'),1)
+        self.assertIn('group=project',body)
+        self.assertEqual(self.request('GET','/?group=tag')[0],400)
+        self.assertEqual(self.post('/decision',id=1,revision=1,action='archive')[0],303)
+        body=self.request('GET','/?archived=1&group=project')[2]
+        self.assertIn('Grouped first',body)
+        self.assertNotIn('Ungrouped second',body)
+
 
 if __name__=='__main__':
     unittest.main(defaultTest='Tests')

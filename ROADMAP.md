@@ -203,3 +203,6 @@ Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschrän
 - [x] C2b.1: gemeinsame transaktionale Einzel-/Massen-Zuordnungslogik, Vorschau mit Soll/Ist und Labelrevisionen, maximal 50 explizite Vorhaben, Tags gezielt hinzufügen/entfernen, No-ops ohne Audit/Revision, atomare Bestätigung mit Neuberechnung. Drei Regressionstestmethoden; CI ausstehend.
 - [x] C2b.2: Webformular, explizite Vorschau mit Änderungs-/No-op-Zahlen, einmaliger begrenzter Schlüssel, HTTP-/Replay-/CSRF-Tests; CI ausstehend.
 - [ ] C2b CI-Abnahme und reale Browser-/Mobil-/Tastaturabnahme. Danach C2c Gruppierung, Spaltenwahl und gespeicherte Ansichten; C3 Kauf-/Budgetplanung bleibt offen.
+
+- [x] C2c.1: tatsächlich gruppierte Vorhabentabelle nach Kategorie/Kaufprojekt; alphabetische Gruppen, ohne Zuordnung zuletzt, Sortierung innerhalb der Gruppe vor Pagination, gefilterte Gesamtzahl pro Gruppe und Seitenanteil, einklappbare Gruppen; zwei Tests ergänzt, CI ausstehend.
+- [ ] C2c.2: Spaltenwahl und gespeicherte Ansichten einschließlich Klappzuständen, persönliche Sicherung/Restore und Tests; C3 bleibt offen.

@@ -93,8 +93,10 @@ def set_priority(db,wid,rev,priority):
             ON CONFLICT(wish_id) DO UPDATE SET priority=excluded.priority""",(wid,priority))
 
 
-def list_wishes(db, *, archived=False, review=False, search='', intent='', sort='id', direction='desc', offset=0, now=None, state='', organization=False, category='', project='', tag='', reminders=False, reminder_filter=''):
+def list_wishes(db, *, archived=False, review=False, search='', intent='', sort='id', direction='desc', offset=0, now=None, state='', organization=False, category='', project='', tag='', reminders=False, reminder_filter='', group_by=''):
     sorts=SORTS|({'category':"(SELECT o.name_key FROM wish_labels x JOIN organization_labels o ON o.id=x.label_id WHERE x.wish_id=w.id AND x.kind='category')",'project':"(SELECT o.name_key FROM wish_labels x JOIN organization_labels o ON o.id=x.label_id WHERE x.wish_id=w.id AND x.kind='project')"} if organization else {})
+    if group_by not in ('','category','project') or (group_by and not organization):
+        raise ValueError('invalid grouping')
     if reminders:
         sorts['reminder']='r.due_date'
     if reminder_filter not in ('','due','future','none') or (reminder_filter and not reminders):
@@ -153,6 +155,11 @@ def list_wishes(db, *, archived=False, review=False, search='', intent='', sort=
         extra=",(SELECT o.name FROM wish_labels x JOIN organization_labels o ON o.id=x.label_id WHERE x.wish_id=w.id AND x.kind='category') AS category_name,(SELECT o.name FROM wish_labels x JOIN organization_labels o ON o.id=x.label_id WHERE x.wish_id=w.id AND x.kind='project') AS project_name"
     if reminders:
         extra+=',r.due_date AS reminder_date'
+    group_order=''
+    if group_by:
+        group_key=sorts[group_by]
+        extra+=f',COUNT(*) OVER (PARTITION BY {group_key}) AS group_count'
+        group_order=f'({group_key} IS NULL),{group_key} ASC,'
     join=' LEFT JOIN wish_reminders r ON r.wish_id=w.id' if reminders else ''
     expr=sorts[sort]
     if sort=='title':
@@ -164,4 +171,4 @@ def list_wishes(db, *, archived=False, review=False, search='', intent='', sort=
          WHERE a.wish_id=w.id AND o.condition='new' AND b.availability='in_stock' AND b.conditional=0
          AND b.price_cents IS NOT NULL AND b.shipping_cents IS NOT NULL AND b.observed_at BETWEEN ? AND ?) AS current_price{extra}
         FROM wishes w LEFT JOIN wish_lifecycle l ON l.wish_id=w.id{join} WHERE {' AND '.join(where)}
-        ORDER BY ({expr} IS NULL),{expr} {direction},w.id DESC LIMIT 51 OFFSET ?""",(now-86400,now,*args,offset)).fetchall()
+        ORDER BY {group_order}({expr} IS NULL),{expr} {direction},w.id DESC LIMIT 51 OFFSET ?""",(now-86400,now,*args,offset)).fetchall()

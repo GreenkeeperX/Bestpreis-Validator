@@ -24,6 +24,7 @@ from list_import import parse_list, read_upload, ImportInputError
 from portal_links import product_key, key_label
 from browser_export import bookmarklet
 from collections import Counter
+from itertools import groupby
 import import_journal as journal
 import source_corrections as corrections
 import managed_backups as backups
@@ -312,7 +313,20 @@ def bulk_org_preview_page(plan,token,key):
 def wish_table(db,rows,token,params):
     body='<form id="bulk" method="post" action="/bulk">'
     body+=f'<input type="hidden" name="csrf" value="{token}"><label>Ausgewählte Einträge auf dieser Seite <select name="action">{options(ACTIONS,"keep")}</select></label><button>Auswahl bearbeiten</button> <button formaction="/organization-bulk-select">Organisation vorbereiten</button></form>'
-    body+='<div class="table-wrap"><table><thead><tr><th>Auswahl</th>'
+    grouping=params.get('group','')
+    if grouping:
+        body+='<p>Gruppen alphabetisch, ohne Zuordnung zuletzt. Sortierung innerhalb der Gruppen; maximal 50 Vorhaben pro Seite. Gruppen können über mehrere Seiten reichen. Markierte Zeilen bleiben beim Zuklappen ausgewählt.</p>'
+        for name,items in groupby(rows,key=lambda row:row[grouping+'_name']):
+            items=list(items)
+            caption=esc(name or 'Ohne Zuordnung')
+            body+=f'<details open><summary>{caption} · {len(items)} auf dieser Seite / {items[0]["group_count"]} gefiltert</summary>'+wish_table_rows(db,items,params)+'</details>'
+    else:
+        body+=wish_table_rows(db,rows,params)
+    return body+'<p class="compact">¹ Niedrigster manuell erfasster vergleichbarer Preis einer hinterlegten Alternative, höchstens 24 Stunden alt; nicht live verifiziert. Variantenpreise in den Einzelheiten.</p>'
+
+
+def wish_table_rows(db,rows,params):
+    body='<div class="table-wrap"><table><thead><tr><th>Auswahl</th>'
     for key,label in [('title','Vorhaben'),('category','Kategorie'),('project','Kaufprojekt'),('intent','Kaufabsicht'),('state','Status'),('priority','Priorität'),('price','Preis¹'),('target','Zielpreis'),('reviewed','Persönlich geprüft'),('reminder','Wiedervorlage')]:
         active=params['sort']==key
         direction='desc' if active and params['dir']=='asc' else 'asc'
@@ -343,7 +357,7 @@ def wish_table(db,rows,token,params):
         due=w['reminder_date']
         reminder_text=(due+' · fällig' if reminders.reminder_due(due,w['lifecycle'],w['archived']) else due or '–')
         body+=f'<td>{INTENTS[w["intent"]]}</td><td>{status}</td><td>{PRIORITIES.get(w["priority"],"–")}</td><td class="price {cls}">{money(current)}</td><td class="price">{money(w["target_cents"])}</td><td>{reviewed}</td><td>{esc(reminder_text)}</td></tr>'
-    return body+'</tbody></table></div><p class="compact">¹ Niedrigster manuell erfasster vergleichbarer Preis einer hinterlegten Alternative, höchstens 24 Stunden alt; nicht live verifiziert. Variantenpreise in den Einzelheiten.</p>'
+    return body+'</tbody></table></div>'
 
 
 def backup_panel(path,token):
@@ -606,15 +620,17 @@ def make_server(path,port=0):
                     state=q.get('state',[''])[0]
                     category,project,tag=(q.get(k,[''])[0] for k in ('category','project','tag'))
                     reminder_filter=q.get('reminder',[''])[0]
-                    params=dict(archived=int(archived),review=int(review),q=search,intent=intent,sort=sort,dir=direction,state=state,category=category,project=project,tag=tag,reminder=reminder_filter)
-                    rows=list_wishes(db,archived=archived,review=review,search=search,intent=intent,sort=sort,direction=direction,offset=offset,state=state,organization=True,category=category,project=project,tag=tag,reminders=True,reminder_filter=reminder_filter)
+                    grouping=q.get('group',[''])[0]
+                    params=dict(archived=int(archived),review=int(review),q=search,intent=intent,sort=sort,dir=direction,state=state,category=category,project=project,tag=tag,reminder=reminder_filter,group=grouping)
+                    rows=list_wishes(db,archived=archived,review=review,search=search,intent=intent,sort=sort,direction=direction,offset=offset,state=state,organization=True,category=category,project=project,tag=tag,reminders=True,reminder_filter=reminder_filter,group_by=grouping)
                     body='<h2>'+('Archiv' if archived else 'Zu erledigen – persönliche Sichtung' if review else 'Vorhaben')+'</h2>'
                     if review:
                         body+=f'<p>Ungesichtete oder seit mehr als {reminders.get_review_days(db)} Tagen nicht persönlich geprüfte aktive Vorhaben sowie fällige Wiedervorlagen (aktiv oder zurückgestellt).</p>'
-                    body+=f'<details {"open" if search or intent or state or category or project or tag or reminder_filter else ""}><summary>Filter und Suche</summary><form method="get"><input type="hidden" name="archived" value="{int(archived)}"><input type="hidden" name="review" value="{int(review)}"><input type="hidden" name="sort" value="{esc(sort)}"><input type="hidden" name="dir" value="{esc(direction)}"><div class="line"><label>Suche<input type="text" name="q" value="{esc(search)}"></label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label>'
+                    body+=f'<details {"open" if search or intent or state or category or project or tag or reminder_filter or grouping else ""}><summary>Filter und Suche</summary><form method="get"><input type="hidden" name="archived" value="{int(archived)}"><input type="hidden" name="review" value="{int(review)}"><input type="hidden" name="sort" value="{esc(sort)}"><input type="hidden" name="dir" value="{esc(direction)}"><div class="line"><label>Suche<input type="text" name="q" value="{esc(search)}"></label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label>'
                     if archived:
                         body+=f'<label>Status<select name="state">{options({"":"Alle",**STATES,"archived":"Archiviert"},state)}</select></label>'
                     body+=f'<label>Wiedervorlage<select name="reminder">{options({"":"Alle","due":"Fällig","future":"Termin in Zukunft","none":"Ohne Termin"},reminder_filter)}</select></label>'
+                    body+=f'<label>Gruppierung<select name="group">{options({"":"Keine","category":"Kategorie","project":"Kaufprojekt"},grouping)}</select></label>'
                     labels=org.labels(db)
                     for kind,value in [('category',category),('project',project),('tag',tag)]:
                         choices=org_options(labels,kind,'Alle')

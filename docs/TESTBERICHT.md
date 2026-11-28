@@ -167,3 +167,5 @@ CI [46100167060](https://github.com/GreenkeeperX/Bestpreis-Validator/actions/run
 C2b.1: drei neue Regressionstestmethoden (mehrere Vorhaben, Vorschau ohne Writes, Tagdelta, No-op, Wiederholung nach Änderung, veraltete Label-/Vorhabenrevision, falsche Typen/IDs, Taglimit und Rollback mitten im Batch). CI ausstehend; keine HTTP-Abnahme dieses Bausteins.
 
 C2a-Abschluss: [CI 46100256182](https://github.com/GreenkeeperX/Bestpreis-Validator/actions/runs/46100256182) an d145426d2b0bc29cfc699c9e8491050a2f8b2e94 erfolgreich; beide Joblogs geprüft, je 190 Python-Tests, gesamter Workflow inkl. Node erfolgreich. C2b.2 ergänzt zwei HTTP-Testmethoden für Auswahl/Vorschau ohne Writes, Bestätigung/CSRF/Replay sowie Abbruch, Umbenennungskonflikt und Ablauf. C2b-CI ausstehend; keine visuelle Browserabnahme.
+
+C2c.1: zwei zusätzliche Tests in test_organization.py für globale Gruppen-/Spaltensortierung über 50er-Seitengrenze, fehlende Werte, gefilterte Gesamtanzahlen, Gruppenvalidierung und HTTP/Archiv/Escaping/Einzelauswahl. CI ausstehend. Keine visuelle Abnahme.
