@@ -536,3 +536,13 @@ Der Unix-Socket-Backend-Guard lehnt unerlaubte Origin bzw. fehlende Authentifizi
 | Rest | offen | Vollständige CI und reale Abnahme; R43 (bereits zugelassene laufende Requests bei Logout/Ablauf) bleibt offen. Explizite Abbruch-/Fortsetzungsaktion des angemeldeten einzelnen Eigentümers bleibt erlaubt. |
 
 R42: scoped lookup in der bestehenden DB-Transaktion, Plan-/Revisionsprüfung und atomare Journalfortschreibung bleiben erhalten. Kein Mehrbenutzer-Zugriffsschutz versprochen; Datenbestand bleibt ein Eigentümerbestand. Kein privates Material, keine neuen Abhängigkeiten oder Workflowänderungen.
+
+## R43a – Freigabegrenze nach Formulareinlesen
+
+| Datei | Prüftiefe | Ergebnis |
+|---|---|---|
+| tools/web_preview.py, tools/web_post.py | gezielte statische Prüfung und HTTP-Regression | Sitzungssuche vor Request bleibt; erneute Prüfung per serverseitigem Callback nach Body/CSRF und vor Fachdispatch. Auth.session prüft Ablauf/Existenz unter Auth-Lock. Bei Ablehnung 401 ohne erneuten Sitzungstoken oder Fachzugriff. |
+| tools/test_import_session.py | deterministische Event-Barrieren | Fehler am alten Code für Datenänderung, Paketexport, Sicherung und Idle-Ablauf reproduziert. Vier neue Tests einschließlich absolutem Ablauf und bereits freigegebener Aktion; alle lokal erfolgreich und dreimal zusätzlich wiederholt. |
+| Rest R43 | offen | Freigegebene Aktionen dürfen regulär abschließen, keine erzwungene Unterbrechung laufender DB-Transaktionen/Downloads. Ressourcen und globale Anmeldegrenzen, langsame Clients, reale Netzwerkabnahme noch prüfen. |
+
+Freigabe ist der Zeitpunkt der erneuten Sitzungssuche unter dem Auth-Lock, nicht erst der SQLite-Commit. Logout widerruft weitere Freigaben; vor Logout freigegebene Aktionen können danach abschließen. Kein Lock während Formulareinlesen oder Fachaktion, keine neue Produktionsabhängigkeit, kein Schemawechsel. Explizite Entscheidung für kontrollierten Transaktionsabschluss statt unvollständiger Schreibvorgänge. R42-CI vollständig grün; R43a-CI noch offen.

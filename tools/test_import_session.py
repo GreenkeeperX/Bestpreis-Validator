@@ -5,12 +5,15 @@ import tempfile
 import threading
 import unittest
 from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlencode
 from unittest.mock import patch
-from web_auth import Auth, IDLE, make_verifier
+from web_auth import Auth, IDLE, ABSOLUTE, make_verifier
 from web_preview import make_server,open_web_db
+from web_http import LocalHTTPHandler
 import import_journal as journal
+import web_post
 
 def field(body,name):
     return re.search(r'name="'+name+r'" value="([^"]+)"',body).group(1)
@@ -144,5 +147,100 @@ class Tests(unittest.TestCase):
             self.assertEqual(self.post(a,'/commit',key=bad)[0],409)
             self.assertEqual(self.state(),initial)
         self.assertEqual(self.post(a,'/commit',key=self.resume(a))[0],200)
+
+    def delayed_post(self,session,route,fields,before_release,*,after_admission=False):
+        entered,release=threading.Event(),threading.Event()
+        original=(web_post.open_web_db if after_admission
+                  else LocalHTTPHandler.read_post_form)
+
+        def wait():
+            entered.set()
+            if not release.wait(4):
+                raise AssertionError('test did not release request')
+
+        def delayed_open(*args,**kwargs):
+            wait()
+            return original(*args,**kwargs)
+
+        def delayed_form(handler,*args,**kwargs):
+            result=original(handler,*args,**kwargs)
+            if handler.path==route:
+                wait()
+            return result
+
+        target=('web_post.open_web_db' if after_admission
+                else 'web_http.LocalHTTPHandler.read_post_form')
+        with patch(target,new=delayed_open if after_admission else delayed_form):
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                future=pool.submit(self.post,session,route,**fields)
+                try:
+                    self.assertTrue(entered.wait(3),'request did not reach barrier')
+                    before_release()
+                finally:
+                    release.set()
+                return future.result(timeout=5)
+
+    def test_logout_during_form_rejects_all_post_route_groups(self):
+        for route,fields in (
+            ('/add',{'title':'Synthetic','intent':'want','research':'idea'}),
+            ('/package-export',{'kind':'personal'}),
+            ('/backup-create',{}),
+        ):
+            with self.subTest(route=route):
+                a=self.login()
+                def logout():
+                    self.assertEqual(self.post(a,'/logout')[0],303)
+                with patch('web_post.handle_package',wraps=web_post.handle_package) as package,patch('web_post.handle_backup',wraps=web_post.handle_backup) as backup,patch('web_post.open_web_db',wraps=web_post.open_web_db) as database:
+                    status,_,body=self.delayed_post(a,route,fields,logout)
+                    self.assertEqual(status,401)
+                    self.assertNotIn(a[1],body)
+                    package.assert_not_called()
+                    backup.assert_not_called()
+                    database.assert_not_called()
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],0)
+
+    def test_idle_expiration_during_form_rejects_mutation(self):
+        now=[0]
+        self.stop()
+        with patch('web_preview.Auth',side_effect=lambda path,verifier: Auth(path,verifier,clock=lambda:now[0])):
+            self.start()
+        a=self.login()
+        def expire():
+            now[0]+=IDLE
+        status,_,body=self.delayed_post(a,'/add',{'title':'Synthetic','intent':'want','research':'idea'},expire)
+        self.assertEqual(status,401)
+        self.assertNotIn(a[1],body)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],0)
+
+    def test_absolute_expiration_during_form_rejects_mutation(self):
+        now=[0]
+        self.stop()
+        with patch('web_preview.Auth',side_effect=lambda path,verifier: Auth(path,verifier,clock=lambda:now[0])):
+            self.start()
+        a=self.login()
+        for instant in range(IDLE-1,ABSOLUTE,IDLE-1):
+            now[0]=instant
+            self.assertEqual(self.req('GET','/',cookie=a[0])[0],200)
+        now[0]=ABSOLUTE-1
+        def expire():
+            now[0]=ABSOLUTE
+        status,_,body=self.delayed_post(a,'/add',{'title':'Synthetic','intent':'want','research':'idea'},expire)
+        self.assertEqual(status,401)
+        self.assertNotIn(a[1],body)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],0)
+
+    def test_admitted_action_finishes_after_logout(self):
+        a=self.login()
+        fields={'title':'Synthetic','intent':'want','research':'idea'}
+        def logout():
+            self.assertEqual(self.post(a,'/logout')[0],303)
+            self.assertEqual(self.post(a,'/add',**fields)[0],401)
+        status,_,_=self.delayed_post(a,'/add',fields,logout,after_admission=True)
+        self.assertEqual(status,303)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],1)
 
 if __name__=='__main__': unittest.main()

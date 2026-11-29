@@ -135,7 +135,7 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS,verifier=None,tls_
             self.auth_state=current
             if self.command=='GET':
                 return handle_get(self,current.path,current.token)
-            return handle_post(self,current)
+            return handle_post(self,current,authorize=lambda: auth.session(key) is current)
 
         def guarded(self,action):
             try:

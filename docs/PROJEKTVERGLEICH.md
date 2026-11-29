@@ -295,3 +295,20 @@ Nächster praktischer Schritt: eigene Offline-Fixtures unverändert als Regressi
 ### V2a – reproduzierter Eigenvergleich (synthetisch)
 
 Identische 15 Fälle aus tools/offline_pipeline.py, unveränderter Extraktorcode auf der rekonstruierten Laufzeitkopie von 8125017. V1 (price_probe.extract): 7 TP, 0 FP, 2 FN, 0 Fehler; Präzision 1, Recall 7/9. V2 (extraction_v2.extract_v2): 9 TP, 0 FP, 0 FN, 0 Fehler; Präzision und Recall 1. Die zusätzlichen Fälle sind microdata und referenced_offer. Das ist eine Messung der Betragskandidaten in einer kleinen eigenen synthetischen Suite, keine unabhängige Erkennungsgüte oder Live-Angebotsvalidierung. V2b: dieselben Fälle plus unabhängige Preistext-/Metadaten- und Konflikt-Holdouts für externe Adapter; Lizenzdatei/Version/Abhängigkeiten prüfen, keine ungeprüfte Integration.
+
+### V2b – Lizenz und Installationsprüfung
+
+price-parser Referenz 80bd24fd0daf79ea0917b0ee78eec8a8b4ce9d6d: LICENSE Blob 3abd521a848af08953dd575c7cf41ca8aa4eac3a geprüft (BSD-3-Clause, Lizenz-/Copyright-Hinweise bei Weitergabe erhalten), pyproject.toml Blob a1181bced49bff112d5c34cf0668f11e4cd961e1 (Version 0.5.1, Python >=3.9, attrs >=17.3.0). parser.py nutzt auch _currencies.py; kein unvollständiges Nachbauen der Bibliothek. Lokales Paket fehlt; isolierter pip-download lieferte keine passende Distribution, extruct ebenfalls nicht lokal installiert. Kein praktischer Vergleich und kein Codeimport, V2b bleibt offen.
+
+### V3a – RapidFuzz: erster reproduzierbarer Titelähnlichkeitstest
+
+Lokal installiertes RapidFuzz 3.14.3, MIT-Lizenzdatei geprüft; nicht als Produktionsabhängigkeit aufgenommen. Neue optionale tools/benchmark_matching.py (kein Netzwerk, keine DB), mit difflib.SequenceMatcher und RapidFuzz ratio/token_sort_ratio/token_set_ratio, vier festen Schwellen 70/80/90/95. 16 handgeschriebene synthetische Paare (acht gleiche, acht unterschiedliche Varianten). Kein unabhängiger Holdout und keine Aussage über repräsentative Genauigkeit.
+
+| Score | Schwelle | TP | FP | FN | TN |
+|---|---:|---:|---:|---:|---:|
+| difflib | 95 | 0 | 5 | 8 | 3 |
+| ratio | 95 | 0 | 5 | 8 | 3 |
+| token_sort_ratio | 95 | 2 | 5 | 6 | 3 |
+| token_set_ratio | 95 | 2 | 6 | 6 | 2 |
+
+Beispiele ratio: unterschiedliche Bildschirmgröße 95,2; unterschiedliche Modellnummer 96,6; unterschiedliche SSD-Kapazität 96,3; abweichendes Modell 98,3; identische Titel trotz unterschiedlicher Kit-/Body-Ausführung 100. token_set_ratio bewertet auch 1-kg-Einzelpackung vs. 2er-Pack mit 100. Konsequenz: Titelähnlichkeit ausschließlich als Kandidatensignal, nicht als Identitäts-/Merge-Entscheidung. Harte Konflikte und getrennte Produkt-/Variantenidentität vor Score; fehlende Merkmale sind kein Beleg. Nächster Vergleich anhand unabhängig gelabelter Daten und Kennungs-/Merkmalsregeln, danach Catalog Forge/product-matcher/CommerceLens/Dedupe. Kein pauschaler Ausschluss oder Qualitätsurteil über die Bibliothek.

@@ -15,12 +15,18 @@ if set(MUTATION_ROUTES) & (PACKAGE_ROUTES | BACKUP_ROUTES) or PACKAGE_ROUTES & B
     raise RuntimeError('duplicate POST route across groups')
 
 
-def handle_post(self,server_state):
+def handle_post(self,server_state,*,authorize=None):
     path,token=server_state.path,server_state.token
     if not self.allowed():
         return self.reply('Ungültiger Host',403)
     try:
         f,fields=self.read_post_form(token,package_limit=packages.MAX_BYTES+16384)
+        # Admission boundary: body/CSRF validation alone cannot authorize a
+        # session revoked or expired while the client was sending the form.
+        # Once admitted, the action may finish atomically even after logout.
+        if authorize is not None and not authorize():
+            self.auth_state=None
+            return self.reply('Anmeldung erforderlich.',401)
         if self.path in PACKAGE_ROUTES:
             return handle_package(self,server_state,f)
         if self.path in BACKUP_ROUTES:

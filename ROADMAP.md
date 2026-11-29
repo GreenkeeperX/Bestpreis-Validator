@@ -389,3 +389,13 @@ Nächster Implementierungsschritt: Stabilisierung der CI (R50): Korrektur der sp
 - [ ] R43: expliziten Lebenszyklus bereits zugelassener Requests bei Logout/Ablauf, Ressourcen-/Anmeldegrenzen und Fehlerpfade prüfen; deterministische Konkurrenztests vor Freigabe.
 - [x] V2a: Referenzmessung beider eigener Extraktoren auf identischen 15 synthetischen Fällen: V1 7 TP/0 FP/2 FN, V2 9 TP/0 FP/0 FN; keine Ausführungsfehler. Kein unabhängiger Holdout oder Live-Nachweis.
 - [ ] V2b: externe Extraktoren/Preistextparser auf denselben und zusätzlichen unabhängigen Fällen ausführen; zuerst Lizenz-/Abhängigkeits-/Versionsprüfung. V3 parallel gemäß V-Aufgaben.
+
+## R43a – Freigabegrenze für laufende Anfragen; V2/V3
+
+- [x] R42: sämtliche sieben CI-Läufe des Commits bcdcb3084f69d478de82d72a826ee9e0f856b790 erfolgreich (Offline, Proxy, Container jeweils Push/PR, Web-Benchmark Push); praktische Abnahme weiterhin offen.
+- [x] R43a: abgelaufene/abgemeldete Sitzung nach Formulareinlesen und vor Fachfreigabe erneut prüfen, für alle POST-Routengruppen. Reproduzierter Fehler und vier neue deterministische Regressionen lokal bestanden. Bereits freigegebene Aktionen dürfen einmalig regulär abschließen; keine pauschale Unterbrechung von Transaktionen. GET-Freigabe bei Sitzungssuche, keine Garantie gegen Beendigung bereits freigegebener Übertragungen.
+- [ ] R43a: CI des Korrekturcommits und praktische Abnahme; Grenzen bereits freigegebener Aktionen und Ressourcen unter parallelem Logout/Anmeldung gesondert prüfen.
+- [ ] R43b: Anmelde-/Challenge-/Sitzungsgrenzen, globale Sperre/Verfügbarkeit, in-flight-Ressourcen, langsame Requests und abgelaufene Vorschauobjekte prüfen, deterministische Last-/Fehlerfälle. Keine künstliche Aufhebung bestehender Schutzgrenzen.
+- [ ] V2b: price-parser 0.5.1 Referenzcommit und BSD-3-Clause-Lizenzdatei/attrs-Abhängigkeit geprüft. Kein Paket lokal verfügbar; isolierter Paketabruf ohne Erfolg, extruct ebenfalls nicht installiert. Vergleich bleibt offen, keine Produktionsabhängigkeit.
+- [x] V3a: optionaler reproduzierbarer Titelähnlichkeits-Benchmark (tools/benchmark_matching.py, RapidFuzz 3.14.3 gegen difflib; 16 synthetische Paare, 4 feste Schwellen). Hohe Scores auch bei belegten Variantenkonflikten; niemals automatische Zuordnung anhand Titel-Score.
+- [ ] V3b: Merkmals-/Kennungsregeln vor Score, getrennte Produkt-/Variantenidentität, unabhängige Holdouts, Vergleich von Catalog Forge/product-matcher/CommerceLens/Dedupe; kein automatisches Merge ohne Nachweis.
