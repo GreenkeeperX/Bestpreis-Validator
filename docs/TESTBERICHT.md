@@ -433,3 +433,18 @@ Basis 57b8c76d192a931f2a4069991e2101d7dc8167c3: alle sieben CI-Läufe erfolgreic
 | Python compileall | erfolgreich |
 
 Fehlerinduktion bei partieller JSON-Serialisierung, Datei-fsync, fehlender Rename-Unterstützung und Directory-fsync; vorhandene Datei, dangling Symlink und Verzeichnis bleiben unverändert. Zwei Initialisierer synchronisiert unmittelbar vor realem Rename, genau ein Gewinner. Separate Python-Prozesse mit os._exit vor/nach echtem Rename: vor Veröffentlichung kein endgültiger Name, geschützter temporärer Rest, Neuinitialisierung erfolgreich; danach vollständiger gültiger Verifier mit einem Link und kein Überschreiben. Kein realer Stromausfall, keine Zielhardware- oder Dateisystemmatrix. Neue Blobs exakt lokal getestet: web_auth.py 121c57b877f33f5c2a2c0007025dc7d15c3f03f7, test_web_auth.py fc986021644cb1f46da2fc6bef1b4ef7fe1763c0, test_verifier_publication.py 13a81082f022e39d573ca895a439499caf1be626. Direkter Git-Checkout weiterhin DNS-blockiert; vollständige projektweite Offline-Matrix, Docker und Python 3.12 lokal nicht verfügbar. Begrenzte Fehlerkorrektur, vollständige relevante Testeinstiege, keine Workflow-/Konfigurationsänderung. Neue CI offen.
+
+### R45.2a – lokale Vorprüfung, kein Laufzeit-Push
+
+Basis 958d20775dcac4205344863944875026c3dee1e1: sieben CI-Läufe erfolgreich (46269688942, 46269688980, 46269688999, 46269682348, 46269682373, 46269682376, 46269682446). Laufzeitkopie aus Artefakt 15313581846, Archiv-SHA256 656ae26b28e8d1c602725420a6523665d087dacaea1bbd6919f042a89535104c und alle vier SHA256SUMS-Einträge geprüft. Ausgangs-Blobs web_auth.py 121c57b877f33f5c2a2c0007025dc7d15c3f03f7, web_preview.py 7c50755f1b678ae97429448550e7567955e5870b und private_files.py 647127ced6bb7bad6489c48acfd4c77f2a4c37eb bestätigt. Python 3.13.5. Git-Checkout erneut DNS-blockiert; ursprüngliche unabhängige Offline-Tests nur teilweise rekonstruierbar, kein Docker oder Python 3.12.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Finaler lokaler Rotationstest | 9/9 |
+| Drei vollständige zusätzliche Wiederholungen | 27/27 |
+| Unveränderte R45.1-Publikationstests, Blob 13a81082f022e39d573ca895a439499caf1be626 | 7/7 |
+| offer_validation | 16/16 |
+| Weitere eingebettete Offline-Tests | 54/54 |
+| Browserexport Node / Python compileall | 5/5 / erfolgreich |
+
+Rotationstest: falsches/identisches/zu kurzes Passwort, neues Salz, Lock in beide Richtungen, beschädigte Datei/fehlende Datei/Symlink/Hardlink, simulierte Serialisierungs-/Datei-fsync-/Rename-/Directory-fsync-Fehler, konkurrierende Rotation, os._exit vor/nach echtem Austausch, echter TCP-CLI-Serverneustart mit altem/neuem Passwort und altem Cookie, kontrollierter SIGINT während zugelassener Anfrage. Vorläufiger Acht-Methoden-Lauf ebenfalls erfolgreich, anschließend zusätzliche Shutdown-Methode und Prozesslebensdauer-Sperre ergänzt. Keine produktive Passwortänderung, keine realen Daten oder Zugangsdaten getestet. Kein vollständiger Auth-Testeinstieg oder TLS-/Unix-CLI-Starttest auf diesem Prototyp; keine Aussage über vollständige Regression, Bind-Mount-Kompatibilität oder Power-Loss-Dauerhaftigkeit. Patch lokal gesichert und Reverse-Apply-Prüfung erfolgreich; keine Änderung an Laufzeitcode, Tests oder Workflows im Repository. Neue CI für reine Dokumentationsetappe noch offen.
