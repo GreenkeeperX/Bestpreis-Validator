@@ -448,3 +448,18 @@ Basis 958d20775dcac4205344863944875026c3dee1e1: sieben CI-Läufe erfolgreich (46
 | Browserexport Node / Python compileall | 5/5 / erfolgreich |
 
 Rotationstest: falsches/identisches/zu kurzes Passwort, neues Salz, Lock in beide Richtungen, beschädigte Datei/fehlende Datei/Symlink/Hardlink, simulierte Serialisierungs-/Datei-fsync-/Rename-/Directory-fsync-Fehler, konkurrierende Rotation, os._exit vor/nach echtem Austausch, echter TCP-CLI-Serverneustart mit altem/neuem Passwort und altem Cookie, kontrollierter SIGINT während zugelassener Anfrage. Vorläufiger Acht-Methoden-Lauf ebenfalls erfolgreich, anschließend zusätzliche Shutdown-Methode und Prozesslebensdauer-Sperre ergänzt. Keine produktive Passwortänderung, keine realen Daten oder Zugangsdaten getestet. Kein vollständiger Auth-Testeinstieg oder TLS-/Unix-CLI-Starttest auf diesem Prototyp; keine Aussage über vollständige Regression, Bind-Mount-Kompatibilität oder Power-Loss-Dauerhaftigkeit. Patch lokal gesichert und Reverse-Apply-Prüfung erfolgreich; keine Änderung an Laufzeitcode, Tests oder Workflows im Repository. Neue CI für reine Dokumentationsetappe noch offen.
+
+### R45.2b.1 – erweiterte lokale Abnahme
+
+Dokumentationsbasis 7a9195658242c2493f0acd65b73e513a060524f5: alle vier CI-Läufe erfolgreich (46287007004, 46287006963, 46287007185, 46287002728). Laufzeitbasis 958d207 aus Artefakt 15313581846, ZIP-SHA256 656ae26b28e8d1c602725420a6523665d087dacaea1bbd6919f042a89535104c und alle SHA256SUMS-Einträge erneut bestätigt. Ausgangs-Blobs web_auth.py 121c57b877f33f5c2a2c0007025dc7d15c3f03f7 und web_preview.py 7c50755f1b678ae97429448550e7567955e5870b vor Patch-Anwendung verifiziert. Python 3.12.16 aus Image wiederhergestellt (Ausführung mit lokalen Systembibliotheken, kein vollständiger Container), zusätzlich Python 3.13.5.
+
+| Prüfung | Python 3.12.16 | Python 3.13.5 |
+|---|---:|---:|
+| Rotation (neun Methoden) | 9/9 | 9/9 |
+| Neue PTY-/Nicht-TTY- und TLS-/Unix-CLI-Regressionen | 2/2 | 2/2 |
+| Tatsächlicher read-only Bind-Mount in isoliertem Linux-Namespace | 1/1 | 1/1 |
+| offer_validation | 16/16 | 16/16 |
+| Eingebettete übrige Offline-Tests | 54/54 | 54/54 |
+| Offline-Pipeline-Benchmark, compileall | erfolgreich | erfolgreich |
+
+Zusätzlich Node-Browserexport 5/5, JS-Syntax erfolgreich; Mount-Test unter UID 10001 außerhalb des isolierten Benutzer-Namespace (intern UID 0) ebenfalls 1/1. Keine negativen Assertions abgeschwächt. Testdateien des neuen lokalen Arbeitsstands: test_verifier_rotation.py f736f879fa0a772db29095f939b12e3aba4c425a, test_rotation_cli.py 5c5c5c811682422fa645eb610243578b2ef1f40c, test_rotation_readonly_mount.py 262032a38b7e2355149c103e54fd01a6242e0474; unveränderte Prototyp-Laufzeitblobs web_auth.py c07e96109a5ba4076ef663b8b029e507bc07c53c, web_preview.py c9202d95a6e21e85cae05961d0bfa9927f5241c4. Erweiterter lokaler Patch SHA256 c3c021394deb27eb02d653fabcab1d931059b23c57172acc0a4538b96364943c; Apply-Check, Rückwärts-/Vorwärtsanwendung und Bytegleichheit erfolgreich. Vollständige unabhängige Originaltestdateien (darunter Auth-Einstieg) weiterhin nicht lokal verfügbar; vollständige Offline-Matrix, Docker-/Portainer-, SIGTERM- und Zielsystem-Abnahme nicht erfolgt. Kein Prototyp- oder Testcode-Push, nur Dokumentation. Neue CI offen.
