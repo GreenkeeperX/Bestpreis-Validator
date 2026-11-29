@@ -393,3 +393,26 @@ Basis 47b7a5326d6cce60ebf35340c85b4d79e6ff6e7c; alle sieben CI-Läufe erfolgreic
 - Synthetische Ressourcenstichprobe (nicht Zielhardware): 50 Gruppen mit je 32 Einträgen und 32 Merkmalen pro Eintrag, je 496 Paare, insgesamt 1,994 s bzw. 39,88 ms pro Gruppe. Ein weiterer Durchlauf mit tracemalloc: 9024 Byte Peak getraceter Python-Allokationen (kein RSS, kein allgemeiner Worst-Case). Keine Fremdbibliothek, kein unabhängiger Holdout.
 
 Nur isolierter Offline-Gruppenprototyp und Dokumentation veröffentlicht; keine produktive HTTP-/Workflow-/Konfigurationsänderung. Neue CI steht noch aus.
+
+### R43b.2b.3 – lokale Transportregression
+
+Basis 3b662b163a045200471e73a17f6f32aaafb0216a: sechs CI-Läufe erfolgreich (46221255987, 46221255965, 46221255992, 46221260271, 46221260259, 46221260252). Laufzeitkopie aus Artefakt 15294131339; Archiv-SHA256 705ebd6e8420f013dbf6f4b75611c4d67a11e6c7ac62fbccaa9060d879bf006b sowie alle vier Einträge in SHA256SUMS verifiziert. Relevante Ausgangs-Blobs und sechs vollständige Originaltestdateien per Git-Blob-SHA bestätigt (test_web_preview, test_web_auth, test_import_session, test_transient_expiry, test_web_tls, test_web_proxy). Python 3.13.5, Node 22.16.0.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Realer isolierter Loopback-Test mit unveränderter Headerfrist | Abbruch nach 15,001 s, Worker anschließend verfügbar |
+| Vollständige Original-HTTP-Vorschau | 22/22 |
+| Auth-Einstieg vor Einbindung der neuen Methoden | 31/31 |
+| Auth-Einstieg mit neuen Methoden | 35/35 |
+| Original-TLS / Unix-Socket | 3/3 bzw. 3/3 |
+| Neue Header-Suite separat | erster Lauf 4/4; fünf vollständige zusätzliche Wiederholungen 20/20 |
+| Weitere eingebettete Offline-Tests (price_probe, offline_pipeline, extraction_v2, wish_store, store_v2, review_v2, review_reminders) | 54/54 |
+| offer_validation | 16/16 |
+| Browserexport / Syntax | 5/5, compileall und node --check erfolgreich |
+| Offline-Pipeline-Benchmark | 15 synthetische Fälle, 7 TP, 0 FP, 2 FN, 0 Ausführungsfehler |
+
+Ein weiterer Header-Suitelauf durch Ausführungszeitlimit der Umgebung unterbrochen, nicht als bestanden gewertet; zwei separate nachfolgende vollständige Läufe sind in den fünf Wiederholungen enthalten. Keine abgeschwächten Assertions. Vorheriger lokaler Prototyp mit kontrollierter Uhr und verkürzter realer Frist auf TCP/TLS/Unix erneut erfolgreich. Neue Suite prüft Frist vor/nach Lektüre, Wiederherstellung des Timeouts, Body-Unabhängigkeit, keinen Dispatch bei Ablauf, Wiederverfügbarkeit sowie Anmeldung und zusammen übertragenen Header/Body mit DB-Mutation in allen drei Transporten.
+
+Getestete neue Blobs: web_http.py 0ec55473c19e26765c47a2156a5cc0a339c6a181, test_header_deadline.py 93786837213cbba5df5537303684864a0d35245a, test_web_auth.py 34f3036e094e38ba8610eb89388900948280565b. Vollständiger lokaler Git-Checkout weiterhin durch DNS blockiert, weitere unabhängige Offline-Testdateien nicht vorhanden, keine lokale Python-3.12-Matrix oder Docker-Prüfung. Vollständige relevante Transport-Testeinstiege rekonstruiert, begrenzte Korrektur ohne Workflow-/Konfigurationsänderung. Neue CI noch offen.
+
+R45.1: simulierter JSON-Serialisierungsfehler am unveränderten write_verifier reproduziert, leere Zieldatei, load_verifier lehnt ab, erneuter write_verifier meldet FileExistsError. Noch keine Verifier-Korrektur oder echte Passwortänderung.

@@ -430,6 +430,13 @@ Nächster Implementierungsschritt: Stabilisierung der CI (R50): Korrektur der sp
 
 - [x] CI von 47b7a53: alle sieben Läufe erfolgreich; R43b.2b.1 im isolierten CI-Umfang bestätigt.
 - [x] R43b.2b.2: isolierter Loopback-Nachweis der Header-Gesamtfristlücke; TLS-Handshake-Gesamtfrist und Erholung der Challenge-/Anmeldegrenzen unter kontrollierten Bedingungen geprüft.
-- [ ] R43b.2b.3: Header-Gesamtfrist ohne Änderung des Standardparsers abschließen und mit vollständiger Transport-/Offline-Regression absichern. Lokaler Prototyp existiert, noch nicht veröffentlicht. Legitime parallele Anfragen, Proxy-Last, Downloads und Zielsystem-Ressourcenmessung bleiben offen. Keine Erhöhung der Anmeldegrenzen oder behaupteter DoS-Schutz.
+- [x] R43b.2b.3: monotone Header-Gesamtfrist von 15 s, Standardparser und gemeinsamer Lesepuffer erhalten. Vollständige vier betroffene lokale HTTP-/Auth-/TLS-/Unix-Testeinstiege (63 Testmethoden) einschließlich neuer Regressionen bestanden; reale Loopback-Frist 15,001 s. Siehe TESTBERICHT.md.
+- [ ] R43b.2b.3: neue CI vollständig prüfen. Projektweite lokale Offline-Matrix weiterhin unvollständig. Legitime parallele Anfragen, Proxy-Last, Downloads und Zielsystem-Ressourcenmessung bleiben offen. Keine Erhöhung der Anmeldegrenzen oder behaupteter DoS-Schutz.
 - [x] V3b.2b.1: begrenzte gruppenweite Offline-Konfliktprüfung mit vollständigem Paarbericht; Konflikt vor unbekannt vor Kandidat; fünf neue Testmethoden lokal bestanden. Kein automatisches Merge.
-- [ ] V3b.2b.1: CI des Gruppenprototyps prüfen; Normalisierung mit Herkunft, unabhängige Holdouts, externe Vergleichsläufe, produktive Zuordnung und manuelle Freigabe bleiben offen.
+- [x] V3b.2b.1: alle sechs CI-Läufe von 3b662b1 erfolgreich.
+- [ ] V3b.2b: Normalisierung mit Herkunft, unabhängige Holdouts, externe Vergleichsläufe, produktive Zuordnung und manuelle Freigabe bleiben offen. Dedupe 3.0.3 (Referenzcommit, Lizenz, Abhängigkeiten, Clusterverfahren statisch geprüft) als optionalen Vergleichskandidaten behalten, keine Pflichtabhängigkeit.
+
+### R45.1 – nächste Verifier-Etappe
+
+- [x] R45.1: Fehler bei initialer Verifier-Publikation reproduziert; fehlgeschlagene Serialisierung lässt ungültige Zieldatei zurück und blockiert erneute Initialisierung.
+- [ ] R45.1: atomare exklusiv-nichtüberschreibende Publikation mit geprüfter Datei- und Verzeichnissynchronisation, Fehler-/Abbruch-/Konkurrenzfälle. Keine vorzeitige Freigabe von Passwortwechsel oder Wiederherstellung; R45 bleibt offen.

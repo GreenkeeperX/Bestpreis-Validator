@@ -585,3 +585,19 @@ Basis 47b7a53; alle sieben CI-Läufe erfolgreich. tools/web_http.py und tools/we
 Ein lokaler, noch nicht in Git übernommener Header-Fristprototyp erhält Standardparser und gemeinsamen Lesepuffer, beschränkt Blockierzeit nur während der Header-Lektüre und lässt Body-/Fachaktionsgrenzen unabhängig. Vollständige HTTP-/Auth-/TLS-/Proxy-Matrix vor Veröffentlichung erforderlich; insbesondere parallele Worker-Freigabe und Grenzfälle überprüfen.
 
 tools/offer_validation.py: V3b.2b.1, Offline-Gruppenprüfung aller Paare mit harten Konflikten und nachvollziehbaren Paarindizes. Begrenzung auf 2–32 Einträge, maximal 496 Paarprüfungen. Kein neuer produktiver Aufrufer, keine Datenänderung; fünf zusätzliche Methoden lokal bestanden. Unbekannte Evidenz bleibt unbekannt, keine Score-basierte automatische Freigabe. Keine Änderung an bisherigen Befunden.
+
+### R43b.2b.3 – Gesamtfrist für Anfragezeile und Header
+
+Basis 3b662b1; sechs CI-Läufe erfolgreich. Der zuvor reproduzierte Header-Gesamtfristbefund wird mit einem RawIOBase-Wrapper unter dem standardmäßigen HTTP-Lesepuffer korrigiert. Ein gemeinsamer Puffer für Header und Body bleibt bestehen. Monotone 15-s-Gesamtfrist, verbleibendes Budget vor jeder blockierenden Lektüre, Prüfung nach Lektüre, ursprünglichen Inaktivitätstimeout im finally wiederherstellen. Der Standardhandler beendet abgelaufene Headerverbindungen ohne Fachdispatch; kein garantiertes HTTP-408 für unvollständige Header. Nach Headerparsing wird die Frist aufgehoben; bestehende POST-Body-Frist und Freigabe bereits zugelassener Fachaktionen bleiben unverändert.
+
+| Datei | Prüftiefe / Status |
+|---|---|
+| tools/web_http.py | Review des Puffer-, Timeout- und Schließvertrags; lokal getestet |
+| tools/test_header_deadline.py, tools/test_web_auth.py | vier neue Methoden, drei Transportarten, deterministische Uhr, verkürzte reale Frist, Wiederanmeldung und Mutation; bestehender CI-Einstieg |
+| tools/test_web_preview.py, tools/test_import_session.py, tools/test_transient_expiry.py, tools/test_web_tls.py, tools/test_web_proxy.py | vollständige Originaldateien anhand Git-Blob-SHA rekonstruiert und lokal getestet |
+
+Tatsächliche Loopback-Headerfrist 15,001 s und anschließende Slot-Erholung. Kein Nachweis einer harten Gesamtfrist für vorgelagerten Proxy, langsame Downloads oder Fachaktionen; Last-/Ressourcenmessung und reale Abnahme bleiben offen. Keine Workflow-/Proxy-/Produktionskonfigurationsänderung. Neue CI noch offen.
+
+### R45.1 – reproduzierter Initialisierungsfehler
+
+tools/web_auth.py, tools/private_files.py (Basis 3b662b1, Original-Blobs 608e5bada74dc2bc1502d0b6a26154c8c6ce8e01 und 647127ced6bb7bad6489c48acfd4c77f2a4c37eb): write_verifier öffnet den endgültigen Dateinamen exklusiv vor JSON-Serialisierung. Simulierter Serialisierungsfehler lässt eine leere Zieldatei zurück; load_verifier weist sie zurück, erneute Initialisierung scheitert mit FileExistsError. Reproduziert mit synthetischer Verifier-Datei. Atomare, nicht überschreibende Veröffentlichung, Crash- und Verzeichnissynchronisationsvertrag, Konkurrenz sowie Passwortwechsel/Recovery offen. Keine Änderung des Verifier-Codes in dieser Etappe. Bestehende Review-Befunde unverändert.

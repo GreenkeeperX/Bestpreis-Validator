@@ -298,4 +298,5 @@ class BodyDeadlineTests(unittest.TestCase):
 if __name__=='__main__':
     from test_import_session import Tests as ImportSessionTests
     from test_transient_expiry import TransientExpiryTests
+    from test_header_deadline import HeaderDeadlineTests
     unittest.main()

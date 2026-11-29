@@ -1,4 +1,5 @@
 """Local HTTP transport and bounded form decoding; no domain mutation."""
+import io
 import os
 import re
 import socket
@@ -8,7 +9,7 @@ from pathlib import Path
 import secrets
 import ssl
 import threading
-from time import monotonic
+from time import monotonic, monotonic as header_clock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -21,6 +22,7 @@ MAX_QUERY_FIELDS = 256
 MAX_CONNECTIONS = 16
 MAX_IMPORT_BODY = 3100000
 BODY_DEADLINE = 30
+HEADER_DEADLINE = 15
 BODY_CHUNK = 65536
 
 
@@ -145,10 +147,64 @@ class PrivateUnixHTTPServer(BoundedHTTPServer):
                 self.socket_identity=None
 
 
+class HeaderDeadlineReader(io.RawIOBase):
+    """Keep the standard buffered HTTP parser; bound only header reception."""
+    def __init__(self,raw,connection):
+        super().__init__()
+        self.raw=raw
+        self.connection=connection
+        self.deadline=None
+
+    def readable(self):
+        return True
+
+    def readinto(self,buffer):
+        if self.deadline is None:
+            return self.raw.readinto(buffer)
+        remaining=self.deadline-header_clock()
+        if remaining<=0:
+            raise TimeoutError
+        original=self.connection.gettimeout()
+        try:
+            self.connection.settimeout(min(original,remaining) if original is not None else remaining)
+            count=self.raw.readinto(buffer)
+            if header_clock()>=self.deadline:
+                raise TimeoutError
+            return count
+        finally:
+            self.connection.settimeout(original)
+
+    def close(self):
+        try:
+            self.raw.close()
+        finally:
+            super().close()
+
+
 class LocalHTTPHandler(BaseHTTPRequestHandler):
     def setup(self):
+        # Use one buffer throughout parsing and body reads. The raw wrapper
+        # affects blocking reads only while the request line/headers arrive.
+        self.rbufsize=0
         super().setup()
         self.connection.settimeout(10)
+        self.header_reader=HeaderDeadlineReader(self.rfile,self.connection)
+        self.rfile=io.BufferedReader(self.header_reader)
+
+    def handle_one_request(self):
+        self.header_reader.deadline=header_clock()+HEADER_DEADLINE
+        try:
+            return super().handle_one_request()
+        finally:
+            self.header_reader.deadline=None
+
+    def parse_request(self):
+        try:
+            return super().parse_request()
+        finally:
+            # Body reception, response writes and admitted actions use their
+            # existing independent limits, even when header parsing failed.
+            self.header_reader.deadline=None
 
     def log_message(self,*args):
         pass  # URLs and private inputs are not logged.
