@@ -431,7 +431,8 @@ Nächster Implementierungsschritt: Stabilisierung der CI (R50): Korrektur der sp
 - [x] CI von 47b7a53: alle sieben Läufe erfolgreich; R43b.2b.1 im isolierten CI-Umfang bestätigt.
 - [x] R43b.2b.2: isolierter Loopback-Nachweis der Header-Gesamtfristlücke; TLS-Handshake-Gesamtfrist und Erholung der Challenge-/Anmeldegrenzen unter kontrollierten Bedingungen geprüft.
 - [x] R43b.2b.3: monotone Header-Gesamtfrist von 15 s, Standardparser und gemeinsamer Lesepuffer erhalten. Vollständige vier betroffene lokale HTTP-/Auth-/TLS-/Unix-Testeinstiege (63 Testmethoden) einschließlich neuer Regressionen bestanden; reale Loopback-Frist 15,001 s. Siehe TESTBERICHT.md.
-- [ ] R43b.2b.3: neue CI vollständig prüfen. Projektweite lokale Offline-Matrix weiterhin unvollständig. Legitime parallele Anfragen, Proxy-Last, Downloads und Zielsystem-Ressourcenmessung bleiben offen. Keine Erhöhung der Anmeldegrenzen oder behaupteter DoS-Schutz.
+- [x] R43b.2b.3: alle sieben CI-Läufe von 57b8c76 erfolgreich.
+- [ ] R43b.2b: legitime parallele Anfragen, Proxy-Last, Downloads und Zielsystem-Ressourcenmessung bleiben offen. Projektweite lokale Offline-Matrix weiterhin unvollständig. Keine Erhöhung der Anmeldegrenzen oder behaupteter DoS-Schutz.
 - [x] V3b.2b.1: begrenzte gruppenweite Offline-Konfliktprüfung mit vollständigem Paarbericht; Konflikt vor unbekannt vor Kandidat; fünf neue Testmethoden lokal bestanden. Kein automatisches Merge.
 - [x] V3b.2b.1: alle sechs CI-Läufe von 3b662b1 erfolgreich.
 - [ ] V3b.2b: Normalisierung mit Herkunft, unabhängige Holdouts, externe Vergleichsläufe, produktive Zuordnung und manuelle Freigabe bleiben offen. Dedupe 3.0.3 (Referenzcommit, Lizenz, Abhängigkeiten, Clusterverfahren statisch geprüft) als optionalen Vergleichskandidaten behalten, keine Pflichtabhängigkeit.
@@ -439,4 +440,6 @@ Nächster Implementierungsschritt: Stabilisierung der CI (R50): Korrektur der sp
 ### R45.1 – nächste Verifier-Etappe
 
 - [x] R45.1: Fehler bei initialer Verifier-Publikation reproduziert; fehlgeschlagene Serialisierung lässt ungültige Zieldatei zurück und blockiert erneute Initialisierung.
-- [ ] R45.1: atomare exklusiv-nichtüberschreibende Publikation mit geprüfter Datei- und Verzeichnissynchronisation, Fehler-/Abbruch-/Konkurrenzfälle. Keine vorzeitige Freigabe von Passwortwechsel oder Wiederherstellung; R45 bleibt offen.
+- [x] R45.1: initiale Verifier-Publikation atomar und exklusiv mittels Linux renameat2(RENAME_NOREPLACE), Datei- und Verzeichnis-fsync; sieben neue lokale Tests einschließlich Prozessabbruch und konkurrierender Initialisierung bestanden.
+- [ ] R45.1: CI der Verifier-Korrektur und Dateisystemkompatibilität bei realer Installation prüfen. Unterbrochene temporäre Dateien nur nach gesondertem sicheren Wartungsverfahren behandeln; keine automatische Löschung. Stromausfall-/Zielhardware-Abnahme offen.
+- [ ] R45.2: kontrollierter Passwortwechsel und Wiederherstellung mit gesondertem Operatorvertrag; Konkurrenz, Neustart/Sitzungsinvalidierung, Fehler vor/nach Veröffentlichung, Rollback- und Wiederherstellungsprüfung. Keine vorzeitige Freigabe; R45 bleibt offen.

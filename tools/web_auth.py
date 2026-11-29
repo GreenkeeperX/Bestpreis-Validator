@@ -73,14 +73,65 @@ def load_verifier(path):
     return Verifier(bytes.fromhex(obj['salt']),bytes.fromhex(obj['digest']))
 
 
+class VerifierDurabilityError(OSError):
+    """The complete verifier was published, but directory sync failed."""
+
+
+def _rename_noreplace(dirfd,source,destination):
+    # Linux renameat2 avoids the two-link crash window of link/unlink.
+    # Unsupported libc/kernel/filesystem: fail closed, never overwrite.
+    import ctypes
+    import errno
+    libc=ctypes.CDLL(None,use_errno=True)
+    try:
+        rename=libc.renameat2
+    except AttributeError:
+        raise OSError(errno.ENOSYS,'atomic no-replace rename unavailable') from None
+    rename.argtypes=[ctypes.c_int,ctypes.c_char_p,ctypes.c_int,ctypes.c_char_p,ctypes.c_uint]
+    rename.restype=ctypes.c_int
+    if rename(dirfd,os.fsencode(source),dirfd,os.fsencode(destination),1)!=0:
+        code=ctypes.get_errno()
+        raise OSError(code,os.strerror(code))
+
+
 def write_verifier(path,verifier):
-    private_parent(path)
-    fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
-    with os.fdopen(fd,'w',encoding='utf-8') as stream:
-        os.fchmod(stream.fileno(),0o600)
-        json.dump({'version':1,'salt':verifier.salt.hex(),'digest':verifier.digest.hex()},stream)
-        stream.flush()
-        os.fsync(stream.fileno())
+    """Publish a complete mode-0600 verifier once, never replace an existing name."""
+    if (not isinstance(verifier,Verifier) or type(verifier.salt) is not bytes
+            or type(verifier.digest) is not bytes or len(verifier.salt)!=16
+            or len(verifier.digest)!=32):
+        raise ValueError('invalid verifier')
+    path=Path(path).absolute()
+    parent=private_parent(path)
+    dirfd=os.open(parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    temporary=None
+    try:
+        info=os.fstat(dirfd)
+        if info.st_uid!=os.geteuid() or info.st_mode & 0o022:
+            raise ValueError('invalid private verifier directory')
+        name='.bpv-verifier-'+secrets.token_hex(16)+'.tmp'
+        if name==path.name:
+            raise ValueError('temporary name collides with destination')
+        fd=os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=dirfd)
+        temporary=name
+        with os.fdopen(fd,'w',encoding='utf-8') as stream:
+            os.fchmod(stream.fileno(),0o600)
+            json.dump({'version':1,'salt':verifier.salt.hex(),'digest':verifier.digest.hex()},stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        _rename_noreplace(dirfd,temporary,path.name)
+        temporary=None
+        try:
+            os.fsync(dirfd)
+        except OSError:
+            # The final name already refers to a valid, single-link file.
+            # Do not roll back or imply that retrying init can replace it.
+            raise VerifierDurabilityError('verifier published; directory sync failed') from None
+    finally:
+        try:
+            if temporary is not None:
+                os.unlink(temporary,dir_fd=dirfd)
+        finally:
+            os.close(dirfd)
 
 
 def cookie_token(headers,*,secure=False):
@@ -213,6 +264,8 @@ def main():
         if password!=getpass.getpass('Repeat password: '):
             raise ValueError('password mismatch')
         write_verifier(args.file,make_verifier(password))
+    except VerifierDurabilityError:
+        p.exit(1,'Private verifier published but directory sync failed; check the existing file before retrying.\n')
     except (OSError,ValueError,EOFError):
         p.exit(1,'Could not create private verifier (check password, permissions and existing file).\n')
     print('Private verifier created. Keep it outside the repository.')

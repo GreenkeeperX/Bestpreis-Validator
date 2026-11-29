@@ -416,3 +416,20 @@ Ein weiterer Header-Suitelauf durch Ausführungszeitlimit der Umgebung unterbroc
 Getestete neue Blobs: web_http.py 0ec55473c19e26765c47a2156a5cc0a339c6a181, test_header_deadline.py 93786837213cbba5df5537303684864a0d35245a, test_web_auth.py 34f3036e094e38ba8610eb89388900948280565b. Vollständiger lokaler Git-Checkout weiterhin durch DNS blockiert, weitere unabhängige Offline-Testdateien nicht vorhanden, keine lokale Python-3.12-Matrix oder Docker-Prüfung. Vollständige relevante Transport-Testeinstiege rekonstruiert, begrenzte Korrektur ohne Workflow-/Konfigurationsänderung. Neue CI noch offen.
 
 R45.1: simulierter JSON-Serialisierungsfehler am unveränderten write_verifier reproduziert, leere Zieldatei, load_verifier lehnt ab, erneuter write_verifier meldet FileExistsError. Noch keine Verifier-Korrektur oder echte Passwortänderung.
+
+### R45.1 – Verifier-Publikation
+
+Basis 57b8c76d192a931f2a4069991e2101d7dc8167c3: alle sieben CI-Läufe erfolgreich (46268324967, 46268324824, 46268324802, 46268320482, 46268320492, 46268320564, 46268320488). Lokaler zuvor rekonstruierter Laufzeitstand aus Artefakt 15294131339 mit den drei exakt verifizierten Header-Korrekturblobs des Basiscommits. Original web_auth.py 608e5bada74dc2bc1502d0b6a26154c8c6ce8e01 und test_web_auth.py 34f3036e094e38ba8610eb89388900948280565b vor Änderung per Git-Blob-SHA bestätigt. Python 3.13.5, Linux glibc 2.41, Node 22.16.0.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Neue Verifier-Suite separat | 7/7 |
+| Fünf zusätzliche vollständige Wiederholungen | 35/35 |
+| Vollständiger Auth-Einstieg einschließlich neuer Methoden | 42/42 |
+| HTTP-Vorschau | 22/22 |
+| TLS / Unix-Socket | 3/3 bzw. 3/3 |
+| offer_validation | 16/16 |
+| Node-Browserexport | 5/5 |
+| Python compileall | erfolgreich |
+
+Fehlerinduktion bei partieller JSON-Serialisierung, Datei-fsync, fehlender Rename-Unterstützung und Directory-fsync; vorhandene Datei, dangling Symlink und Verzeichnis bleiben unverändert. Zwei Initialisierer synchronisiert unmittelbar vor realem Rename, genau ein Gewinner. Separate Python-Prozesse mit os._exit vor/nach echtem Rename: vor Veröffentlichung kein endgültiger Name, geschützter temporärer Rest, Neuinitialisierung erfolgreich; danach vollständiger gültiger Verifier mit einem Link und kein Überschreiben. Kein realer Stromausfall, keine Zielhardware- oder Dateisystemmatrix. Neue Blobs exakt lokal getestet: web_auth.py 121c57b877f33f5c2a2c0007025dc7d15c3f03f7, test_web_auth.py fc986021644cb1f46da2fc6bef1b4ef7fe1763c0, test_verifier_publication.py 13a81082f022e39d573ca895a439499caf1be626. Direkter Git-Checkout weiterhin DNS-blockiert; vollständige projektweite Offline-Matrix, Docker und Python 3.12 lokal nicht verfügbar. Begrenzte Fehlerkorrektur, vollständige relevante Testeinstiege, keine Workflow-/Konfigurationsänderung. Neue CI offen.
