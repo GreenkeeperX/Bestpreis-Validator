@@ -145,6 +145,87 @@ class Tests(unittest.TestCase):
         with self.assertRaises(AuthError):
             auth.challenge()
 
+    def test_full_session_capacity_skips_password_work(self):
+        class CountingVerifier:
+            calls=0
+            def check(self,password):
+                self.calls+=1
+                return password=='valid'
+        verifier=CountingVerifier()
+        now=[0]
+        auth=Auth(self.path,verifier,clock=lambda:now[0])
+        active=[]
+        for _ in range(MAX_SESSIONS):
+            key,csrf=auth.challenge()
+            active.append(auth.login(key,csrf,'valid'))
+        for _ in range(ATTEMPTS+1):
+            key,csrf=auth.challenge()
+            with self.assertRaises(AuthError) as err:
+                auth.login(key,csrf,'wrong')
+            self.assertEqual(err.exception.status,429)
+            self.assertIsNone(auth.challenge_csrf(key))
+        self.assertEqual(verifier.calls,MAX_SESSIONS)
+        self.assertEqual(len(auth.attempts),MAX_SESSIONS)
+        self.assertTrue(all(auth.session(key) is not None for key in active))
+        auth.logout(active[0])
+        key,csrf=auth.challenge()
+        self.assertIsNotNone(auth.session(auth.login(key,csrf,'valid')))
+        self.assertEqual(verifier.calls,MAX_SESSIONS+1)
+
+    def test_concurrent_verification_is_bounded_and_releases_lock(self):
+        entered,release=threading.Event(),threading.Event()
+        class BlockingVerifier:
+            def check(self,password):
+                entered.set()
+                if not release.wait(4):
+                    raise AssertionError('verification was not released')
+                if password=='error':
+                    raise ValueError('synthetic verifier error')
+                return True
+        auth=Auth(self.path,BlockingVerifier(),clock=lambda:0)
+        first,csrf=auth.challenge()
+        errors=[]
+        def run():
+            try:
+                auth.login(first,csrf,'error')
+            except Exception as error:
+                errors.append(error)
+        thread=threading.Thread(target=run,daemon=True)
+        thread.start()
+        try:
+            self.assertTrue(entered.wait(3))
+            key,token=auth.challenge()
+            with self.assertRaises(AuthError) as err:
+                auth.login(key,token,'valid')
+            self.assertEqual(err.exception.status,429)
+            self.assertIsNone(auth.challenge_csrf(key))
+            self.assertEqual(len(auth.attempts),1)
+        finally:
+            release.set()
+            thread.join(5)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(len(errors),1)
+        self.assertIsInstance(errors[0],ValueError)
+        key,token=auth.challenge()
+        self.assertIsNotNone(auth.session(auth.login(key,token,'valid')))
+        self.assertEqual(len(auth.attempts),2)
+
+    def test_challenge_capacity_and_expiry_do_not_evict(self):
+        now=[0]
+        auth=Auth(self.path,self.verifier,clock=lambda:now[0])
+        challenges=[auth.challenge() for _ in range(MAX_CHALLENGES)]
+        with self.assertRaises(AuthError) as err:
+            auth.challenge()
+        self.assertEqual(err.exception.status,429)
+        for key,csrf in challenges:
+            self.assertEqual(auth.challenge_csrf(key),csrf)
+        from web_auth import CHALLENGE_TTL
+        now[0]=CHALLENGE_TTL
+        for key,csrf in challenges:
+            self.assertIsNone(auth.challenge_csrf(key))
+        self.assertIsNotNone(auth.challenge_csrf(auth.challenge()[0]))
+        self.assertFalse(auth.attempts)
+
     def test_private_verifier_file(self):
         path=self.path.with_name('verifier.json')
         write_verifier(path,self.verifier)

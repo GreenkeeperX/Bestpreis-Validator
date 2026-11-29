@@ -546,3 +546,12 @@ R42: scoped lookup in der bestehenden DB-Transaktion, Plan-/Revisionsprüfung un
 | Rest R43 | offen | Freigegebene Aktionen dürfen regulär abschließen, keine erzwungene Unterbrechung laufender DB-Transaktionen/Downloads. Ressourcen und globale Anmeldegrenzen, langsame Clients, reale Netzwerkabnahme noch prüfen. |
 
 Freigabe ist der Zeitpunkt der erneuten Sitzungssuche unter dem Auth-Lock, nicht erst der SQLite-Commit. Logout widerruft weitere Freigaben; vor Logout freigegebene Aktionen können danach abschließen. Kein Lock während Formulareinlesen oder Fachaktion, keine neue Produktionsabhängigkeit, kein Schemawechsel. Explizite Entscheidung für kontrollierten Transaktionsabschluss statt unvollständiger Schreibvorgänge. R42-CI vollständig grün; R43a-CI noch offen.
+
+## R43b.1 – Sitzungsgrenzen und unnötige Passwortarbeit
+
+| Datei | Befund und Maßnahme |
+|---|---|
+| tools/web_auth.py | Bei voller Sitzungskapazität wurden bislang PBKDF2-Prüfungen gestartet und das globale Budget belastet, obwohl kein Sitzungsplatz verfügbar war. Vorprüfung unter Auth-Lock vor KDF/Versuchsbudget, nach gültiger einmaliger Challenge. Zweite Kapazitätsprüfung nach KDF bleibt bestehen. |
+| tools/test_web_auth.py | Drei neue deterministische Tests: volle Kapazität ohne Verifier-Aufruf/Versuchsverbrauch; konkurrierende Prüfung und Lockfreigabe bei Verifier-Fehler; Challenge-Grenze ohne Verdrängung und Ablauf. Alter Code scheitert am neuen Kapazitätstest (401 statt 429); korrigierter Code lokal grün. |
+
+Keine Erhöhung oder Umgehung der bestehenden Limits. Globaler Schutz kann legitime Neuanmeldung weiterhin verzögern; keine behauptete Lösung des Netzwerk-DoS-Problems. Langsame Clients, Netzwerkisolation, bereits zugelassene Aktionen, tatsächlich gemessener Ressourcenverbrauch und R45 offen. R43a-CI vollständig bestanden; neue CI offen.

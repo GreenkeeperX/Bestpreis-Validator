@@ -399,3 +399,12 @@ Nächster Implementierungsschritt: Stabilisierung der CI (R50): Korrektur der sp
 - [ ] V2b: price-parser 0.5.1 Referenzcommit und BSD-3-Clause-Lizenzdatei/attrs-Abhängigkeit geprüft. Kein Paket lokal verfügbar; isolierter Paketabruf ohne Erfolg, extruct ebenfalls nicht installiert. Vergleich bleibt offen, keine Produktionsabhängigkeit.
 - [x] V3a: optionaler reproduzierbarer Titelähnlichkeits-Benchmark (tools/benchmark_matching.py, RapidFuzz 3.14.3 gegen difflib; 16 synthetische Paare, 4 feste Schwellen). Hohe Scores auch bei belegten Variantenkonflikten; niemals automatische Zuordnung anhand Titel-Score.
 - [ ] V3b: Merkmals-/Kennungsregeln vor Score, getrennte Produkt-/Variantenidentität, unabhängige Holdouts, Vergleich von Catalog Forge/product-matcher/CommerceLens/Dedupe; kein automatisches Merge ohne Nachweis.
+
+## R43b.1 – Authentifizierungsaufwand; V3b.1 – Identitätsregeln
+
+- [x] R43a: alle sieben CI-Läufe von 8870a0ffa52d5af488e68eca039c0a61d37020ca erfolgreich; reale Netzwerk-/Betriebsabnahme bleibt offen.
+- [x] R43b.1: bei vollständig belegter Sitzungskapazität vor PBKDF2 mit 429 ablehnen; verbrauchte Challenge nicht wiederverwenden, keine ungenutzte Passwortprüfung auf das globale Budget anrechnen. Bestehende Grenzen und Nachprüfung nach KDF unverändert. Drei lokale Regressionen (Kapazität, parallele Verifizierung/Fehlerfreigabe, Challenge-Ablauf) bestanden.
+- [ ] R43b.1: CI des Korrekturcommits und praktische Abnahme. R43b.2: Verfügbarkeit bei globaler Anmeldesperre/Challenge-Flut, langsame Clients, verbleibende In-flight-Ressourcen und Vorschauobjekte gezielt messen; Schutzgrenzen nicht aufweichen. R45 bleibt offen.
+- [x] V3b.1: rein lokaler Variantenkandidaten-Prototyp mit prüfsummennormalisierter GTIN, kanonischer Marke/MPN, Packungsmenge, schema-gebundenen Merkmalen; harte Konflikte vor positiven Signalen; candidate/unknown/conflict, keine automatische Bestätigung. Sechs neue Testmethoden lokal bestanden.
+- [ ] V3b.2: Herkunft und kanonische Normalisierung der Merkmale, unabhängige gelabelte Holdouts, Vergleich der Kandidaten mit Catalog Forge/product-matcher/CommerceLens/Dedupe und RapidFuzz, getrennte Produktfamilien-/Variantenidentität und explizite UI-Freigabe. Keine Live-Zuordnung oder automatische Datenänderung durch den Prototyp.
+- [ ] V2b: externe Extraktoren nach weiter bestehendem Installationsblocker prüfen; keine unvollständige Bibliothekskopie als Vergleich ausgeben.

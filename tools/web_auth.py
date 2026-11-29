@@ -161,6 +161,10 @@ class Auth:
             item=self.challenges.pop(key,None)
             if item is None or not secrets.compare_digest(item[1],csrf):
                 raise AuthError(403)
+            # Reject when no session can be admitted, before expensive PBKDF2.
+            # Consume the challenge, but do not charge an unused verification.
+            if len(self.sessions)>=MAX_SESSIONS:
+                raise AuthError(429)
             if len(self.attempts)>=ATTEMPTS or not self.verify_lock.acquire(blocking=False):
                 raise AuthError(429)
             self.attempts.append(now)
