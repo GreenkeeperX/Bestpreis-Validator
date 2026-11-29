@@ -5,7 +5,7 @@ from decimal import Decimal
 from html.parser import HTMLParser
 import unittest
 
-from price_probe import Scripts, MAX_BYTES, cents, nodes, typed, text_field
+from price_probe import Scripts, MAX_BYTES, cents, nodes, typed, text_field, strict_json_object, reject_json_constant
 from offer_validation import normalize_gtin
 from offline_pipeline import benchmark, page, offer, GTIN
 
@@ -105,7 +105,7 @@ def extract_v2(html):
     records = []
     for script in parser.scripts:
         try:
-            records.extend(nodes(json.loads(script, parse_float=Decimal)))
+            records.extend(nodes(json.loads(script, parse_float=Decimal, object_pairs_hook=strict_json_object, parse_constant=reject_json_constant)))
         except (ValueError, RecursionError):
             result['issues'].append('invalid_jsonld')
     by_id = defaultdict(list)
@@ -148,6 +148,14 @@ def extract_v2(html):
 
 
 class Tests(unittest.TestCase):
+    def test_ambiguous_jsonld_rejected(self):
+        for price in ('"price":"100","price":"1"','"price":NaN'):
+            raw='<script type="application/ld+json">{"@type":"Product","offers":{"@type":"Offer","priceCurrency":"EUR",'+price+'}}</script>'
+            result=extract_v2(raw)
+            self.assertFalse(result['candidates'])
+            self.assertIn('invalid_jsonld',result['issues'])
+
+
     def test_benchmark(self):
         r = benchmark(extract_v2)
         self.assertEqual((r['cases'], r['tp'], r['fp'], r['fn'], r['errors']), (15, 9, 0, 0, 0))

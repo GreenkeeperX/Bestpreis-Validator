@@ -56,6 +56,67 @@ class Tests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             snapshot(self.path,self.path)
 
+    def test_publication_sync_and_link_failures(self):
+        from unittest.mock import patch
+        import os
+        self.add()
+        before=self.path.read_bytes()
+        target=self.path.with_name('publication.sqlite')
+        real_fsync=os.fsync
+        real_link=os.link
+        calls=[]
+        def fail_directory_once(fd):
+            import stat
+            if stat.S_ISDIR(os.fstat(fd).st_mode):
+                calls.append('directory')
+                if len(calls)==1:
+                    # Publication is complete and has one link before dir sync.
+                    self.assertEqual(target.stat().st_nlink,1)
+                    raise OSError('simulated directory fsync failure')
+            return real_fsync(fd)
+        with patch('backup_db.os.fsync',side_effect=OSError('simulated file fsync failure')):
+            with self.assertRaises(OSError):
+                snapshot(self.path,target)
+        self.assertFalse(target.exists())
+        with patch('backup_db.os.fsync',side_effect=fail_directory_once):
+            with self.assertRaises(OSError):
+                snapshot(self.path,target)
+        self.assertEqual(calls,['directory','directory'])
+        self.assertFalse(target.exists())
+        with patch('backup_db.os.link',side_effect=OSError('simulated link failure')):
+            with self.assertRaises(OSError):
+                snapshot(self.path,target)
+        self.assertFalse(target.exists())
+        def competitor(source,dest):
+            target.write_bytes(b'competitor')
+            return real_link(source,dest)
+        with patch('backup_db.os.link',side_effect=competitor):
+            with self.assertRaises(FileExistsError):
+                snapshot(self.path,target)
+        self.assertEqual(target.read_bytes(),b'competitor')
+        target.unlink()
+        self.assertEqual(list(self.path.parent.glob('.bpv-*')),[])
+        self.assertEqual(self.path.read_bytes(),before)
+        snapshot(self.path,target)
+        self.assertEqual(target.stat().st_nlink,1)
+        self.assertEqual(stat.S_IMODE(target.stat().st_mode),0o600)
+
+    def test_sidecar_created_before_publication_is_not_touched(self):
+        from unittest.mock import patch
+        import os
+        target=self.path.with_name('sidecar-race.sqlite')
+        side=target.with_name(target.name+'-wal')
+        real_fsync=os.fsync
+        def sidecar_after_file_sync(fd):
+            real_fsync(fd)
+            side.write_bytes(b'other')
+        with patch('backup_db.os.fsync',side_effect=sidecar_after_file_sync):
+            with self.assertRaises(FileExistsError):
+                snapshot(self.path,target)
+        self.assertEqual(side.read_bytes(),b'other')
+        self.assertFalse(target.exists())
+        self.assertEqual(list(self.path.parent.glob('.bpv-*')),[])
+
     def test_reject_existing_sidecar(self):
         target=self.path.with_name('restore.sqlite')
         self.path.with_name('restore.sqlite-wal').write_bytes(b'old sidecar')

@@ -28,6 +28,33 @@ jobs:
       - run: python tools/store_v2.py test
       - run: python tools/review_v2.py
       - run: python tools/test_web_preview.py
+      - run: python tools/test_web_auth.py
+      - run: python tools/test_web_tls.py
+      - run: python tools/test_web_proxy.py
       - run: python tools/test_manual_prices.py
       - run: python tools/test_backup_now.py
       - run: python tools/test_lifecycle.py
+      - run: python tools/test_source_links.py
+      - run: python tools/test_list_import.py
+      - run: python tools/test_web_schema.py
+      - run: python tools/test_source_registry.py
+      - run: python tools/test_portal_import.py
+      - run: python tools/test_import_selection.py
+      - run: node --test tools/test_browser_export.js
+      - run: python tools/test_import_journal.py
+      - run: python tools/test_source_corrections.py
+      - run: python tools/test_managed_backups.py
+      - run: python tools/test_data_packages.py
+      - run: python tools/test_organization.py
+      - run: python tools/review_reminders.py
+
+      - run: python tools/test_reminder_store.py
+
+      - run: python tools/test_saved_views.py
+
+      - run: python tools/test_purchase_planning.py
+
+      - run: python tools/test_personal_budgets.py
+
+      - run: python tools/test_purchase_history.py
+      - run: python tools/test_revision_guard.py

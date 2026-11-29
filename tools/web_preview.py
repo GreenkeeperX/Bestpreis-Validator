@@ -1,433 +1,205 @@
 """Local-only experimental web UI and URL/CSV import. No outbound requests."""
 import argparse
 import csv
-import html
-import io
 import re
 import secrets
 import sqlite3
+import ssl
+import shutil
 import threading
+import time
 from contextlib import closing
 from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from web_http import BoundedHTTPServer, PrivateUnixHTTPServer, validate_public_origin, LocalHTTPHandler, FormRequestError, MAX_BODY, MAX_QUERY_FIELDS, MAX_CONNECTIONS, MAX_IMPORT_BODY
 from pathlib import Path
+from web_get import handle_get
+from web_post import handle_post, IMPORT_PAGE
+from web_state import ServerState
+from web_auth import Auth, AuthError, cookie_token, cookie_header, load_verifier
 from urllib.parse import parse_qs, urlsplit, urlencode
 
-from store_v2 import connect, update_wish
+from store_v2 import update_wish
+from web_schema import open_web_db
+from source_registry import SOURCES, check_source, sample_summary
+from web_common import esc, price_input, price_text, options, page, money, source_link, signed_money, INTENTS, RESEARCH
+from web_prices import price_panel, variant_manage_page, offer_manage_page, price_history_page, observation_changes_page
+from web_purchases import purchase_record_table, purchase_history_panel, purchase_history_page, purchase_changes_page
+from web_planning import planning_panel, planning_page, planning_summary_page, budget_page
+from web_settings import backup_panel, package_panel, settings_panel
+from web_organization import org_options, organization_panel, organization_manager, group_panel, bulk_org_selection, bulk_org_form, bulk_org_preview_page
+from web_import import browser_export_panel, import_form, preview_page, journal_panel, import_detail, result_page
+from web_wishes import wish_form, decision_panel, correction_form, correction_history, WISH_COLUMNS, selected_columns, columns_panel, saved_views_panel, wish_page_details, wish_table, wish_table_rows
 from wish_store import add_wish
-from wish_lifecycle import init_lifecycle, list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
-from manual_prices import init_prices, add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets
+from field_validation import BASE_TEXT_LIMITS, checked_text, stripped_text
+from source_links import checked_url, plan_import, import_rows, import_conflict
+from list_import import parse_list, read_upload, ImportInputError
+from portal_links import product_key, key_label
+from browser_export import bookmarklet
+from collections import Counter
+from itertools import groupby
+import import_journal as journal
+import source_corrections as corrections
+import managed_backups as backups
+import data_packages as packages
+import organization as org
+import review_reminders as reminders
+import saved_views as views
+import purchase_planning as planning
+import personal_budgets as budgets
+import purchase_history as purchases
+from wish_lifecycle import list_wishes, decide, set_priority, STATES, PRIORITIES, ACTIONS
+from manual_prices import add_alternative, add_offer, record, overview, history, CONDITIONS, AVAILABILITY, reached_targets, change_observation, observation_changes, OFFER_STATES, offer_changes, offer_revision, change_offer_state, replace_offer, variant_revision, variant_changes, change_variant, replace_variant
 
-INTENTS = {'must':'Muss ich kaufen','want':'Möchte ich kaufen','maybe':'Eventuell kaufen','observe':'Nur beobachten'}
-RESEARCH = {'idea':'Kaufidee','research':'Recherche offen','shortlist':'Engere Auswahl','decided':'Entschieden'}
 LIMIT = 100
-MAX_BODY = 262144
-
-
-def open_web_db(path):
-    # v2 remains intact; source import is a separately named additive table.
-    db = connect(path)
-    try:
-        with db:
-            db.execute('''CREATE TABLE IF NOT EXISTS imported_links (
-                url TEXT PRIMARY KEY, wish_id INTEGER NOT NULL REFERENCES wishes(id),
-                source TEXT NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
-        init_prices(db)
-        init_lifecycle(db)
-        return db
-    except BaseException:
-        db.close()
-        raise
-
-
-def checked_url(raw):
-    raw = raw.strip()
-    if not raw or len(raw)>2048 or any(c.isspace() or ord(c)<32 or ord(c)==127 or c=='\\' for c in raw):
-        raise ValueError('Ungültige URL')
-    p = urlsplit(raw)
-    if p.scheme not in ('https','http') or not p.hostname or p.username is not None or p.password is not None:
-        raise ValueError('Nur HTTP(S)-Produktlinks ohne Zugangsdaten')
-    _ = p.port  # Reject invalid/out-of-range ports.
-    # No aggressive normalization: query, fragment, variant selectors may matter.
-    return raw
 
 
 def parse_import(raw, mode, source):
-    source = source.strip()
-    if not source or len(source)>100 or len(raw)>100000:
-        raise ValueError('Quelle fehlt oder Eingabe zu groß')
-    if mode=='csv':
-        reader = csv.DictReader(io.StringIO(raw.lstrip('\ufeff')), strict=True)
-        if not reader.fieldnames or set(reader.fieldnames) not in ({'url'},{'title','url'}) or len(reader.fieldnames)!=len(set(reader.fieldnames)):
-            raise ValueError('CSV benötigt Kopfzeile url oder title,url')
-        rows = []
-        for r in reader:
-            if None in r or r.get('url') is None:
-                raise ValueError('Ungültige CSV-Zeile')
-            rows.append((r['url'],r.get('title') or ''))
-    elif mode=='urls':
-        rows = [(line,'') for line in raw.splitlines() if line.strip()]
-    else:
-        raise ValueError('Unbekanntes Importformat')
-    if not 1<=len(rows)<=LIMIT:
-        raise ValueError('1 bis 100 Links pro Import')
-    result = []
-    seen = set()
-    for url,title in rows:
-        url = checked_url(url)
-        title = title.strip() or url
-        if len(title)>2048:
-            raise ValueError('Titel zu lang')
-        if url not in seen:
-            result.append((url,title,source))
-            seen.add(url)
-    return result
+    # Keep the existing test/CLI-facing helper compatible.
+    return parse_list(raw,mode,source)[0]
 
 
-def import_rows(db, rows):
-    new = skipped = 0
-    # Serialize competing imports; no partial writes on failure.
-    try:
-        db.execute('BEGIN IMMEDIATE')
-        for url,title,source in rows:
-            if db.execute('SELECT 1 FROM imported_links WHERE url=?',(url,)).fetchone():
-                skipped += 1
-                continue
-            wish_id = db.execute("INSERT INTO wishes(title,intent,research) VALUES (?,'maybe','idea')",(title,)).lastrowid
-            db.execute('INSERT INTO imported_links(url,wish_id,source) VALUES (?,?,?)',(url,wish_id,source))
-            new += 1
-        db.commit()
-    except BaseException:
-        db.rollback()
-        raise
-    return new,skipped
+def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS,verifier=None,tls_context=None,proxy_socket=None,public_origin=None):
+    if (proxy_socket is None)!=(public_origin is None):
+        raise ValueError('proxy mode requires socket and HTTPS origin')
+    if proxy_socket is not None and tls_context is not None:
+        raise ValueError('proxy socket and direct TLS are mutually exclusive')
+    if (tls_context is not None or proxy_socket is not None) and verifier is None:
+        raise ValueError('secure mode requires authentication')
+    secure=tls_context is not None or proxy_socket is not None
+    auth=Auth(path,verifier) if verifier is not None else None
+    state=ServerState(path) if auth is None else None
 
-
-def esc(x):
-    return html.escape(str(x),quote=True)
-
-
-def price_input(value):
-    value = value.strip().replace(',','.')
-    if not value:
-        return None
-    if not re.fullmatch(r'[0-9]{1,9}(?:\.[0-9]{1,2})?',value):
-        raise ValueError('Zielpreis als Eurobetrag eingeben, z. B. 499,99')
-    whole,_,fraction = value.partition('.')
-    return int(whole)*100+int((fraction+'00')[:2])
-
-
-def price_text(cents):
-    return '' if cents is None else f'{cents//100},{cents%100:02d}'
-
-
-def options(values, current):
-    return ''.join(f'<option value="{esc(k)}"'+(' selected' if k==current else '')+f'>{esc(v)}</option>' for k,v in values.items())
-
-
-def page(body):
-    return ('''<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bestpreis-Validator</title><style>
-:root{color-scheme:light dark;font:16px system-ui}body{max-width:65rem;margin:auto;padding:1rem}nav{display:flex;gap:1rem;flex-wrap:wrap}article,form.panel{border:1px solid #8886;border-radius:.6rem;padding:1rem;margin:1rem 0}label{display:block;margin:.6rem 0}input,select,textarea,button{font:inherit;max-width:100%;box-sizing:border-box;padding:.45rem}input[type=text],textarea{width:100%}textarea{min-height:5rem}button{cursor:pointer}small{opacity:.8}h2{font-size:1.2rem}a{overflow-wrap:anywhere}.line{display:flex;gap:.7rem;flex-wrap:wrap}.line>*{flex:1;min-width:9rem}p{overflow-wrap:anywhere}summary{cursor:pointer}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{padding:.5rem;text-align:left;border-bottom:1px solid #8884;vertical-align:top}th{white-space:nowrap}td.price{white-space:nowrap}.positive{color:#147c47}.negative{color:#b82e38}.review{color:#7950a5}.muted{opacity:.8}@media(prefers-color-scheme:dark){.positive{color:#79d6a1}.negative{color:#ff9299}.review{color:#c4a5ef}}.table-wrap details{min-width:12rem}.compact{font-size:.85rem} </style>
-<header><h1>Bestpreis-Validator</h1><nav><a href="/now">Jetzt</a><a href="/">Vorhaben</a><a href="/?review=1">Zu erledigen</a><a href="/?archived=1">Archiv</a><a href="/import">Einlesen</a></nav><p><small>Lokaler Prototyp · Keine automatischen Preisabfragen</small></p></header>'''+body+'</html>').encode('utf-8')
-
-
-def wish_form(token,w=None):
-    w = w or {}
-    editing = 'id' in w
-    hidden = f'<input type="hidden" name="csrf" value="{token}">'
-    if editing:
-        hidden += f'<input type="hidden" name="id" value="{w["id"]}"><input type="hidden" name="revision" value="{w["revision"]}">'
-    return (f'<form class="panel" method="post" action="/{"edit" if editing else "add"}">{hidden}'
-        f'<label>Titel<input type="text" name="title" required maxlength="2048" value="{esc(w.get("title",""))}"></label>'
-        f'<div class="line"><label>Kaufabsicht<select name="intent">{options(INTENTS,w.get("intent","maybe"))}</select></label>'
-        f'<label>Recherche<select name="research">{options(RESEARCH,w.get("research","idea"))}</select></label>'
-        f'<label>Zielpreis (€)<input type="text" name="target" inputmode="decimal" value="{price_text(w.get("target_cents"))}"></label></div>'
-        f'<label>Notizen<textarea name="notes" maxlength="10000">{esc(w.get("notes",""))}</textarea></label>'
-        + (f'<label><input type="checkbox" name="archived" value="1" {"checked" if w["archived"] else ""}> Archiviert</label>' if editing else '')
-        + '<button>Speichern</button></form>')
-
-
-
-def money(cents):
-    return 'unbekannt' if cents is None else price_text(cents)+' €'
-
-
-def price_panel(db,wid,token,target):
-    hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="wish_id" value="{wid}">'
-    body='<h2>Produktalternativen und Angebote</h2><p><small>Manuell erfasst, keine Live-Verifikation. Vergleiche nur je Variante; aktuelle Übersicht: letzte Beobachtung höchstens 24 Stunden alt, Neuware, verfügbar, ohne Bedingungen, Versand bekannt.</small></p>'
-    body+=f'<details><summary>Alternative anlegen</summary><form class="panel" method="post" action="/alternative">{hidden}<label>Hersteller<input name="manufacturer" required maxlength="200"></label><label>Modell<input name="model" required maxlength="200"></label><label>Variante<input name="description" required maxlength="200"></label><label>GTIN (optional)<input name="gtin" maxlength="14"></label><button>Alternative speichern</button></form></details>'
-    variants=db.execute("""SELECT v.id,v.description,v.gtin,p.manufacturer,p.model FROM alternatives a JOIN variants v ON a.variant_id=v.id JOIN products p ON p.id=v.product_id WHERE a.wish_id=? ORDER BY v.id""",(wid,)).fetchall()
-    for v in variants:
-        vid=v['id']
-        body+=f'<article><h3>{esc(v["manufacturer"])} {esc(v["model"])} · {esc(v["description"])}</h3>'
-        if v['gtin']:
-            body+=f'<p>GTIN: {esc(v["gtin"])}</p>'
-        data=overview(db,wid,vid)
-        best=data['best']
-        body+=f'<p><strong>Manueller Bestpreis: {money(best)}</strong> · Historisches Tief: {money(data["low"])}</p>'
-        if best is not None and target is not None:
-            delta=best-target
-            body+=f'<p>{"Zielpreis erreicht" if delta<=0 else "Über Zielpreis"} · Abstand: {money(abs(delta))}</p>'
-        body+=f'<details><summary>Händlerangebot hinzufügen</summary><form class="panel" method="post" action="/offer">{hidden}<input type="hidden" name="variant_id" value="{vid}"><label>Händler<input name="merchant" required maxlength="200"></label><label>Produkt-URL<input name="url" type="url" required maxlength="2048"></label><label>Zustand<select name="condition">{options(CONDITIONS,"new")}</select></label><button>Angebot anlegen</button></form></details>'
-        for o in data['offers']:
-            oid=o['offer_id']
-            body+=f'<article><strong>{esc(o["merchant"])}</strong> · {CONDITIONS[o["condition"]]}<p>{source_link(o["url"],o["url"])}</p>'
-            body+=f'<p>Artikel: {money(o["price_cents"])} · Versand: {money(o["shipping_cents"])} · Gesamt (vergleichbar): {money(o["total"])}</p>'
-            if o['observed_at'] is not None:
-                stamp=datetime.fromtimestamp(o['observed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
-                body+=f'<small>{AVAILABILITY[o["availability"]]} · {"Aktuell erfasst" if o["fresh"] else "Veraltet"} · manuelle Beobachtung: {stamp}</small>'
-            body+=f'<details><summary>Preisbeobachtung erfassen</summary><form class="panel" method="post" action="/observation">{hidden}<input type="hidden" name="offer_id" value="{oid}"><label>Artikelpreis (€)<input name="price" inputmode="decimal"></label><label>Versand (€; 0 nur wenn kostenlos)<input name="shipping" inputmode="decimal"></label><label>Verfügbarkeit<select name="availability">{options(AVAILABILITY,"unknown")}</select></label><label>Rabattbedingungen<select name="conditional"><option value="">Unbekannt</option><option value="0">Keine</option><option value="1">Bedingt</option></select></label><button>Beobachtung speichern</button></form></details>'
-            body+='<details><summary>Letzte 30 Beobachtungen</summary>'
-            for h in history(db,wid,oid):
-                stamp=datetime.fromtimestamp(h['observed_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
-                body+=f'<p>{stamp} · Artikel {money(h["price_cents"])} · Versand {money(h["shipping_cents"])} · {AVAILABILITY[h["availability"]]} · Bedingungen: { {None:"unbekannt",0:"keine",1:"bedingt"}[h["conditional"]] }</p>'
-            body+='</details></article>'
-        body+='</article>'
-    return body
-
-
-
-def source_link(url,label):
-    try:
-        checked_url(url)
-    except ValueError:
-        return esc(label)
-    return f'<a href="{esc(url)}" target="_blank" rel="noopener noreferrer">{esc(label)}</a>'
-
-
-def decision_panel(db,w,token):
-    row=db.execute('SELECT * FROM wish_lifecycle WHERE wish_id=?',(w['id'],)).fetchone()
-    state=row['state'] if row else 'active'
-    priority=row['priority'] if row else None
-    hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="id" value="{w["id"]}"><input type="hidden" name="revision" value="{w["revision"]}">'
-    body=f'<p>Status: {STATES[state]}{" · Archiviert" if w["archived"] else ""}</p>'
-    body+=f'<form method="post" action="/priority">{hidden}<label>Priorität<select name="priority">{options({"":"Unbekannt",**{str(k):v for k,v in PRIORITIES.items()}},"" if priority is None else str(priority))}</select></label><button>Priorität speichern</button></form>'
-    body+=f'<form method="post" action="/decision">{hidden}<label>Entscheidung<select name="action">{options(ACTIONS,"keep" if state=="active" and not w["archived"] else "restore")}</select></label><button>Entscheidung speichern</button></form>'
-    body+='<details><summary>Entscheidungsprotokoll</summary>'
-    for h in db.execute('SELECT * FROM wish_decisions WHERE wish_id=? ORDER BY id DESC LIMIT 30',(w['id'],)):
-        stamp=datetime.fromtimestamp(h['decided_at'],timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
-        body+=f'<p>{stamp} · {ACTIONS.get(h["action"],"Entscheidung")} · {STATES[h["old_state"]]} → {STATES[h["new_state"]]}</p>'
-    return body+'</details>'
-
-
-def wish_table(db,rows,token,params):
-    body='<form id="bulk" method="post" action="/bulk">'
-    body+=f'<input type="hidden" name="csrf" value="{token}"><label>Ausgewählte Einträge auf dieser Seite <select name="action">{options(ACTIONS,"keep")}</select></label><button>Auswahl bearbeiten</button></form>'
-    body+='<div class="table-wrap"><table><thead><tr><th>Auswahl</th>'
-    for key,label in [('title','Vorhaben'),('intent','Kaufabsicht'),('state','Status'),('priority','Priorität'),('price','Preis¹'),('target','Zielpreis'),('reviewed','Persönlich geprüft')]:
-        active=params['sort']==key
-        direction='desc' if active and params['dir']=='asc' else 'asc'
-        url='/?'+urlencode(params|{'sort':key,'dir':direction,'offset':0})
-        aria=(' aria-sort="'+('ascending' if params['dir']=='asc' else 'descending')+'"') if active else ''
-        arrow=(' ↑' if params['dir']=='asc' else ' ↓') if active else ''
-        body+=f'<th scope="col"{aria}><a href="{esc(url)}">{label}{arrow}</a></th>'
-    body+='</tr></thead><tbody>'
-    for w in rows:
-        wid=w['id']
-        reviewed=datetime.fromtimestamp(w['reviewed_at'],timezone.utc).strftime('%d.%m.%Y') if w['reviewed_at'] is not None else 'Ungesichtet'
-        current=w['current_price']
-        cls='positive' if current is not None and w['target_cents'] is not None and current<=w['target_cents'] else 'muted'
-        body+=f'<tr><td><input form="bulk" type="checkbox" name="selection" value="{wid}:{w["revision"]}" aria-label="Auswahl: {esc(w["title"])}"></td>'
-        body+=f'<td><details><summary>{esc(w["title"])}</summary><a href="/wish?id={wid}">Bearbeiten / Preise / Entscheidungen</a>'
-        for l in db.execute('SELECT url,source FROM imported_links WHERE wish_id=? ORDER BY url LIMIT 10',(wid,)):
-            body+=f'<p>{source_link(l["url"],l["source"])}</p>'
-        body+='</details></td>'
-        status=STATES[w['lifecycle']]+(' · Archiviert' if w['archived'] else '')
-        body+=f'<td>{INTENTS[w["intent"]]}</td><td>{status}</td><td>{PRIORITIES.get(w["priority"],"–")}</td><td class="price {cls}">{money(current)}</td><td class="price">{money(w["target_cents"])}</td><td>{reviewed}</td></tr>'
-    return body+'</tbody></table></div><p class="compact">¹ Niedrigster manuell erfasster vergleichbarer Preis einer hinterlegten Alternative, höchstens 24 Stunden alt; nicht live verifiziert. Variantenpreise in den Einzelheiten.</p>'
-
-
-def make_server(path,port=0):
-    token = secrets.token_urlsafe(32)
-    previews = {}
-    lock = threading.Lock()
-
-    class Handler(BaseHTTPRequestHandler):
-        def setup(self):
-            super().setup()
-            self.connection.settimeout(10)
-
-        def log_message(self,*args):
-            pass  # URLs and private inputs are not logged.
+    class Handler(LocalHTTPHandler):
+        def end_headers(self):
+            cookie=getattr(self,'auth_cookie',None)
+            if cookie is not None:
+                self.send_header('Set-Cookie',cookie)
+                self.auth_cookie=None
+            super().end_headers()
 
         def reply(self,body,status=200):
-            content=page(body)
-            self.send_response(status)
-            self.send_header('Content-Type','text/html; charset=utf-8')
-            self.send_header('Content-Length',str(len(content)))
-            self.send_header('Cache-Control','no-store')
-            self.send_header('X-Content-Type-Options','nosniff')
-            self.send_header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
-            self.send_header('Referrer-Policy','no-referrer')
-            self.end_headers()
-            self.wfile.write(content)
+            current=getattr(self,'auth_state',None)
+            if current is not None:
+                body='<form method="post" action="/logout"><input type="hidden" name="csrf" value="'+current.token+'"><button>Abmelden</button></form>'+body
+            return super().reply(body,status)
 
-        def allowed(self):
-            port=self.server.server_port
-            return self.headers.get_all('Host') in ([f'127.0.0.1:{port}'],[f'localhost:{port}'])
+        def auth_dispatch(self):
+            if self.command=='GET' and self.path=='/healthz':
+                return handle_get(self,path,'')
+            key=cookie_token(self.headers,secure=secure)
+            current=auth.session(key)
+            if self.command=='GET' and self.path=='/login':
+                if current is not None:
+                    return self.redirect('/')
+                try:
+                    key,csrf=auth.challenge(key)
+                except AuthError:
+                    return self.reply('Anmeldung vorübergehend nicht verfügbar.',429)
+                self.auth_cookie=cookie_header(key,secure=secure)
+                return self.reply('<h2>Anmelden</h2><form method="post" action="/login"><input type="hidden" name="csrf" value="'+csrf+'"><label>Passwort<input type="password" name="password" required autocomplete="current-password"></label><button>Anmelden</button></form>')
+            if self.command=='POST' and self.path=='/login':
+                if current is not None:
+                    return self.reply('Bereits angemeldet.',409)
+                csrf=auth.challenge_csrf(key)
+                if csrf is None:
+                    return self.reply('Anmeldung erneut öffnen. <a href="/login">Anmelden</a>',403)
+                try:
+                    f,_=self.read_post_form(csrf,package_limit=4096)
+                    if set(f)!={'csrf','password'}:
+                        raise FormRequestError('Ungültige Anmeldung',400)
+                    token=auth.login(key,csrf,f['password'])
+                except FormRequestError as error:
+                    return self.reply(str(error),error.status)
+                except (ValueError,UnicodeError) as error:
+                    self.auth_cookie=cookie_header(secure=secure)
+                    status=error.status if isinstance(error,AuthError) else 400
+                    return self.reply('Anmeldung fehlgeschlagen. <a href="/login">Erneut versuchen</a>',status)
+                self.auth_cookie=cookie_header(token,secure=secure)
+                return self.redirect('/')
+            if current is None:
+                if self.command=='GET':
+                    return self.redirect('/login')
+                return self.reply('Anmeldung erforderlich.',401)
+            if self.command=='POST' and self.path=='/logout':
+                try:
+                    f,_=self.read_post_form(current.token,package_limit=4096)
+                    if set(f)!={'csrf'}:
+                        raise FormRequestError('Ungültige Abmeldung',400)
+                except FormRequestError as error:
+                    return self.reply(str(error),error.status)
+                except (ValueError,UnicodeError):
+                    return self.reply('Ungültige Abmeldung',400)
+                auth.logout(key)
+                self.auth_cookie=cookie_header(secure=secure)
+                return self.redirect('/login')
+            self.auth_state=current
+            if self.command=='GET':
+                return handle_get(self,current.path,current.token)
+            return handle_post(self,current,authorize=lambda: auth.session(key) is current)
 
-        def redirect(self,location):
-            self.send_response(303)
-            self.send_header('Location',location)
-            self.send_header('Cache-Control','no-store')
-            self.end_headers()
+        def guarded(self,action):
+            try:
+                self.check_request_boundary()
+            except FormRequestError as error:
+                self.close_connection=True
+                return self.reply(str(error),error.status)
+            return self.auth_dispatch() if auth is not None else action()
 
         def do_GET(self):
-            if not self.allowed():
-                return self.reply('Ungültiger Host',403)
-            try:
-                p=urlsplit(self.path)
-                q=parse_qs(p.query)
-                with closing(open_web_db(path)) as db:
-                    if p.path=='/now':
-                        offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
-                        intent=q.get('intent',[''])[0]
-                        rows=reached_targets(db,offset=offset,limit=51,intent=intent or None)
-                        body='<h2>Jetzt – Zielpreise erreicht</h2><p>Manuelle Beobachtungen, keine Live-Verifikation. Zielpreis erreicht bedeutet nicht Kaufempfehlung; Recherche und Kaufabsicht beachten.</p>'
-                        body+=f'<form method="get" action="/now"><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label><button>Filtern</button></form>'
-                        for row in rows[:50]:
-                            body+=f'<article><a href="/wish?id={row["wish_id"]}">{esc(row["title"])}</a><p>{esc(row["manufacturer"])} {esc(row["model"])} · {esc(row["description"])}</p><p><strong>{money(row["total"])}</strong> · Ziel {money(row["target_cents"])} · {esc(row["merchant"])}</p><small>{INTENTS[row["intent"]]} · {RESEARCH[row["research"]]} · manuell erfasst</small></article>'
-                        if not rows:
-                            body+='<p>Keine passenden aktuellen Zielpreisangebote.</p>'
-                        for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
-                            if (label=='Zurück' and offset>0) or (label=='Weiter' and len(rows)>50):
-                                body+=f'<a href="/now?{esc(urlencode(dict(intent=intent,offset=off)))}">{label}</a> '
-                        return self.reply(body)
-                    if p.path=='/import':
-                        return self.reply(f'<h2>Links einlesen</h2><form class="panel" method="post" action="/preview"><input type="hidden" name="csrf" value="{token}"><label>Quelle<input type="text" name="source" value="Linksammlung" required></label><label>Format<select name="mode"><option value="urls">Eine URL pro Zeile</option><option value="csv">CSV: title,url</option></select></label><label>Daten<textarea name="raw" required></textarea></label><button>Vorschau</button></form><small>Keine Webseiten werden abgerufen. Identische URLs werden nicht erneut importiert.</small>')
-                    if p.path=='/wish':
-                        wid=int(q.get('id',['0'])[0])
-                        w=db.execute('SELECT * FROM wishes WHERE id=?',(wid,)).fetchone()
-                        if w is None:
-                            return self.reply('Kaufwunsch nicht gefunden',404)
-                        links=db.execute('SELECT url,source FROM imported_links WHERE wish_id=?',(wid,)).fetchall()
-                        body='<h2>Kaufwunsch bearbeiten</h2>'+wish_form(token,dict(w))
-                        for l in links:
-                            body+=f'<p>Quelle: {esc(l["source"])} · {source_link(l["url"],l["url"])}</p>'
-                        return self.reply(body+decision_panel(db,w,token)+'<details><summary>Produktalternativen und Preise</summary>'+price_panel(db,wid,token,w['target_cents'])+'</details>')
-                    if p.path!='/':
-                        return self.reply('Nicht gefunden',404)
-                    archived=int(q.get('archived',['0'])[0])==1
-                    offset=max(0,min(1000000,int(q.get('offset',['0'])[0])))
-                    search=q.get('q',[''])[0][:200]
-                    intent=q.get('intent',[''])[0]
-                    if intent and intent not in INTENTS:
-                        raise ValueError('Ungültiger Filter')
-                    review=q.get('review',['0'])[0]=='1'
-                    sort=q.get('sort',['id'])[0]
-                    direction=q.get('dir',['desc'])[0]
-                    state=q.get('state',[''])[0]
-                    params=dict(archived=int(archived),review=int(review),q=search,intent=intent,sort=sort,dir=direction,state=state)
-                    rows=list_wishes(db,archived=archived,review=review,search=search,intent=intent,sort=sort,direction=direction,offset=offset,state=state)
-                    body='<h2>'+('Archiv' if archived else 'Zu erledigen – persönliche Sichtung' if review else 'Vorhaben')+'</h2>'
-                    if review:
-                        body+='<p>Ungesichtete oder seit mehr als 180 Tagen nicht persönlich geprüfte aktive Vorhaben.</p>'
-                    body+=f'<details {"open" if search or intent or state else ""}><summary>Filter und Suche</summary><form method="get"><input type="hidden" name="archived" value="{int(archived)}"><input type="hidden" name="review" value="{int(review)}"><input type="hidden" name="sort" value="{esc(sort)}"><input type="hidden" name="dir" value="{esc(direction)}"><div class="line"><label>Suche<input type="text" name="q" value="{esc(search)}"></label><label>Kaufabsicht<select name="intent">{options({"":"Alle",**INTENTS},intent)}</select></label>'
-                    if archived:
-                        body+=f'<label>Status<select name="state">{options({"":"Alle",**STATES,"archived":"Archiviert"},state)}</select></label>'
-                    body+='</div><button>Filtern</button></form></details>'
-                    if not archived and not review:
-                        body+='<details><summary>Neuen Kaufwunsch anlegen</summary>'+wish_form(token)+'</details>'
-                    if rows:
-                        body+=wish_table(db,rows[:50],token,params)
-                    else:
-                        body+='<p>Keine Einträge.</p>'
-                    for label,off in [('Zurück',max(0,offset-50)),('Weiter',offset+50)]:
-                        if (label=='Zurück' and offset>0) or (label=='Weiter' and len(rows)>50):
-                            body+=f'<a href="/?{esc(urlencode(params|{"offset":off}))}">{label}</a> '
-                    return self.reply(body)
-            except (ValueError,sqlite3.Error):
-                return self.reply('Anfrage konnte nicht verarbeitet werden.',400)
+            return self.guarded(lambda: handle_get(self,state.path,state.token))
 
         def do_POST(self):
-            if not self.allowed():
-                return self.reply('Ungültiger Host',403)
-            try:
-                n=int(self.headers.get('Content-Length','0'))
-                if not 0<n<=MAX_BODY or self.headers.get_content_type()!='application/x-www-form-urlencoded':
-                    return self.reply('Ungültige Anfrage oder Größenlimit',400)
-                fields=parse_qs(self.rfile.read(n).decode('utf-8'),keep_blank_values=True,max_num_fields=60)
-                if any(len(v)!=1 for k,v in fields.items() if not (self.path=='/bulk' and k=='selection')):
-                    raise ValueError('Doppelte Formularfelder')
-                f={k:v[0] for k,v in fields.items()}
-                if not secrets.compare_digest(f.get('csrf','').encode('utf-8'),token.encode('ascii')):
-                    return self.reply('Ungültige Formularfreigabe',403)
-                with closing(open_web_db(path)) as db:
-                    if self.path in ('/decision','/bulk','/priority'):
-                        if self.path=='/priority':
-                            wid=int(f['id'])
-                            set_priority(db,wid,int(f['revision']),int(f['priority']) if f['priority'] else None)
-                            return self.redirect(f'/wish?id={wid}')
-                        if self.path=='/decision':
-                            wid=int(f['id'])
-                            decide(db,[(wid,int(f['revision']))],f['action'])
-                            return self.redirect(f'/wish?id={wid}')
-                        pairs=[tuple(map(int,x.split(':'))) for x in fields.get('selection',[])]
-                        if any(len(x)!=2 for x in pairs):
-                            raise ValueError('invalid selection')
-                        decide(db,pairs,f['action'])
-                        return self.redirect('/?archived=1' if f['action'] in ('archive','defer','discard','done') else '/')
-                    if self.path in ('/add','/edit'):
-                        title=f['title'].strip()
-                        notes=f.get('notes','')
-                        if not title or len(title)>2048 or len(notes)>10000 or f['intent'] not in INTENTS or f['research'] not in RESEARCH:
-                            raise ValueError('Ungültiger Kaufwunsch')
-                        target=price_input(f.get('target',''))
-                        if self.path=='/add':
-                            with db:
-                                db.execute('INSERT INTO wishes(title,intent,research,notes,target_cents) VALUES (?,?,?,?,?)',(title,f['intent'],f['research'],notes,target))
-                        else:
-                            update_wish(db,int(f['id']),int(f['revision']),title=title,intent=f['intent'],research=f['research'],notes=notes,target_cents=target,archived=f.get('archived')=='1')
-                        return self.redirect('/?archived=1' if f.get('archived')=='1' else '/')
-                    if self.path in ('/alternative','/offer','/observation'):
-                        wid=int(f['wish_id'])
-                        if self.path=='/alternative':
-                            add_alternative(db,wid,f['manufacturer'],f['model'],f['description'],f.get('gtin') or None)
-                        elif self.path=='/offer':
-                            add_offer(db,wid,int(f['variant_id']),f['merchant'],checked_url(f['url']),f['condition'])
-                        else:
-                            cond={'':None,'0':False,'1':True}[f['conditional']]
-                            record(db,wid,int(f['offer_id']),price_input(f.get('price','')),price_input(f.get('shipping','')),f['availability'],cond)
-                        return self.redirect(f'/wish?id={wid}')
-                    if self.path=='/preview':
-                        rows=parse_import(f['raw'],f['mode'],f['source'])
-                        key=secrets.token_urlsafe(24)
-                        with lock:
-                            # Bound in-memory previews; no private raw data written to logs.
-                            if len(previews)>=10:
-                                previews.pop(next(iter(previews)))
-                            previews[key]=rows
-                        body='<h2>Importvorschau</h2>'
-                        for url,title,source in rows:
-                            exists=db.execute('SELECT 1 FROM imported_links WHERE url=?',(url,)).fetchone()
-                            body+=f'<article>{esc(title)}<p>{esc(url)}</p><small>{esc(source)} · {"Bereits importiert" if exists else "Neu"}</small></article>'
-                        body+=f'<form method="post" action="/commit"><input type="hidden" name="csrf" value="{token}"><input type="hidden" name="key" value="{key}"><button>Import bestätigen</button></form>'
-                        return self.reply(body)
-                    if self.path=='/commit':
-                        with lock:
-                            rows=previews.pop(f.get('key',''),None)
-                        if rows is None:
-                            return self.reply('Vorschau abgelaufen oder bereits verwendet',409)
-                        new,skipped=import_rows(db,rows)
-                        return self.reply(f'<h2>Import abgeschlossen</h2><p>{new} neu, {skipped} bereits vorhanden.</p><a href="/">Wunschliste öffnen</a>')
-                return self.reply('Nicht gefunden',404)
-            except (ValueError,KeyError,UnicodeError,csv.Error,sqlite3.Error):
-                return self.reply('Eingabe ungültig oder Bearbeitungskonflikt. Bitte erneut prüfen.',400)
+            return self.guarded(lambda: handle_post(self,state))
 
-    return ThreadingHTTPServer(('127.0.0.1',port),Handler)
+    if proxy_socket is not None:
+        server=PrivateUnixHTTPServer(proxy_socket,Handler,public_origin=public_origin,max_connections=max_connections)
+    else:
+        server=BoundedHTTPServer(('127.0.0.1',port),Handler,max_connections=max_connections,tls_context=tls_context)
+    server.maintenance=auth.maintenance if auth is not None else state.prune_expired
+    return server
+
+
+def make_tls_context(cert,key):
+    from private_files import private_parent, private_file
+    # Local operator-controlled certificate/key directory, never an HTTP input.
+    private_parent(key)
+    private_file(key)
+    context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version=ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(cert,key)
+    return context
 
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--db',type=Path,default=Path('data/web-preview.sqlite'))
     p.add_argument('--port',type=int,default=8788)
+    p.add_argument('--auth-file',type=Path,help='private verifier file; loopback mode only')
+    p.add_argument('--tls-cert',type=Path,help='local certificate chain; requires --auth-file and --tls-key')
+    p.add_argument('--tls-key',type=Path,help='private TLS key file')
+    p.add_argument('--proxy-socket',type=Path,help='private Unix socket, no TCP listener')
+    p.add_argument('--public-origin',help='exact canonical HTTPS origin for trusted local proxy')
     args=p.parse_args()
+    try:
+        if (args.proxy_socket is None)!=(args.public_origin is None) or (args.proxy_socket is not None and (args.auth_file is None or args.tls_cert is not None or args.tls_key is not None)):
+            raise ValueError('invalid proxy configuration')
+        if args.public_origin is not None:
+            validate_public_origin(args.public_origin)
+        if (args.tls_cert is None)!=(args.tls_key is None) or (args.tls_cert is not None and args.auth_file is None):
+            raise ValueError('TLS requires certificate, key and authentication')
+        verifier=load_verifier(args.auth_file) if args.auth_file is not None else None
+        tls_context=make_tls_context(args.tls_cert,args.tls_key) if args.tls_cert is not None else None
+    except (OSError,ValueError,TypeError):
+        p.exit(1,'Ungültige private Authentifizierungs-/TLS-Konfiguration.\n')
     args.db.parent.mkdir(parents=True,exist_ok=True)
     with closing(open_web_db(args.db)):
         pass
-    with make_server(args.db,args.port) as server:
-        print(f'Bestpreis-Validator: http://127.0.0.1:{server.server_port}',flush=True)
+    with make_server(args.db,args.port,verifier=verifier,tls_context=tls_context,proxy_socket=args.proxy_socket,public_origin=args.public_origin) as server:
+        if args.proxy_socket is not None:
+            print('Bestpreis-Validator: privater Proxy-Socket aktiv',flush=True)
+        else:
+            scheme='https' if tls_context is not None else 'http'
+            print(f'Bestpreis-Validator: {scheme}://127.0.0.1:{server.server_port}',flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

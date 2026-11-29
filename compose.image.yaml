@@ -1,0 +1,23 @@
+# Preloaded, commit-specific offline TEST image. No ports or network.
+services:
+  bestpreis:
+    image: "${BPV_IMAGE:?Set BPV_IMAGE to the exact loaded test image tag}"
+    pull_policy: never
+    user: "10001:10001"
+    init: true
+    network_mode: none
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    volumes:
+      - bpv_data:/data
+    mem_limit: 384m
+    pids_limit: 64
+    stop_grace_period: 60s
+    restart: "no"
+volumes:
+  bpv_data:

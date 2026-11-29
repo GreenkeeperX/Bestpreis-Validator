@@ -70,6 +70,19 @@ def text_field(value):
     return value if isinstance(value, str) else None
 
 
+def strict_json_object(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result:
+            raise ValueError('duplicate JSON-LD property')
+        result[key]=value
+    return result
+
+
+def reject_json_constant(value):
+    raise ValueError('non-finite JSON-LD number')
+
+
 def extract(html):
     if len(html.encode('utf-8')) > MAX_BYTES:
         raise ValueError('HTML exceeds limit')
@@ -78,7 +91,7 @@ def extract(html):
     result = {'candidates': [], 'issues': []}
     for script in parser.scripts:
         try:
-            value = json.loads(script, parse_float=Decimal)
+            value = json.loads(script, parse_float=Decimal, object_pairs_hook=strict_json_object, parse_constant=reject_json_constant)
         except (ValueError, RecursionError):
             result['issues'].append('invalid_jsonld')
             continue
@@ -107,6 +120,14 @@ def extract(html):
 
 
 class Tests(unittest.TestCase):
+    def test_ambiguous_jsonld_rejected(self):
+        for price in ('"price":"100","price":"1"','"price":NaN'):
+            raw='<script type="application/ld+json">{"@type":"Product","offers":{"@type":"Offer","priceCurrency":"EUR",'+price+'}}</script>'
+            result=extract(raw)
+            self.assertFalse(result['candidates'])
+            self.assertIn('invalid_jsonld',result['issues'])
+
+
     def page(self, offers, **product):
         value = {'@type': 'Product', 'name': 'Synthetic product', 'offers': offers, **product}
         return '<script type="application/ld+json">' + json.dumps(value) + '</script>'

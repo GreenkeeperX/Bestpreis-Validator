@@ -1,0 +1,79 @@
+# Standalone disposable TEST stack; no ports, no external network.
+# Do not combine with the normal stack or use real data.
+services:
+  bestpreis:
+    image: "${BPV_IMAGE:?Set the exact preloaded application image}"
+    pull_policy: never
+    user: "10001:10001"
+    init: true
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    command: ["python", "tools/web_preview.py", "--db", "/data/bestpreis.sqlite", "--auth-file", "/auth/verifier.json", "--proxy-socket", "/run/bpv/app.sock", "--public-origin", "${BPV_PUBLIC_ORIGIN:?Set the explicit HTTPS test origin}"]
+    environment:
+      BPV_PUBLIC_ORIGIN: "${BPV_PUBLIC_ORIGIN:?Set the explicit HTTPS test origin}"
+    volumes:
+      - bpv_proxy_test_data:/data
+      - type: bind
+        source: "${BPV_SOCKET_DIR:?Set an existing private test socket directory}"
+        target: /run/bpv
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${BPV_AUTH_DIR:?Set an existing private test verifier directory}"
+        target: /auth
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "import http.client,os,socket; c=http.client.HTTPConnection(os.environ['BPV_PUBLIC_ORIGIN'].removeprefix('https://'),timeout=3); c.sock=socket.socket(socket.AF_UNIX); c.sock.settimeout(3); c.sock.connect('/run/bpv/app.sock'); c.request('GET','/healthz'); r=c.getresponse(); r.read(); c.close(); raise SystemExit(0 if r.status==200 else 1)"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+    mem_limit: 384m
+    pids_limit: 64
+    stop_grace_period: 60s
+    restart: "no"
+  proxy:
+    image: "${BPV_PROXY_IMAGE:?Set the exact preloaded test proxy image}"
+    pull_policy: never
+    user: "10001:10001"
+    init: true
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    entrypoint: ["nginx", "-c", "/etc/nginx/nginx.conf", "-g", "daemon off;"]
+    command: []
+    depends_on:
+      bestpreis:
+        condition: service_healthy
+    volumes:
+      - type: bind
+        source: ./deploy/nginx-proxy.conf
+        target: /etc/nginx/nginx.conf
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${BPV_SOCKET_DIR:?Set an existing private test socket directory}"
+        target: /run/bpv
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${BPV_TLS_DIR:?Set an existing private test certificate directory}"
+        target: /tls
+        read_only: true
+        bind:
+          create_host_path: false
+    mem_limit: 96m
+    pids_limit: 32
+    restart: "no"
+volumes:
+  bpv_proxy_test_data:

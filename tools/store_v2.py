@@ -1,4 +1,5 @@
 """Experimental SQLite v2: non-destructive migration and wish/variant CRUD."""
+from revision_guard import NEXT_REVISION
 import argparse
 import json
 import sqlite3
@@ -7,12 +8,15 @@ import unittest
 from pathlib import Path
 from contextlib import closing
 
-from wish_store import open_db, add_wish, add_variant, link, wishes
+from wish_store import open_db, add_wish, add_variant, link, wishes, LegacyConnection, write_transaction
 from offer_validation import normalize_gtin
+from private_files import prepare_database
+from field_validation import BASE_TEXT_LIMITS, checked_text, stripped_text, valid_int
 
 
 def connect(path):
-    db = sqlite3.connect(path)
+    path = prepare_database(path)
+    db = sqlite3.connect(path, factory=LegacyConnection)
     db.row_factory = sqlite3.Row
     db.execute('PRAGMA foreign_keys=ON')
     try:
@@ -23,6 +27,8 @@ def connect(path):
             db = open_db(path)
         db.execute('BEGIN IMMEDIATE')
         version = db.execute('PRAGMA user_version').fetchone()[0]
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_schema'").fetchone():
+            raise ValueError('web database: use the web application, not the legacy CLI')
         if version == 1:
             db.execute('ALTER TABLE wishes ADD COLUMN revision INTEGER NOT NULL DEFAULT 0')
             db.execute('CREATE INDEX alternatives_variant ON alternatives(variant_id)')
@@ -39,27 +45,28 @@ def connect(path):
 
 
 def update_wish(db, wish_id, revision, *, title, intent, research, notes='', target_cents=None, archived=False):
-    if not isinstance(title, str) or not title.strip() or not isinstance(notes, str):
-        raise ValueError('invalid text')
-    if target_cents is not None and (type(target_cents) is not int or target_cents < 0):
+    title = stripped_text(title, BASE_TEXT_LIMITS['title'])
+    checked_text(notes,BASE_TEXT_LIMITS['notes'],allow_blank=True)
+    if target_cents is not None and not valid_int(target_cents):
         raise ValueError('invalid target price')
-    if type(archived) is not bool or type(revision) is not int or revision < 0:
+    if (archived is not None and type(archived) is not bool) or not valid_int(revision) or not valid_int(wish_id,1):
         raise ValueError('invalid revision or archive flag')
-    with db:
-        cur = db.execute('''UPDATE wishes SET title=?,intent=?,research=?,notes=?,target_cents=?,archived=?,revision=revision+1
-                            WHERE id=? AND revision=?''', (title.strip(), intent, research, notes, target_cents, int(archived), wish_id, revision))
+    with write_transaction(db):
+        cur = db.execute(f'''UPDATE wishes SET title=?,intent=?,research=?,notes=?,target_cents=?,archived=COALESCE(?,archived),revision={NEXT_REVISION}
+                            WHERE id=? AND revision=?''', (title.strip(), intent, research, notes, target_cents, None if archived is None else int(archived), wish_id, revision))
         if cur.rowcount != 1:
             raise ValueError('wish missing or revision conflict')
     return revision + 1
 
 
 def add_existing_variant(db, product_id, description, gtin=None):
-    if not isinstance(description, str) or not description.strip():
-        raise ValueError('missing description')
+    if not valid_int(product_id,1):
+        raise ValueError('invalid selection')
+    description = stripped_text(description,BASE_TEXT_LIMITS['description'])
     normalized = normalize_gtin(gtin) if gtin is not None else None
     if gtin is not None and normalized is None:
         raise ValueError('invalid GTIN')
-    with db:
+    with write_transaction(db):
         return db.execute('INSERT INTO variants(product_id,description,gtin) VALUES (?,?,?)',
                           (product_id, description.strip(), normalized)).lastrowid
 
@@ -128,6 +135,7 @@ class Tests(unittest.TestCase):
         path = self.path.with_name("other.sqlite")
         with closing(sqlite3.connect(path)) as db:
             db.execute("CREATE TABLE unrelated (x TEXT)")
+        path.chmod(0o600)
         with self.assertRaisesRegex(ValueError, "unrelated database"):
             connect(path)
 

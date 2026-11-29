@@ -1,0 +1,471 @@
+{
+  "commit": "61ea11b1ed62c8b47174eba620ec1dca0b831d4c",
+  "run_id": 46169289018,
+  "job_id": 141053788639,
+  "environment": {
+    "benchmark_version": 1,
+    "machine": "x86_64",
+    "platform": "Linux",
+    "processor": "",
+    "python": "3.12.16",
+    "sqlite": "3.46.1"
+  },
+  "samples": [
+    {
+      "counts": {
+        "alternatives": 73,
+        "manual_offers": 170,
+        "price_observations": 3010,
+        "purchase_history": 20,
+        "purchase_plans": 34,
+        "source_evidence": 200,
+        "wishes": 100
+      },
+      "db_bytes": 569344,
+      "process_max_rss_kib_linux": 44944,
+      "repeat": 3,
+      "routes": {
+        "archive": {
+          "max_ms": 2.625,
+          "median_ms": 2.51,
+          "min_ms": 2.47,
+          "python_peak_bytes": 172332,
+          "response_bytes": 19815,
+          "route_sql_statements": 7
+        },
+        "budgets": {
+          "max_ms": 1.546,
+          "median_ms": 1.447,
+          "min_ms": 1.37,
+          "python_peak_bytes": 149029,
+          "response_bytes": 17892,
+          "route_sql_statements": 6
+        },
+        "detail_dense": {
+          "max_ms": 27.759,
+          "median_ms": 19.782,
+          "min_ms": 19.541,
+          "python_peak_bytes": 2612797,
+          "response_bytes": 384941,
+          "route_sql_statements": 326
+        },
+        "grouped": {
+          "max_ms": 5.27,
+          "median_ms": 5.033,
+          "min_ms": 4.674,
+          "python_peak_bytes": 461947,
+          "response_bytes": 59349,
+          "route_sql_statements": 7
+        },
+        "list": {
+          "max_ms": 4.528,
+          "median_ms": 3.918,
+          "min_ms": 3.786,
+          "python_peak_bytes": 376188,
+          "response_bytes": 47028,
+          "route_sql_statements": 7
+        },
+        "planning": {
+          "max_ms": 1.671,
+          "median_ms": 1.5,
+          "min_ms": 1.463,
+          "python_peak_bytes": 81586,
+          "response_bytes": 8315,
+          "route_sql_statements": 1
+        },
+        "price_history": {
+          "max_ms": 1.869,
+          "median_ms": 1.749,
+          "min_ms": 1.59,
+          "python_peak_bytes": 246212,
+          "response_bytes": 32259,
+          "route_sql_statements": 7
+        },
+        "price_sort": {
+          "max_ms": 4.172,
+          "median_ms": 3.97,
+          "min_ms": 3.955,
+          "python_peak_bytes": 375949,
+          "response_bytes": 47114,
+          "route_sql_statements": 7
+        },
+        "purchases": {
+          "max_ms": 1.431,
+          "median_ms": 1.367,
+          "min_ms": 1.299,
+          "python_peak_bytes": 212535,
+          "response_bytes": 27332,
+          "route_sql_statements": 2
+        },
+        "settings": {
+          "max_ms": 1.39,
+          "median_ms": 1.258,
+          "min_ms": 1.249,
+          "python_peak_bytes": 109714,
+          "response_bytes": 12482,
+          "route_sql_statements": 2
+        },
+        "summary": {
+          "max_ms": 1.382,
+          "median_ms": 1.292,
+          "min_ms": 1.273,
+          "python_peak_bytes": 47954,
+          "response_bytes": 3449,
+          "route_sql_statements": 1
+        },
+        "targets": {
+          "max_ms": 2.275,
+          "median_ms": 2.141,
+          "min_ms": 2.093,
+          "python_peak_bytes": 163537,
+          "response_bytes": 13570,
+          "route_sql_statements": 1
+        }
+      },
+      "seed_time_unix": 1795885984,
+      "size": 100
+    },
+    {
+      "counts": {
+        "alternatives": 523,
+        "manual_offers": 1070,
+        "price_observations": 7510,
+        "purchase_history": 200,
+        "purchase_plans": 334,
+        "source_evidence": 2000,
+        "wishes": 1000
+      },
+      "db_bytes": 1585152,
+      "process_max_rss_kib_linux": 45124,
+      "repeat": 3,
+      "routes": {
+        "archive": {
+          "max_ms": 4.41,
+          "median_ms": 4.278,
+          "min_ms": 4.248,
+          "python_peak_bytes": 376537,
+          "response_bytes": 47167,
+          "route_sql_statements": 7
+        },
+        "budgets": {
+          "max_ms": 2.564,
+          "median_ms": 2.443,
+          "min_ms": 2.349,
+          "python_peak_bytes": 148966,
+          "response_bytes": 17936,
+          "route_sql_statements": 6
+        },
+        "detail_dense": {
+          "max_ms": 20.104,
+          "median_ms": 19.348,
+          "min_ms": 19.301,
+          "python_peak_bytes": 2612430,
+          "response_bytes": 384941,
+          "route_sql_statements": 326
+        },
+        "grouped": {
+          "max_ms": 7.904,
+          "median_ms": 7.796,
+          "min_ms": 7.756,
+          "python_peak_bytes": 385310,
+          "response_bytes": 48189,
+          "route_sql_statements": 7
+        },
+        "list": {
+          "max_ms": 7.115,
+          "median_ms": 7.002,
+          "min_ms": 6.918,
+          "python_peak_bytes": 377437,
+          "response_bytes": 47237,
+          "route_sql_statements": 7
+        },
+        "planning": {
+          "max_ms": 2.725,
+          "median_ms": 2.458,
+          "min_ms": 2.39,
+          "python_peak_bytes": 103244,
+          "response_bytes": 11442,
+          "route_sql_statements": 1
+        },
+        "price_history": {
+          "max_ms": 1.623,
+          "median_ms": 1.499,
+          "min_ms": 1.438,
+          "python_peak_bytes": 246638,
+          "response_bytes": 32259,
+          "route_sql_statements": 7
+        },
+        "price_sort": {
+          "max_ms": 7.905,
+          "median_ms": 7.81,
+          "min_ms": 7.798,
+          "python_peak_bytes": 379535,
+          "response_bytes": 47343,
+          "route_sql_statements": 7
+        },
+        "purchases": {
+          "max_ms": 1.874,
+          "median_ms": 1.863,
+          "min_ms": 1.755,
+          "python_peak_bytes": 465589,
+          "response_bytes": 63927,
+          "route_sql_statements": 2
+        },
+        "settings": {
+          "max_ms": 1.414,
+          "median_ms": 1.411,
+          "min_ms": 1.352,
+          "python_peak_bytes": 109875,
+          "response_bytes": 12482,
+          "route_sql_statements": 2
+        },
+        "summary": {
+          "max_ms": 2.481,
+          "median_ms": 2.222,
+          "min_ms": 2.173,
+          "python_peak_bytes": 47941,
+          "response_bytes": 3455,
+          "route_sql_statements": 1
+        },
+        "targets": {
+          "max_ms": 4.133,
+          "median_ms": 4.088,
+          "min_ms": 4.077,
+          "python_peak_bytes": 163426,
+          "response_bytes": 13570,
+          "route_sql_statements": 1
+        }
+      },
+      "seed_time_unix": 1795885985,
+      "size": 1000
+    },
+    {
+      "counts": {
+        "alternatives": 2523,
+        "manual_offers": 5070,
+        "price_observations": 27510,
+        "purchase_history": 1000,
+        "purchase_plans": 1667,
+        "source_evidence": 10000,
+        "wishes": 5000
+      },
+      "db_bytes": 6094848,
+      "process_max_rss_kib_linux": 45608,
+      "repeat": 3,
+      "routes": {
+        "archive": {
+          "max_ms": 7.877,
+          "median_ms": 7.531,
+          "min_ms": 7.438,
+          "python_peak_bytes": 378018,
+          "response_bytes": 47364,
+          "route_sql_statements": 7
+        },
+        "budgets": {
+          "max_ms": 6.515,
+          "median_ms": 6.508,
+          "min_ms": 6.476,
+          "python_peak_bytes": 149434,
+          "response_bytes": 17995,
+          "route_sql_statements": 6
+        },
+        "detail_dense": {
+          "max_ms": 20.226,
+          "median_ms": 20.089,
+          "min_ms": 19.898,
+          "python_peak_bytes": 2612917,
+          "response_bytes": 384941,
+          "route_sql_statements": 326
+        },
+        "grouped": {
+          "max_ms": 26.243,
+          "median_ms": 26.17,
+          "min_ms": 25.547,
+          "python_peak_bytes": 388312,
+          "response_bytes": 48393,
+          "route_sql_statements": 7
+        },
+        "list": {
+          "max_ms": 22.803,
+          "median_ms": 22.773,
+          "min_ms": 22.679,
+          "python_peak_bytes": 378987,
+          "response_bytes": 47441,
+          "route_sql_statements": 7
+        },
+        "planning": {
+          "max_ms": 4.182,
+          "median_ms": 4.172,
+          "min_ms": 4.07,
+          "python_peak_bytes": 103434,
+          "response_bytes": 11492,
+          "route_sql_statements": 1
+        },
+        "price_history": {
+          "max_ms": 1.569,
+          "median_ms": 1.473,
+          "min_ms": 1.41,
+          "python_peak_bytes": 246409,
+          "response_bytes": 32259,
+          "route_sql_statements": 7
+        },
+        "price_sort": {
+          "max_ms": 26.907,
+          "median_ms": 26.829,
+          "min_ms": 25.347,
+          "python_peak_bytes": 380970,
+          "response_bytes": 47547,
+          "route_sql_statements": 7
+        },
+        "purchases": {
+          "max_ms": 3.185,
+          "median_ms": 2.542,
+          "min_ms": 2.441,
+          "python_peak_bytes": 465714,
+          "response_bytes": 63986,
+          "route_sql_statements": 2
+        },
+        "settings": {
+          "max_ms": 1.537,
+          "median_ms": 1.44,
+          "min_ms": 1.337,
+          "python_peak_bytes": 109715,
+          "response_bytes": 12482,
+          "route_sql_statements": 2
+        },
+        "summary": {
+          "max_ms": 4.607,
+          "median_ms": 4.515,
+          "min_ms": 4.369,
+          "python_peak_bytes": 47983,
+          "response_bytes": 3461,
+          "route_sql_statements": 1
+        },
+        "targets": {
+          "max_ms": 13.363,
+          "median_ms": 13.07,
+          "min_ms": 13.063,
+          "python_peak_bytes": 163538,
+          "response_bytes": 13570,
+          "route_sql_statements": 1
+        }
+      },
+      "seed_time_unix": 1795885986,
+      "size": 5000
+    },
+    {
+      "counts": {
+        "alternatives": 5023,
+        "manual_offers": 10070,
+        "price_observations": 52510,
+        "purchase_history": 2000,
+        "purchase_plans": 3334,
+        "source_evidence": 20000,
+        "wishes": 10000
+      },
+      "db_bytes": 11808768,
+      "process_max_rss_kib_linux": 46232,
+      "repeat": 3,
+      "routes": {
+        "archive": {
+          "max_ms": 11.753,
+          "median_ms": 11.252,
+          "min_ms": 11.217,
+          "python_peak_bytes": 377657,
+          "response_bytes": 47368,
+          "route_sql_statements": 7
+        },
+        "budgets": {
+          "max_ms": 11.73,
+          "median_ms": 11.341,
+          "min_ms": 11.221,
+          "python_peak_bytes": 149356,
+          "response_bytes": 18009,
+          "route_sql_statements": 6
+        },
+        "detail_dense": {
+          "max_ms": 23.724,
+          "median_ms": 19.764,
+          "min_ms": 19.426,
+          "python_peak_bytes": 2612968,
+          "response_bytes": 384941,
+          "route_sql_statements": 326
+        },
+        "grouped": {
+          "max_ms": 48.459,
+          "median_ms": 48.071,
+          "min_ms": 46.52,
+          "python_peak_bytes": 388656,
+          "response_bytes": 48399,
+          "route_sql_statements": 7
+        },
+        "list": {
+          "max_ms": 41.941,
+          "median_ms": 40.586,
+          "min_ms": 39.855,
+          "python_peak_bytes": 379106,
+          "response_bytes": 47446,
+          "route_sql_statements": 7
+        },
+        "planning": {
+          "max_ms": 6.737,
+          "median_ms": 6.722,
+          "min_ms": 6.554,
+          "python_peak_bytes": 103434,
+          "response_bytes": 11492,
+          "route_sql_statements": 1
+        },
+        "price_history": {
+          "max_ms": 1.681,
+          "median_ms": 1.56,
+          "min_ms": 1.484,
+          "python_peak_bytes": 246665,
+          "response_bytes": 32259,
+          "route_sql_statements": 7
+        },
+        "price_sort": {
+          "max_ms": 48.832,
+          "median_ms": 48.618,
+          "min_ms": 47.402,
+          "python_peak_bytes": 380267,
+          "response_bytes": 47552,
+          "route_sql_statements": 7
+        },
+        "purchases": {
+          "max_ms": 3.074,
+          "median_ms": 3.028,
+          "min_ms": 2.99,
+          "python_peak_bytes": 466806,
+          "response_bytes": 64134,
+          "route_sql_statements": 2
+        },
+        "settings": {
+          "max_ms": 1.402,
+          "median_ms": 1.276,
+          "min_ms": 1.198,
+          "python_peak_bytes": 109827,
+          "response_bytes": 12482,
+          "route_sql_statements": 2
+        },
+        "summary": {
+          "max_ms": 7.667,
+          "median_ms": 7.552,
+          "min_ms": 7.547,
+          "python_peak_bytes": 47983,
+          "response_bytes": 3461,
+          "route_sql_statements": 1
+        },
+        "targets": {
+          "max_ms": 24.226,
+          "median_ms": 22.879,
+          "min_ms": 22.75,
+          "python_peak_bytes": 163642,
+          "response_bytes": 13570,
+          "route_sql_statements": 1
+        }
+      },
+      "seed_time_unix": 1795885987,
+      "size": 10000
+    }
+  ]
+}
