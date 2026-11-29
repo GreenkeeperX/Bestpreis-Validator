@@ -162,4 +162,5 @@ class Tests(unittest.TestCase):
 
 
 if __name__=='__main__':
+    from test_import_session import Tests as ImportSessionTests
     unittest.main()

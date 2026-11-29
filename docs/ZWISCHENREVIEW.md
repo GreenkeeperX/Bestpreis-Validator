@@ -526,3 +526,13 @@ Der Unix-Socket-Backend-Guard lehnt unerlaubte Origin bzw. fehlende Authentifizi
 |---|---|---|---|---|
 | tools/test_web_proxy.py | 7de22e2 + Änderung | lokal reproduzierter Verbindungsabbruch, gezielte Regression und 20 Wiederholungen | R50 | lokal bestanden, CI offen |
 | AGENTS.md, ROADMAP.md | 7de22e2 + Änderung | Pre-Push-Vertrag, Blocker und Reihenfolge | R50 | dokumentiert |
+
+## R42 – persistente Importvorschau, sitzungsgebundener Bestätigungsschlüssel
+
+| Datei | Prüftiefe | Ergebnis |
+|---|---|---|
+| tools/import_journal.py, tools/web_import.py, tools/web_mutations.py | gezielter statischer Review und lokale HTTP-/DB-Regression | HMAC-SHA256 über zufälligen Vorschaukey mit serverseitigem sitzungsgebundenen CSRF-Token; nur Digest in DB; kein Schemawechsel. Alte rohe Keys und fremde Sitzungen können keine Vorschauseiten anwenden/überspringen/abbrechen. |
+| tools/test_import_session.py, tools/test_import_journal.py, tools/test_web_auth.py | lokale gezielte Regression | Fünf neue Tests, zwölf Journaltests, sechs vorhandene Authentifizierungstests; zentraler Cross-Session-Test dreimal zusätzlich bestanden. |
+| Rest | offen | Vollständige CI und reale Abnahme; R43 (bereits zugelassene laufende Requests bei Logout/Ablauf) bleibt offen. Explizite Abbruch-/Fortsetzungsaktion des angemeldeten einzelnen Eigentümers bleibt erlaubt. |
+
+R42: scoped lookup in der bestehenden DB-Transaktion, Plan-/Revisionsprüfung und atomare Journalfortschreibung bleiben erhalten. Kein Mehrbenutzer-Zugriffsschutz versprochen; Datenbestand bleibt ein Eigentümerbestand. Kein privates Material, keine neuen Abhängigkeiten oder Workflowänderungen.

@@ -321,7 +321,7 @@ def handle_imports(self,db,server_state,f,fields):
         if any(not re.fullmatch(r'0|[1-9][0-9]?',x) for x in picked):
             raise ValueError('invalid selection')
         with journal.transaction(db):
-            bid,notice,conflict=journal.apply(db,f.get('key',''),action,[int(x) for x in picked])
+            bid,notice,conflict=journal.apply(db,f.get('key',''),action,[int(x) for x in picked],scope=token)
             if bid is None:
                 body=esc(notice)
             elif journal.batch(db,bid)['status']=='open':

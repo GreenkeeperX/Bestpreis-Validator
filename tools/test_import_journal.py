@@ -65,7 +65,7 @@ class Tests(unittest.TestCase):
                     BEGIN SELECT RAISE(ABORT,'test'); END""")
             with self.assertRaises(sqlite3.IntegrityError):
                 with journal.transaction(db):
-                    journal.apply(db,k,'all',[])
+                    journal.apply(db,k,'all',[],scope=self.csrf)
             self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],0)
             self.assertEqual(journal.counts(db,1)['pending'],3)
         self.assertEqual(self.post('/commit',key=k)[0],200)
@@ -194,7 +194,7 @@ class Tests(unittest.TestCase):
                 before=list(db.iterdump())
                 with self.assertRaisesRegex(ValueError,'invalid import preview'):
                     with journal.transaction(db):
-                        journal.apply(db,k,'all',[])
+                        journal.apply(db,k,'all',[],scope=self.csrf)
                 self.assertEqual(list(db.iterdump()),before)
                 self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],0)
             self.assertEqual(inspect(db),2)  # transient damage, full backup still possible
@@ -218,9 +218,9 @@ class Tests(unittest.TestCase):
         k=self.preview()
         with closing(open_web_db(self.path)) as db:
             with journal.transaction(db):
-                self.assertFalse(journal.apply(db,k,'all',[])[2])
+                self.assertFalse(journal.apply(db,k,'all',[],scope=self.csrf)[2])
             with journal.transaction(db):
-                self.assertIsNone(journal.apply(db,k,'all',[])[0])
+                self.assertIsNone(journal.apply(db,k,'all',[],scope=self.csrf)[0])
             self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],3)
 
 if __name__=='__main__':

@@ -381,3 +381,11 @@ Nächster Implementierungsschritt: Stabilisierung der CI (R50): Korrektur der sp
 
 ### Repository-Hygiene (separate Freigabe)
 - [ ] Vor späterer Veröffentlichung/Migration Repository-Inhalte, Historie, Commitmetadaten, PR-/Actions-Metadaten und Artefakte auf unbeabsichtigte private Informationen prüfen; bereinigtes neues Repository erst nach expliziter Zustimmung übertragen und verifizieren. Keine Historienänderung oder Löschung ohne Freigabe. Konkrete Fundstellen nur privat führen.
+
+## 29.3b – R42: persistente Importvorschau (Fortschritt)
+
+- [x] R42: Bestätigungsschlüssel per HMAC an serverseitigen sitzungsgebundenen CSRF-Token binden; Datenbankschema und persistenter Importfortschritt unverändert. Alte rohe Vorschaukeys sowie fremde Sitzungen abweisen; bewusste Wiederaufnahme erzeugt neue Vorschau. Fünf neue lokale Regressionen, zwölf bestehende Journaltests und sechs Authentifizierungstests bestanden.
+- [ ] R42: vollständige CI-Matrix des Korrekturcommits und isolierte praktische Abnahme prüfen. Keine Aussage über bereits laufende Requests bei Logout; R43 separat.
+- [ ] R43: expliziten Lebenszyklus bereits zugelassener Requests bei Logout/Ablauf, Ressourcen-/Anmeldegrenzen und Fehlerpfade prüfen; deterministische Konkurrenztests vor Freigabe.
+- [x] V2a: Referenzmessung beider eigener Extraktoren auf identischen 15 synthetischen Fällen: V1 7 TP/0 FP/2 FN, V2 9 TP/0 FP/0 FN; keine Ausführungsfehler. Kein unabhängiger Holdout oder Live-Nachweis.
+- [ ] V2b: externe Extraktoren/Preistextparser auf denselben und zusätzlichen unabhängigen Fällen ausführen; zuerst Lizenz-/Abhängigkeits-/Versionsprüfung. V3 parallel gemäß V-Aufgaben.

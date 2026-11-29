@@ -1,5 +1,6 @@
 """Persistent local import batches. Data and journal progress commit together."""
 import hashlib
+import hmac
 import json
 import re
 import secrets
@@ -141,7 +142,17 @@ def hash_plan(owners):
     return hashlib.sha256(json.dumps(owners,ensure_ascii=True,separators=(',',':')).encode('ascii')).hexdigest()
 
 
-def preview(db,bid):
+def scoped_preview_key(key,scope):
+    # The database stores only a session-bound lookup digest. The session
+    # scope is supplied by the server, never by a request field.
+    if not isinstance(key,str) or not re.fullmatch(r'[A-Za-z0-9_-]{32}',key):
+        return None
+    if not isinstance(scope,str) or not re.fullmatch(r'[A-Za-z0-9_-]{43}',scope):
+        raise ValueError('invalid import preview scope')
+    return hmac.new(scope.encode('ascii'),b'bpv-import-preview-v1:'+key.encode('ascii'),hashlib.sha256).hexdigest()
+
+
+def preview(db,bid,*,scope):
     b=batch(db,bid)
     if b['status']!='open':
         raise ValueError('import not open')
@@ -150,15 +161,16 @@ def preview(db,bid):
     plan=plan_import(db,rows,target_of(b))
     key=secrets.token_urlsafe(24)
     db.execute('UPDATE import_batches SET preview_key=?,preview_hashes=? WHERE id=?',
-               (key,json.dumps([hash_plan(o) for o in plan]),bid))
+               (scoped_preview_key(key,scope),json.dumps([hash_plan(o) for o in plan]),bid))
     return b,rows,plan,key,counts(db,bid)
 
 
-def apply(db,key,action,picked):
+def apply(db,key,action,picked,*,scope):
     """Caller owns transaction. Return (batch id, notice, conflict).
     A stale selected row never mutates wishes or progress.
     """
-    b=db.execute("SELECT * FROM import_batches WHERE preview_key=? AND status='open'",(key,)).fetchone()
+    lookup=scoped_preview_key(key,scope)
+    b=db.execute("SELECT * FROM import_batches WHERE preview_key=? AND status='open'",(lookup,)).fetchone()
     if b is None:
         return None,'Vorschau abgelaufen oder bereits verwendet',True
     bid=b['id']

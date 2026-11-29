@@ -35,7 +35,7 @@ def import_form(token, wish=None):
 
 
 def preview_page(db,bid,token,notice=''):
-    b,page_rows,planned,key,c=journal.preview(db,bid)
+    b,page_rows,planned,key,c=journal.preview(db,bid,scope=token)
     target=journal.target_of(b)
     offset=b['offset']
     stats=b
