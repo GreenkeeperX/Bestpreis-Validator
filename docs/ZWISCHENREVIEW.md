@@ -555,3 +555,9 @@ Freigabe ist der Zeitpunkt der erneuten Sitzungssuche unter dem Auth-Lock, nicht
 | tools/test_web_auth.py | Drei neue deterministische Tests: volle Kapazität ohne Verifier-Aufruf/Versuchsverbrauch; konkurrierende Prüfung und Lockfreigabe bei Verifier-Fehler; Challenge-Grenze ohne Verdrängung und Ablauf. Alter Code scheitert am neuen Kapazitätstest (401 statt 429); korrigierter Code lokal grün. |
 
 Keine Erhöhung oder Umgehung der bestehenden Limits. Globaler Schutz kann legitime Neuanmeldung weiterhin verzögern; keine behauptete Lösung des Netzwerk-DoS-Problems. Langsame Clients, Netzwerkisolation, bereits zugelassene Aktionen, tatsächlich gemessener Ressourcenverbrauch und R45 offen. R43a-CI vollständig bestanden; neue CI offen.
+
+## R43b.2a – begrenzte POST-Datenübertragung
+
+tools/web_http.py: bisher rfile.read(n) mit Socket-Inaktivitätstimeout; fortlaufend eintreffende Teilmengen können die Gesamtlesedauer verlängern. Neue read_body-Methode nutzt monotone Gesamtfrist (30 s), read1 in maximal 64 KiB Blöcken und je Leseoperation das Minimum aus bisherigem Socket-Timeout und verbleibendem Budget. Nach Fristablauf/Timeout 408, Verbindung schließen, vor Formulardekodierung/Fachfreigabe; vorherigen Timeout im finally wiederherstellen. EOF und bestehende Größenlimits bleiben unverändert. Kein Eingriff in TLS-Handshake, Header-Lesen, Download oder laufende Fachaktion. Keine Behauptung vollständigen DoS-Schutzes.
+
+tools/test_web_auth.py: vier lokale Testmethoden für fragmentierten Body, monotone Gesamtfrist trotz Datenfortschritt, Timeout/EOF und HTTP-408 vor DB-Zugriff mit anschließend gültigem Request. Zeitverlauf deterministisch simuliert, kein realer 30-Sekunden-Netzlasttest. Lokale Teilregression bestanden; CI und praktische TLS-/Proxy-/Uploadabnahme offen. 30 Sekunden als vorläufige Grenze gewählt; Zielsystemmessung und langsame legitime Uploads beachten.

@@ -8,10 +8,11 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 from urllib.parse import urlencode
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from web_auth import Auth, AuthError, make_verifier, write_verifier, load_verifier, ATTEMPTS, IDLE, ABSOLUTE, MAX_CHALLENGES, MAX_SESSIONS
 from web_preview import make_server,open_web_db
+from web_http import BODY_DEADLINE, FormRequestError, LocalHTTPHandler
 
 
 class Tests(unittest.TestCase):
@@ -226,6 +227,15 @@ class Tests(unittest.TestCase):
         self.assertIsNotNone(auth.challenge_csrf(auth.challenge()[0]))
         self.assertFalse(auth.attempts)
 
+    def test_body_deadline_rejects_before_database_and_recovers(self):
+        cookie,csrf=self.login()
+        fields={'csrf':csrf,'title':'Synthetic','intent':'want','research':'idea'}
+        with patch('web_http.monotonic',side_effect=[0,0,BODY_DEADLINE]),patch('web_post.open_web_db',side_effect=AssertionError('expired body must not reach database')):
+            self.assertEqual(self.request('POST','/add',fields,cookie)[0],408)
+        with closing(open_web_db(self.path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM wishes').fetchone()[0],0)
+        self.assertEqual(self.request('POST','/add',fields,cookie)[0],303)
+
     def test_private_verifier_file(self):
         path=self.path.with_name('verifier.json')
         write_verifier(path,self.verifier)
@@ -240,6 +250,49 @@ class Tests(unittest.TestCase):
         path.chmod(0o644)
         with self.assertRaises(ValueError):
             load_verifier(path)
+
+
+class BodyDeadlineTests(unittest.TestCase):
+    def handler(self):
+        handler=object.__new__(LocalHTTPHandler)
+        handler.connection=Mock()
+        handler.connection.gettimeout.return_value=10
+        handler.rfile=Mock()
+        handler.close_connection=False
+        return handler
+
+    def test_fragmented_body_and_timeout_restoration(self):
+        handler=self.handler()
+        handler.rfile.read1.side_effect=[b'ab',b'cd']
+        with patch('web_http.monotonic',side_effect=[0,0,1,1,2]):
+            self.assertEqual(handler.read_body(4),b'abcd')
+        self.assertEqual([c.args[0] for c in handler.rfile.read1.call_args_list],[4,2])
+        handler.connection.settimeout.assert_called_with(10)
+        self.assertFalse(handler.close_connection)
+
+    def test_trickle_cannot_extend_total_deadline(self):
+        handler=self.handler()
+        handler.rfile.read1.return_value=b'x'
+        with patch('web_http.monotonic',side_effect=[0,0,BODY_DEADLINE-1,BODY_DEADLINE-1,BODY_DEADLINE]):
+            with self.assertRaises(FormRequestError) as error:
+                handler.read_body(3)
+        self.assertEqual(error.exception.status,408)
+        self.assertTrue(handler.close_connection)
+        self.assertEqual(handler.rfile.read1.call_count,2)
+        self.assertEqual([c.args[0] for c in handler.connection.settimeout.call_args_list],[10,1,10])
+
+    def test_idle_timeout_and_eof(self):
+        handler=self.handler()
+        handler.rfile.read1.side_effect=TimeoutError
+        with self.assertRaises(FormRequestError) as error:
+            handler.read_body(4)
+        self.assertEqual(error.exception.status,408)
+        self.assertTrue(handler.close_connection)
+        handler.connection.settimeout.assert_called_with(10)
+        handler=self.handler()
+        handler.rfile.read1.side_effect=[b'a',b'']
+        self.assertEqual(handler.read_body(4),b'a')
+        handler.connection.settimeout.assert_called_with(10)
 
 
 if __name__=='__main__':

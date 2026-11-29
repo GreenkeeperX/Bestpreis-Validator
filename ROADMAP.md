@@ -408,3 +408,11 @@ Nächster Implementierungsschritt: Stabilisierung der CI (R50): Korrektur der sp
 - [x] V3b.1: rein lokaler Variantenkandidaten-Prototyp mit prüfsummennormalisierter GTIN, kanonischer Marke/MPN, Packungsmenge, schema-gebundenen Merkmalen; harte Konflikte vor positiven Signalen; candidate/unknown/conflict, keine automatische Bestätigung. Sechs neue Testmethoden lokal bestanden.
 - [ ] V3b.2: Herkunft und kanonische Normalisierung der Merkmale, unabhängige gelabelte Holdouts, Vergleich der Kandidaten mit Catalog Forge/product-matcher/CommerceLens/Dedupe und RapidFuzz, getrennte Produktfamilien-/Variantenidentität und explizite UI-Freigabe. Keine Live-Zuordnung oder automatische Datenänderung durch den Prototyp.
 - [ ] V2b: externe Extraktoren nach weiter bestehendem Installationsblocker prüfen; keine unvollständige Bibliothekskopie als Vergleich ausgeben.
+
+## R43b.2a – POST-Übertragungsfrist; V3b.2a – CommerceLens
+
+- [x] R43b.1/V3b.1: alle sieben CI-Läufe von a9171d0b507bbcdcab0c6bf95bc99eb3fe835133 erfolgreich.
+- [x] R43b.2a: POST-Body in begrenzten Blöcken lesen, zusätzlich zur bisherigen Inaktivitätsgrenze eine monotone Gesamtfrist von 30 Sekunden ab Beginn des Body-Lesens durchsetzen; bei Fristablauf/Lesetimeout HTTP 408 und Verbindung schließen, kein Fachdispatch. Vier neue lokale Testmethoden bestanden. Bestehende Body-Größenlimits beibehalten.
+- [ ] R43b.2a: neue CI prüfen und reale Last-/Uploadmessungen einschließlich TLS/Proxy; 30-Sekunden-Budget auf Zielsystem prüfen. Frist erfasst weder Header/TLS-Handshake noch bereits freigegebene Fachaktionen. R43b.2b: verbleibende Verbindungs-/Headerressourcen, globale Anmeldesperre und abgelaufene Vorschauobjekte prüfen. R45 bleibt offen.
+- [x] V3b.2a: CommerceLens-Identität, Paarvergleich und Evaluierung statisch vertieft. Nützliche Ideen: strukturierte Konfliktgründe, Top-k-Kandidaten, Fehlzuordnungs-/Kalibrierungsbericht. Keine transitive automatische Zusammenführung über bloße Ähnlichkeitskanten; harte Konflikte vor Score und bei Gruppenbildung erhalten.
+- [ ] V3b.2b: unabhängige Testfälle für Normalisierung, A-B-C-Konfliktketten, unvollständige Merkmale, Schwellenabsenkung und unterschiedliche Währungen; gleiche Evidenz für externe Matcher, separate Holdouts, keine automatische Zusammenführung. V2b-Installationsblocker und Dedupe-Prüfung offen.

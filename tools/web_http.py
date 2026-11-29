@@ -8,6 +8,7 @@ from pathlib import Path
 import secrets
 import ssl
 import threading
+from time import monotonic
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -19,6 +20,8 @@ MAX_BODY = 262144
 MAX_QUERY_FIELDS = 256
 MAX_CONNECTIONS = 16
 MAX_IMPORT_BODY = 3100000
+BODY_DEADLINE = 30
+BODY_CHUNK = 65536
 
 
 class FormRequestError(ValueError):
@@ -219,6 +222,31 @@ class LocalHTTPHandler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control','no-store')
         self.end_headers()
 
+    def read_body(self,n):
+        """Bound total body reception, not just inactivity between reads."""
+        deadline=monotonic()+BODY_DEADLINE
+        original_timeout=self.connection.gettimeout()
+        raw=bytearray()
+        try:
+            while len(raw)<n:
+                remaining=deadline-monotonic()
+                if remaining<=0:
+                    raise TimeoutError
+                self.connection.settimeout(min(original_timeout,remaining)
+                                           if original_timeout is not None else remaining)
+                chunk=self.rfile.read1(min(BODY_CHUNK,n-len(raw)))
+                if monotonic()>=deadline:
+                    raise TimeoutError
+                if not chunk:
+                    break
+                raw.extend(chunk)
+        except TimeoutError:
+            self.close_connection=True
+            raise FormRequestError('Zeitlimit für Anfrage überschritten',408) from None
+        finally:
+            self.connection.settimeout(original_timeout)
+        return bytes(raw)
+
     def read_post_form(self,token,*,package_limit):
         """Return decoded scalar/multivalue fields only after CSRF validation."""
         if self.headers.get_all('Transfer-Encoding') or len(self.headers.get_all('Content-Length',[]))!=1:
@@ -227,7 +255,7 @@ class LocalHTTPHandler(BaseHTTPRequestHandler):
         limit=4096 if self.path in ('/login','/logout') else package_limit if self.path=='/package-preview' else MAX_IMPORT_BODY if self.path in ('/preview','/preview-file') else MAX_BODY
         if not 0<n<=limit:
             raise FormRequestError('Ungültige Anfrage oder Größenlimit',400)
-        raw=self.rfile.read(n)
+        raw=self.read_body(n)
         if len(raw)!=n:
             raise FormRequestError('Unvollständige Anfrage',400)
         kind=self.headers.get_content_type()
