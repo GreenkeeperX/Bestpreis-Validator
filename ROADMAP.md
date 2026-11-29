@@ -425,3 +425,11 @@ Nächster Implementierungsschritt: Stabilisierung der CI (R50): Korrektur der sp
 - [ ] R45: atomare Verifier-Publikation, Passwortwechsel und Wiederherstellung einschließlich Fehler- und Konkurrenzfällen; bestehende Befunde bleiben gültig.
 - [ ] V3b.2b: statische Prüfung der Merkmalsnormalisierung von product-matcher und synthetischer Nachweis der A–B–C-Konfliktkette erfolgt. Gruppenweite Konfliktsperre, normalisierte Merkmale mit Herkunft und unabhängiger Holdout noch offen.
 - [ ] V2b: extruct und price-parser praktisch vergleichen; Paketbeschaffung in der aktuellen isolierten Umgebung weiterhin blockiert. Keine externe Laufzeitmessung behauptet.
+
+### R43b.2b.2 / V3b.2b.1 – nächste Teilprüfung
+
+- [x] CI von 47b7a53: alle sieben Läufe erfolgreich; R43b.2b.1 im isolierten CI-Umfang bestätigt.
+- [x] R43b.2b.2: isolierter Loopback-Nachweis der Header-Gesamtfristlücke; TLS-Handshake-Gesamtfrist und Erholung der Challenge-/Anmeldegrenzen unter kontrollierten Bedingungen geprüft.
+- [ ] R43b.2b.3: Header-Gesamtfrist ohne Änderung des Standardparsers abschließen und mit vollständiger Transport-/Offline-Regression absichern. Lokaler Prototyp existiert, noch nicht veröffentlicht. Legitime parallele Anfragen, Proxy-Last, Downloads und Zielsystem-Ressourcenmessung bleiben offen. Keine Erhöhung der Anmeldegrenzen oder behaupteter DoS-Schutz.
+- [x] V3b.2b.1: begrenzte gruppenweite Offline-Konfliktprüfung mit vollständigem Paarbericht; Konflikt vor unbekannt vor Kandidat; fünf neue Testmethoden lokal bestanden. Kein automatisches Merge.
+- [ ] V3b.2b.1: CI des Gruppenprototyps prüfen; Normalisierung mit Herkunft, unabhängige Holdouts, externe Vergleichsläufe, produktive Zuordnung und manuelle Freigabe bleiben offen.

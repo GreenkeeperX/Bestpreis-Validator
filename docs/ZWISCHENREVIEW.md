@@ -577,3 +577,11 @@ Basis 666d69b: abgelaufene flüchtige Vorschauobjekte blieben ohne erneute passe
 | tools/test_web_auth.py | Einbindung in vorhandenen CI-Testeinstieg |
 
 Lokale Regressionen bestanden; vollständige lokale Offline-Matrix nicht verfügbar. R43b.2b bleibt offen für Last-/Ressourcen-/Transportprüfungen. R45 nicht als erledigt markieren. Alle bisherigen Review-Befunde bleiben erhalten; Aufgabenstatus ausschließlich in ROADMAP.md.
+
+### R43b.2b.2 – verbleibende Transport- und Anmelderessourcen
+
+Basis 47b7a53; alle sieben CI-Läufe erfolgreich. tools/web_http.py und tools/web_preview.py: der Handler begrenzt die Inaktivität, aber nicht die Gesamtdauer des Header-Empfangs. Isolierter Loopback-Test mit einem Worker: nach 12,50 s fortschreitender unvollständiger Headerübertragung weiterhin belegt; zweite Anfrage 503, nach Abschluss erste Anfrage 200, Slot anschließend wieder verfügbar. R43b.2b bleibt offen. Der direkte TLS-Handshake endete im gesonderten fragmentierten Loopback-Test nach 10,00 s trotz Fortschritt; nachfolgender zertifikatsgeprüfter HTTPS-Aufruf 200. Das ist keine Aussage zur TLS-Terminierung des nginx-Produktionsbetriebs. tools/web_auth.py: kontrollierte Uhr bestätigt Challenge-Kapazität ohne Verdrängung, Ablauf sowie Wiederzugang nach Ende des globalen Anmeldebudgets. Globaler Anmeldestopp bleibt ein Verfügbarkeitskompromiss. Keine Abschwächung der Schutzgrenzen.
+
+Ein lokaler, noch nicht in Git übernommener Header-Fristprototyp erhält Standardparser und gemeinsamen Lesepuffer, beschränkt Blockierzeit nur während der Header-Lektüre und lässt Body-/Fachaktionsgrenzen unabhängig. Vollständige HTTP-/Auth-/TLS-/Proxy-Matrix vor Veröffentlichung erforderlich; insbesondere parallele Worker-Freigabe und Grenzfälle überprüfen.
+
+tools/offer_validation.py: V3b.2b.1, Offline-Gruppenprüfung aller Paare mit harten Konflikten und nachvollziehbaren Paarindizes. Begrenzung auf 2–32 Einträge, maximal 496 Paarprüfungen. Kein neuer produktiver Aufrufer, keine Datenänderung; fünf zusätzliche Methoden lokal bestanden. Unbekannte Evidenz bleibt unbekannt, keine Score-basierte automatische Freigabe. Keine Änderung an bisherigen Befunden.
