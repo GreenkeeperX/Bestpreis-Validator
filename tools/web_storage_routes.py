@@ -20,7 +20,7 @@ def handle_package(self,state,f):
     if not package_lock.acquire(blocking=False):
         return self.reply('Andere Paketaktion läuft bereits.',409)
     try:
-        if staged_package and staged_package['deadline']<time.monotonic():
+        if staged_package and staged_package['deadline']<=time.monotonic():
             staged_package.clear()
         if self.path=='/package-export':
             with closing(open_web_db(path)) as db:
@@ -54,8 +54,8 @@ def handle_package(self,state,f):
                 body+=f'<p>{esc(table)}: {len(rows)}</p>'
             hidden=f'<input type="hidden" name="csrf" value="{token}"><input type="hidden" name="key" value="{key}">'
             return self.reply(body+f'<form method="post" action="/package-confirm">{hidden}<button>Neue Wiederherstellungskopie erstellen</button></form><form method="post" action="/package-cancel">{hidden}<button>Abbrechen</button></form>')
-        if not staged_package or staged_package['deadline']<time.monotonic() or not secrets.compare_digest(f.get('key','').encode('utf-8'),staged_package['key'].encode('ascii')):
-            if staged_package and staged_package['deadline']<time.monotonic():
+        if not staged_package or staged_package['deadline']<=time.monotonic() or not secrets.compare_digest(f.get('key','').encode('utf-8'),staged_package['key'].encode('ascii')):
+            if staged_package and staged_package['deadline']<=time.monotonic():
                 staged_package.clear()
             return self.reply('Paketvorschau abgelaufen oder bereits verwendet.',409)
         data=staged_package['data']

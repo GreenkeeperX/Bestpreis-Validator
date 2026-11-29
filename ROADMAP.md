@@ -416,3 +416,12 @@ Nächster Implementierungsschritt: Stabilisierung der CI (R50): Korrektur der sp
 - [ ] R43b.2a: neue CI prüfen und reale Last-/Uploadmessungen einschließlich TLS/Proxy; 30-Sekunden-Budget auf Zielsystem prüfen. Frist erfasst weder Header/TLS-Handshake noch bereits freigegebene Fachaktionen. R43b.2b: verbleibende Verbindungs-/Headerressourcen, globale Anmeldesperre und abgelaufene Vorschauobjekte prüfen. R45 bleibt offen.
 - [x] V3b.2a: CommerceLens-Identität, Paarvergleich und Evaluierung statisch vertieft. Nützliche Ideen: strukturierte Konfliktgründe, Top-k-Kandidaten, Fehlzuordnungs-/Kalibrierungsbericht. Keine transitive automatische Zusammenführung über bloße Ähnlichkeitskanten; harte Konflikte vor Score und bei Gruppenbildung erhalten.
 - [ ] V3b.2b: unabhängige Testfälle für Normalisierung, A-B-C-Konfliktketten, unvollständige Merkmale, Schwellenabsenkung und unterschiedliche Währungen; gleiche Evidenz für externe Matcher, separate Holdouts, keine automatische Zusammenführung. V2b-Installationsblocker und Dedupe-Prüfung offen.
+
+### R43b.2b.1 / V3b.2b – Zwischenstand 29.11.2026
+
+- [x] R43b.2b.1: Ablaufbereinigung flüchtiger Paket-/Organisationsvorschauen und Auth-Zustände im vorhandenen Serverzyklus; belegte Locks überspringen, Fristgrenze einschließlich Gleichheit. Neun neue Regressionen lokal bestanden; keine zusätzliche Hintergrundarbeit oder Schemaänderung.
+- [x] CI der Basis 666d69b: alle sieben Läufe erfolgreich.
+- [ ] R43b.2b: CI der Korrektur prüfen; verbleibende Verfügbarkeitsprüfungen (langsame Header/TLS, Challenge-Verfügbarkeit, legitime parallele Last und Downloads) sowie Ressourcenmessung abschließen. Best-effort-Bereinigung ist keine harte Speichergrenze.
+- [ ] R45: atomare Verifier-Publikation, Passwortwechsel und Wiederherstellung einschließlich Fehler- und Konkurrenzfällen; bestehende Befunde bleiben gültig.
+- [ ] V3b.2b: statische Prüfung der Merkmalsnormalisierung von product-matcher und synthetischer Nachweis der A–B–C-Konfliktkette erfolgt. Gruppenweite Konfliktsperre, normalisierte Merkmale mit Herkunft und unabhängiger Holdout noch offen.
+- [ ] V2b: extruct und price-parser praktisch vergleichen; Paketbeschaffung in der aktuellen isolierten Umgebung weiterhin blockiert. Keine externe Laufzeitmessung behauptet.

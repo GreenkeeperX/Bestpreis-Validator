@@ -362,3 +362,23 @@ R43b.1: neuer Kapazitätstest am alten Code erwartungsgemäß fehlgeschlagen (40
 ## R43b.2a – lokale Teilregression
 
 Basis a9171d0b507bbcdcab0c6bf95bc99eb3fe835133; alle sieben CI-Läufe erfolgreich. Vorhandene rekonstruierte Laufzeitkopie, relevante Ausgangs-Blobs web_http.py (123e9f9503d98d22ec122a67545212710d5bac92), test_web_auth.py (4248aa0d41d9d864ae795141e452100351e0be3d) gegen Git-SHAs geprüft. Python-Syntaxprüfung compileall bestanden. 22 Auth-/Sitzungs-/Fristtests (vier neue Methoden), 12 Importjournaltests, fünf JS-Tests erfolgreich. Zusätzlich ein HTTP-Fristtest und zwölf Wiederholungen der drei isolierten Fristtests erfolgreich. 47 Python-Testausführungen und fünf JS-Testausführungen inklusive dieser Wiederholungen (weitere Zwischenläufe nicht mitgezählt). Journaltests auf identischem Anwendungscode vor Ergänzung der vierten Testmethode. Die vollständige lokale Testmatrix bleibt nicht verfügbar; test_web_preview.py lokal nur Original-Fixture-Methoden. Zeitablauf per kontrollierter Uhr simuliert, kein realer Lasttest. Zwei geänderte Python-Blobs vor Push mit lokal getesteten SHA-Werten abgeglichen. Keine Workflowänderung oder neue Abhängigkeit; neue CI offen.
+
+### R43b.2b.1 – lokale Verifikation 29.11.2026
+
+Basis 666d69b380ef087931d4117b24f183a118f72847. GitHub Actions: sieben Baseline-Läufe erfolgreich (46210635832, 46210631649, 46210635857, 46210631663, 46210635847, 46210631703, 46210631621). Laufzeitcode aus Container-Artefakt 15289543068 rekonstruiert; Archiv-SHA256 52d5d3dcc04252874226324e75170f838f0ca54682f3652461da943c3187990c und enthaltene SHA256SUMS geprüft. Originale betroffene Quellen sowie Auth-/Import-/TLS-/Proxy-Testdateien mit Git-Blob-SHAs abgeglichen.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Drei Altcode-Regressionen zur fehlenden Ablaufbereinigung | Fehler reproduziert |
+| Neue TransientExpiryTests | 9/9 |
+| Wiederholung der neuen Suite | 20/20 Läufe (180 Testausführungen) |
+| Vollständiger vorhandener Auth-Einstieg einschließlich neuer Tests | 31/31 |
+| Import-Sitzungstests separat | 9/9 |
+| TLS / Unix-Socket | 3/3 bzw. 3/3 |
+| offer_validation | 11/11 |
+| Browserexport (Node) | 5/5 |
+| Python compileall | erfolgreich |
+
+Python 3.13.5, Node 22.16.0. Sieben geänderte Code-/Test-Blobs entsprechen exakt den lokal geprüften Git-Blob-SHAs. Kein vollständiger lokaler Checkout (DNS-Zugriff auf GitHub gescheitert), weitere Originaltests/Fixtures und Python 3.12 fehlen; Docker/actionlint/shellcheck nicht verfügbar. Daher bewusst begrenzte, lokal regressionsgeprüfte Korrektur ohne Workflow-/Produktionskonfigurationsänderung; vollständige CI als verbleibendes Gate. Keine reale Last- oder RSS-Messung. CI der neuen Änderung zum Zeitpunkt der Dokumentation noch nicht verifiziert.
+
+V3: synthetische Einzelpaarprüfung mit identischer Marke/MPN, A=55, B ohne Größenmerkmal, C=65: A–B und B–C Kandidaten, A–C Konflikt. Kein Gruppenalgorithmus, kein unabhängiger Holdout und kein externer Laufzeitvergleich. V2: extruct und price-parser nicht installiert; erneuter Beschaffungsversuch für price-parser 0.5.1 ohne verfügbare Distribution in der isolierten Umgebung.

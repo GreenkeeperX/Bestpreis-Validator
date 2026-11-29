@@ -152,8 +152,11 @@ def make_server(path,port=0,*,max_connections=MAX_CONNECTIONS,verifier=None,tls_
             return self.guarded(lambda: handle_post(self,state))
 
     if proxy_socket is not None:
-        return PrivateUnixHTTPServer(proxy_socket,Handler,public_origin=public_origin,max_connections=max_connections)
-    return BoundedHTTPServer(('127.0.0.1',port),Handler,max_connections=max_connections,tls_context=tls_context)
+        server=PrivateUnixHTTPServer(proxy_socket,Handler,public_origin=public_origin,max_connections=max_connections)
+    else:
+        server=BoundedHTTPServer(('127.0.0.1',port),Handler,max_connections=max_connections,tls_context=tls_context)
+    server.maintenance=auth.maintenance if auth is not None else state.prune_expired
+    return server
 
 
 def make_tls_context(cert,key):

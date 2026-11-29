@@ -38,7 +38,13 @@ class BoundedHTTPServer(ThreadingHTTPServer):
         self.slots=threading.BoundedSemaphore(max_connections)
         self.tls_context=tls_context
         self.public_origin=None
+        self.maintenance=None
         super().__init__(address,handler)
+
+    def service_actions(self):
+        super().service_actions()
+        if self.maintenance is not None:
+            self.maintenance()
 
     def process_request(self,request,client_address):
         if not self.slots.acquire(blocking=False):

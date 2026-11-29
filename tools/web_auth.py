@@ -126,6 +126,19 @@ class Auth:
         while self.attempts and now-self.attempts[0]>=WINDOW:
             self.attempts.popleft()
 
+    def maintenance(self):
+        # The accept loop must not wait for authentication or preview work.
+        if not self.lock.acquire(blocking=False):
+            return
+        try:
+            now=self.clock()
+            self.prune(now)
+            states=[state for _,_,state in self.sessions.values()]
+        finally:
+            self.lock.release()
+        for state in states:
+            state.prune_expired(now)
+
     def session(self,key):
         with self.lock:
             now=self.clock()

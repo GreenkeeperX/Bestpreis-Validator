@@ -561,3 +561,19 @@ Keine Erhöhung oder Umgehung der bestehenden Limits. Globaler Schutz kann legit
 tools/web_http.py: bisher rfile.read(n) mit Socket-Inaktivitätstimeout; fortlaufend eintreffende Teilmengen können die Gesamtlesedauer verlängern. Neue read_body-Methode nutzt monotone Gesamtfrist (30 s), read1 in maximal 64 KiB Blöcken und je Leseoperation das Minimum aus bisherigem Socket-Timeout und verbleibendem Budget. Nach Fristablauf/Timeout 408, Verbindung schließen, vor Formulardekodierung/Fachfreigabe; vorherigen Timeout im finally wiederherstellen. EOF und bestehende Größenlimits bleiben unverändert. Kein Eingriff in TLS-Handshake, Header-Lesen, Download oder laufende Fachaktion. Keine Behauptung vollständigen DoS-Schutzes.
 
 tools/test_web_auth.py: vier lokale Testmethoden für fragmentierten Body, monotone Gesamtfrist trotz Datenfortschritt, Timeout/EOF und HTTP-408 vor DB-Zugriff mit anschließend gültigem Request. Zeitverlauf deterministisch simuliert, kein realer 30-Sekunden-Netzlasttest. Lokale Teilregression bestanden; CI und praktische TLS-/Proxy-/Uploadabnahme offen. 30 Sekunden als vorläufige Grenze gewählt; Zielsystemmessung und langsame legitime Uploads beachten.
+
+### Ergänzung R43b.2b.1 (29.11.2026)
+
+Basis 666d69b: abgelaufene flüchtige Vorschauobjekte blieben ohne erneute passende Aktion referenziert. Drei Regressionen am Altcode reproduziert. Bereinigung jetzt im vorhandenen service_actions-Zyklus (auch ohne Anfragen); kein zusätzlicher Thread. Auth-Lock wird nicht blockierend erworben und vor Vorschau-Locks freigegeben; belegte Vorschau-Locks werden übersprungen. Keine Verlängerung von Sitzungen, keine Änderung von Auth-Limits. Paket-/Organisationsfrist bei Gleichheit abgelaufen. Bereits zugelassene Aktionen werden nicht unterbrochen. Bereinigung ist best effort; bei belegtem Lock, verzögertem Serverzyklus oder laufender Aktion keine harte Freigabefrist. Physischer RSS-Rückgang nicht gemessen.
+
+| Datei | Prüfgegenstand / Ergebnis |
+|---|---|
+| tools/web_state.py | Nichtblockierende, fristgenaue Vorschau-Bereinigung |
+| tools/web_auth.py | Challenge-/Sitzungsbereinigung ohne Sliding-Refresh, keine Lock-Verschachtelung |
+| tools/web_http.py | Einbindung in bestehenden Serverzyklus |
+| tools/web_preview.py | Einbindung für ungeschützte Vorschau, Auth/TLS und Unix-Socket |
+| tools/web_storage_routes.py | Einheitliche Ablaufgrenze |
+| tools/test_transient_expiry.py | Neun Regressionen einschließlich Konkurrenz, Idle-Server, Frist und Transportvarianten |
+| tools/test_web_auth.py | Einbindung in vorhandenen CI-Testeinstieg |
+
+Lokale Regressionen bestanden; vollständige lokale Offline-Matrix nicht verfügbar. R43b.2b bleibt offen für Last-/Ressourcen-/Transportprüfungen. R45 nicht als erledigt markieren. Alle bisherigen Review-Befunde bleiben erhalten; Aufgabenstatus ausschließlich in ROADMAP.md.
