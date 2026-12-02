@@ -1,8 +1,8 @@
 "use strict";
 /* Reiter Einstellungen: Sicherung und Export, Legende, Neuigkeiten */
 async function einstellungenZeichnen() {
-  let sich = {sicherungen: [], keep: 14};
-  try { sich = await api("/api/sicherungen"); } catch (e) { fehler("Sicherungen")(e); }
+  let sich = {sicherungen: [], keep: 14}, anm = {aktiv: false};
+  try { [sich, anm] = await Promise.all([api("/api/sicherungen"), api("/api/anmeldung")]); } catch (e) { fehler("Sicherungen")(e); }
   if (S.view !== "einstellungen") return;
   const last = sich.sicherungen[0];
   const ageDays = last ? Math.floor((Date.now() - new Date(last.name.replace(/^kaufzentrale-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2}).*/, "$1-$2-$3T$4:$5:$6"))) / 864e5) : null;
@@ -13,6 +13,7 @@ async function einstellungenZeichnen() {
       ${sich.sicherungen.length ? `<table style="margin-top:8px"><tbody>${sich.sicherungen.map((b) => `<tr><td><a href="/api/sicherung/${esc(b.name)}">${esc(b.name)}</a></td><td class="r">${(b.bytes / 1024).toFixed(0)} KB</td></tr>`).join("")}</tbody></table>` : ""}
       <p class="hint">Wiederherstellen: Container stoppen, die gewünschte Datei als <code>kaufzentrale.db</code> in den Datenordner legen, starten (siehe README).</p>
     </details>
+    ${anm.aktiv ? anmeldungKarte() : ""}
     <details class="card grp" open><summary><b>Farben und Zeichen</b></summary>${legendeHtml()}</details>
     <details class="card grp"><summary><b>Was ist neu?</b> <span class="muted">Version ${esc(S.stand.version)}</span></summary>
       <ul>${S.stand.neuigkeiten.map(([ver, d, t]) => `<li><b>${esc(ver)}</b> <span class="muted">${esc(day(d))}</span>: ${esc(t)}</li>`).join("")}</ul></details>`;

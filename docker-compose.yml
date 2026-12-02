@@ -17,6 +17,10 @@ services:
     # Namen im eigenen Netz (.home.arpa, .local, .lan, .internal) gelten ohne Eintrag
     # environment:
     #   ALLOWED_HOSTS: "kauf.beispiel.de"
+    # Passwort vergessen: einmal mit dieser Zeile starten, neues Passwort festlegen, Zeile wieder entfernen
+    #   ANMELDUNG_ZURUECKSETZEN: "1"
+    # Nur wenn ein Reverse-Proxy die Anmeldung übernimmt
+    #   ANMELDUNG: "aus"
     volumes:
       - kaufzentrale-daten:/data
     labels:

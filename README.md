@@ -57,14 +57,25 @@ Tests:
 
     python3 -m unittest tests.test_all
 
-### Adresse und Zugriff
+### Anmeldung, Adresse und Zugriff
 
-Es gibt keine Anmeldung. Die Kaufzentrale gehört ins Heimnetz und nicht offen ins Internet. Gegen DNS-Rebinding
+Beim ersten Aufruf legst du ein Passwort fest (mindestens 8 Zeichen). Jeder Browser bleibt danach 30 Tage nach der
+letzten Nutzung angemeldet. Unter *Einstellungen* lässt sich das Passwort ändern; dabei werden alle anderen Geräte
+abgemeldet. Nach 5 Fehlversuchen von einer Adresse wartet die Anmeldung erst eine Minute, dann jeweils doppelt so lang.
+
+Das Passwort liegt nur als scrypt-Hash in der Datenbank. Ohne HTTPS geht es im Heimnetz unverschlüsselt über die
+Leitung. HTTPS liefert ein Reverse-Proxy davor; hinter ihm (Kopf `X-Forwarded-Proto: https`) setzt die Kaufzentrale
+das Cookie nur noch für HTTPS.
+
+Passwort vergessen: Container stoppen, `ANMELDUNG_ZURUECKSETZEN=1` setzen, starten, neues Passwort festlegen und die
+Variable wieder entfernen. Die Daten bleiben erhalten. Wer die Anmeldung schon im Reverse-Proxy regelt, kann die
+eigene mit `ANMELDUNG=aus` abschalten.
+
+Die Kaufzentrale gehört ins Heimnetz (von unterwegs per VPN) und nicht offen ins Internet. Gegen DNS-Rebinding
 nimmt der Server nur Anfragen an IP-Adressen, Namen ohne Punkt und Namen im eigenen Netz (`.home.arpa`, `.local`,
-`.lan`, `.internal`) an. Wer über eine eigene Domain zugreift (etwa hinter einem Reverse-Proxy mit Anmeldung), trägt
-sie in `ALLOWED_HOSTS` ein, mehrere mit Komma; `.beispiel.de` gilt für alle Namen darunter.
-
-Schreibende Anfragen nimmt der Server nur von der eigenen Seite an (Origin und Sec-Fetch-Site).
+`.lan`, `.internal`) an. Wer über eine eigene Domain zugreift, trägt sie in `ALLOWED_HOSTS` ein, mehrere mit Komma;
+`.beispiel.de` gilt für alle Namen darunter. Schreibende Anfragen nimmt der Server nur von der eigenen Seite an
+(Origin und Sec-Fetch-Site).
 
 ### Daten und Sicherung
 
