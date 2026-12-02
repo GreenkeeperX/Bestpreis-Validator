@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaufzentrale</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<script>try{var t=localStorage.getItem("kz.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1><a href="#liste"><span class="brand">Kauf</span>zentrale</a></h1>
+    <div class="meta" id="meta"></div>
+    <button id="helpBtn" data-act="legende" data-tip="Farben und Zeichen erklärt">?</button>
+    <div class="thm"><button id="thmBtn" data-act="thm" aria-haspopup="true" aria-expanded="false" data-tip="Ansicht: System, hell oder dunkel"></button><div class="thm-m" id="thmMenu" role="menu" hidden></div></div>
+  </header>
+  <nav id="nav"></nav>
+  <main id="main"><p class="hint">Lädt …</p></main>
+</div>
+<div id="tip" role="tooltip" hidden></div>
+<div id="hc" hidden></div>
+<div id="hinweis" aria-live="polite"></div>
+<script src="js/basis.js"></script>
+<script src="js/liste.js"></script>
+<script src="js/detail.js"></script>
+<script src="js/einlesen.js"></script>
+<script src="js/einstellungen.js"></script>
+<script src="js/start.js"></script>
+</body>
+</html>

@@ -1,151 +1,31 @@
-# Roadmap – Bestpreis-Validator
+# Roadmap
 
-Stand: 28.11.2026. [x] abgegrenzter Teilschritt abgeschlossen, [ ] offen. Prototypen sind keine produktiven Features. Gesamtziel und Reihenfolge: docs/KONZEPT.md. Vorlagen-/Live-Prüfung parallel zu unabhängigem Datenmodell, Import und UI; endgültige Architektur bleibt offen.
+Nur Geplantes, Offenes und Entscheidungen. Was sich je Version geändert hat, steht in `NEUIGKEITEN` (`app/sources.py`),
+in Commits und Pull Requests.
 
-## Produktfokus und nächste Freigabe (P0)
+## Entscheidungen
 
-Primärziel: persönliche Zentrale für alle Kaufvorhaben, nicht ein universeller Produktkatalog. Erfolg bedeutet, dass der Nutzer verstreute Listen zusammenführt, den Bestand schnell sichtet, priorisiert, überholte Pläne verwirft oder archiviert und relevante Anschaffungen samt Preis und Herkunft wiederfindet. Technische Produktdetails sind optional und keine Freigabevoraussetzung.
+- **02.12.2026: Neubau statt Weiterbau.** Die erste Fassung (Preisprüfung mit Mehrquellen-Import, Konten, Passwörtern,
+  Unix-Socket, eigener Prüfpipeline) war für den Kern zu groß. Kern: Kaufvorhaben und Preisvergleiche an einem Ort,
+  Tabelle als Hauptansicht, Import aus den bisherigen Listen, Preise mit Shop und Datum als Beleg. Die alte Fassung
+  bleibt in der Git-Geschichte.
+- **Kein Abruf von Shops durch den Server.** Shops sperren automatische Abrufe, Preise auf fremden Seiten ändern sich
+  ständig und ein Server im Heimnetz soll nicht ins Netz greifen. Stattdessen liest das Lesezeichen „Seite lesen“
+  im eigenen Browser, was man ohnehin gerade ansieht.
+- **Keine Anmeldung.** Ein Nutzer, Heimnetz, Schutz über Host-Prüfung und Origin wie in den Schwesterprojekten. Wer
+  von außen zugreifen will, setzt einen Reverse-Proxy mit Anmeldung davor.
+- **Beträge in Cent, unbekannt ist nie 0.** Fehlender Versand bleibt unbekannt (≈) und zählt nicht als belegter
+  bester Preis.
 
-- [ ] Eingangsbereich für neue/importierte und noch nicht gesichtete Wünsche; unmittelbare Übernahme aus Links ohne Pflicht zur Produkt-/Variantenpflege; Herkunft und direkte klickbare Preisvergleichs-/Händlerlinks erhalten.
-- [ ] Kaufvorhaben als zentrale Einheit, mit beliebig vielen Links/Alternativen und optional konkretem Produkt, Kategorien/Projekten, Kaufabsicht, Priorität, Zielpreis und Notizen; mehrere Alternativen eines Vorhabens nicht als mehrere geplante Ausgaben zählen.
-- [x] Lebenszyklus-Prototyp getrennt von Kaufabsicht/Recherche und Archivflag: aktiv, zurückgestellt, erledigt, verworfen, reaktivieren; Entscheidung mit Zeitpunkt protokolliert. Priorität und persönliche Sichtung gespeichert; Bestandsdaten bleiben erhalten.
-- [ ] Optionaler Entscheidungsgrund, Wiedervorlage, Undo und vollständige Ablösung des alten Archiv-Checkbox-Wegs durch protokollierte Aktionen.
-- [x] Zu-erledigen-Ansicht für ungesichtete und >180 Tage nicht persönlich geprüfte aktive Vorhaben; Einzel-/Massenentscheidungen (max. 50 explizit ausgewählte, atomar, Revisionsschutz).
-- [ ] Einstellbare Sichtungsfrist, Wiedervorlage, weitere Filter, Gruppierung und Vorschau für Massenaktionen; keine automatische Löschung.
-- [x] Identischer URL-Wiederimport reaktiviert verworfene/archivierte/erledigte Wünsche nicht; bestehende Zuordnung bleibt.
-- [ ] Stabile quellenspezifische Identität, mehrere Herkunftsbelege, produktbezogene Konflikte, reversibles Zusammenführen und explizite endgültige Löschung.
+## Geplant
 
-- [x] Kompakte Vorhabentabelle mit sortierbaren Titel-, Kaufabsicht-, Status-, Prioritäts-, Preis-, Zielpreis- und Sichtungsspalten, unbekannt zuletzt, Sortierung vor Pagination; einklappbare Zeilen/Filter, klickbare Quellenlinks. Jetzt schließt nichtaktive Vorhaben aus.
-- [ ] Gruppierung, Spaltenwahl, gemerkte Klappzustände, Bilder, weitere Filter, aktive Planung/Abgleich und gemeinsame Zuordnungen vollständig absichern.
-- [ ] Erste alltagstaugliche Version erst nach Backup-/Migrationssicherheit und Bedien-/Importtests. Automatische Preise, Quellenprüfung und Importe parallel weiterführen; keine Produktdetail-Vollständigkeit verlangen.
+- Preisverlauf als kleine Linie je Vorhaben (Daten sind schon da).
+- Hinweis, wenn ein Preis das Ziel erreicht (zunächst nur in der Oberfläche, kein Versand nach außen).
+- Wiederherstellen einer Sicherung aus der Oberfläche statt von Hand.
+- Varianten (Farbe, Größe) eines Vorhabens, wenn sich zeigt, dass das gebraucht wird.
 
-## 0.1 – Machbarkeit und Vorlagenwahl (P0)
-- [x] Repository initialisieren und Projektziel definieren.
-- [x] Erste Kandidaten und Übernahmepotentiale aus eigenen Projekten identifizieren.
-- [x] Erweiterte Vorlagenrecherche: weitere Tracker, Wunschlisten, Produktmatching, Datenextraktion und Testmethodik; Ergebnisse in docs/PROJEKTVERGLEICH.md.
-- [x] Erste statische Codeprüfung der Kernkandidaten; weitere Detailprüfungen offen.
-- [x] Offline-Prototyp zur Angebotsvalidierung (tools/offer_validation.py): 5 synthetische Unit-Tests lokal bestanden. Kein Live-Adapter.
-- [x] Offline-Preisextraktion und Angebotsvalidierung verbinden; explizites, snapshotgebundenes Review mit GTIN, Variante, Verkäufer, Menge, Versand und Rabattbedingung (8 Tests).
-- [ ] Unabhängige Quellenbelege für Varianten, Verkäufer, Menge und Rabatte; Konflikte und Adapterversionen absichern. Manuelle Angaben sind noch kein Nachweis.
-- [x] Gemeinsamer synthetischer Fixture-Korpus (15 Fälle) und Baseline-Benchmark mit getrenntem Precision/Recall; exportierbar.
-- [ ] Unabhängigen Holdout und Identitäts-/Angebotsbenchmark ergänzen; externe Adapter mit denselben Fixtures messen.
-- [x] Experimentellen Extraktor v2 für eingeschränkte Microdata und lokale JSON-LD-Offer-Referenzen entwickeln: 9/9 Rohpreise im bekannten Korpus, 9 zusätzliche Tests.
-- [x] Extraktor v2 in separate Review-Pipeline integrieren (6 Tests): Kandidaten-/Snapshot-/Versionsbindung, Ablehnung erkannter Bedingungen, GTIN- und Verkäuferkonflikte.
-- [ ] v2 unabhängig prüfen; komplexes Microdata, doppelte JSON-Schlüssel, formatübergreifende Widersprüche, gemeinsame Referenzen und weitere Bedingungen absichern. Keine automatische Bestätigung.
-- [x] CI für Python 3.12/3.13 eingerichtet; erster Lauf erfolgreich (46086956152); neue Module zum Workflow hinzugefügt.
-- [x] Spezialkandidaten Catalog Forge, product-matcher, CommerceLens, extruct und price-parser vertieft dokumentieren.
-- [x] Erweiterte Vorlagensuche und erste dokumentierte Struktur-/Lizenz-/Codeprüfung durchführen.
-- [x] Quellen-Machbarkeit und Prüfprotokoll dokumentieren.
-- [x] Offline-Prototyp für strukturierte EUR-Angebotskandidaten entwickeln; 11 synthetische Tests bestanden.
-- [ ] Verbleibende Kandidaten auf Codeebene vertiefen; Commitstände, Lizenzen und Tests vollständig prüfen.
-- [ ] Kandidaten installieren und mit identischem Testbestand vergleichen.
-- [ ] Quellenproben für Geizhals, Idealo, Amazon, private Listen und einzelne Händler durchführen; Zugriffsbedingungen prüfen.
-- [ ] Architekturentscheidung mit gewichteter Matrix und Ausschlussgründen dokumentieren.
+## Offen
 
-## 0.2 – Grundgerüst (P0)
-- [x] Experimenteller SQLite-Kern: Kaufwunsch, Kaufabsicht, Recherchestatus, Zielpreis, Produkt, Variante, Alternativen (6 Tests; CLI add/list).
-- [x] Experimentelle Migration 1→2, Kaufwünsche bearbeiten/archivieren/wiederherstellen, Revisionsschutz, mehrere Varianten pro Modell (8 Tests).
-- [x] Experimentelle lokale Weboberfläche: Wunschliste, Suche, Absichtsfilter, Pagination, Anlegen/Bearbeiten, Archivieren/Wiederherstellen.
-- [ ] Vollständige CRUD/API und Variantenpflege in UI, konsistente Detailabfragen bei Parallelzugriff, Migration mit Backup/Rollback- und Mehrprozessprüfung, Angebote/Beobachtungen; Prototyp noch nicht produktiv.
-- [x] Experimentelle Händler-, Angebots- und manuelle Preisbeobachtungstabellen mit separater Komponenten-Schemaversion; Angebot eindeutig je Variante/Händler/URL/Zustand.
-- [ ] Vollständiges Datenmodell: Kaufprojekt, weitere Kennungen, Quellen, Abrufversuche, Preisregeln, Recherche, Kauf; einheitliche Migration und Backup-Tests.
-- [ ] Lokale persistente Datenhaltung, Migrationen, API, responsive deutsche Oberfläche.
-- [ ] Installation Linux/Docker, Sicherheitsmodell, Backups, Tests und Releases.
-- [x] Navigation Jetzt, Wunschliste, Archiv und Einlesen in der lokalen Webvorschau.
-- [ ] Weitere Reiter Recherche, Preise, Planung, Einstellungen und globale Suche.
-- [x] SQLite-Backup und Wiederherstellung in neue Dateien (SQLite Backup API, Integritäts-/Fremdschlüsselprüfung, WAL-Test, kein Überschreiben).
-- [ ] Einheitliche Migrationen für Import-/Preistabellen, Backup vor Migration und vollständiger Migrations-/Mehrprozess-Test; produktive Freigabe erst danach.
-
-## 0.3 – Wunschlisten und Import (P0)
-- [x] Kaufabsicht und Recherchestatus unabhängig sowie Kaufideen ohne Produkt im SQLite-Prototyp.
-- [x] Deutschsprachige Browserformulare für Kaufabsicht, Recherche, Zielpreis und Notizen.
-- [ ] Kaufmenge, Dringlichkeit, Kaufzeitpunkt, Priorität und Pausierung ergänzen.
-- [ ] Kategorien, Tags, Notizen, Filter, Massenbearbeitung und gespeicherte Ansichten.
-- [ ] Geizhals, Idealo, Amazon, Preiswecker soweit zugänglich; Browserimport für private Listen ohne serverseitige Passwortspeicherung.
-- [x] Offline-URL- und CSV-Textimport mit Vorschau, Bestätigung, Quelllabel, exakter URL-Deduplikation und Schutz bestehender manueller Felder.
-- [ ] Dateiupload, JSON/XLSX/TXT-Dateien, Browser-Lesezeichen, mehrere Herkunftsbelege je URL, manuelle Verknüpfung zu bestehendem Kaufwunsch und produktbezogene Deduplikation.
-- [ ] Variantenabgleich über GTIN/EAN/MPN/ASIN; unklare Zuordnungen prüfen, reversible Zusammenführung.
-
-## 0.4 – Preise und Jetzt-Ansicht (P0)
-- [ ] Quellenspezifische und generische Adapter, strukturierte Daten zuerst; Browser optional.
-- [ ] Persistente Warteschlange, Zeitplan, begrenzte Parallelität, Cool-down, letzte erfolgreiche Beobachtung getrennt vom letzten Versuch.
-- [x] Manueller EUR-Bestpreis je Variante aus jüngster Beobachtung (höchstens 24 h), Neuware, verfügbar, Versand bekannt, keine Bedingungen; getrennt von Live-Validierung.
-- [ ] Automatisch verifizierter Bestpreis, Zustandsklassen, Währungen, bedingte Rabatte und Quellenbelege.
-- [x] Manuelle Preishistorie je Angebot (letzte 30 Beobachtungen im Browser) und historisches Gesamttief je Variante für vergleichbare EUR-Neuware.
-- [ ] Zeitraum-Tiefs (30/90/365 Tage), Median, Datenabdeckung, Diagramme, Angebotsrhythmus und paginierter Verlauf.
-- [ ] Wunsch-, Sofortkauf- und Maximalpreis, erklärbares Preisurteil, optionale Preiswecker.
-
-## 0.5 – Preisbewertung und Jetzt-Ansicht (P0)
-- [ ] Preis bei Aufnahme, letzter Preis, aktuelle und historische Tiefstpreise, Zeitraum/Abdeckung und Preisveränderungen anzeigen.
-- [ ] Regulären und persönlich erreichbaren Gesamtpreis trennen; Versand, Gutschein, Mitgliedschaft, Cashback und Bedingungen separat behandeln.
-- [ ] Preisurteile aus Preisgüte, Kaufabsicht und Recherchefortschritt erklären; keine automatische Kaufabwicklung.
-- [x] Zentraler Jetzt-Reiter: manuelle Zielpreisangebote pro Variante, Kaufabsichtsfilter, Pagination, archivierte Wünsche und nicht vergleichbare/veraltete Beobachtungen ausschließen.
-- [ ] Neue Tiefstpreise, Verfügbarkeit und Preissturz filtern; zusätzliche Preisregeln, optionale und deduplizierte Alarme.
-
-## 0.6 – Händlersuche (P1)
-- [ ] Weitere Bezugsquellen über Produktkennungen suchen; Treffer validieren.
-- [ ] Historische Daten importieren, Händlerfilter, Gutscheine und mydealz.
-
-## 0.7 – Recherche und Alternativen (P1/P2)
-- [ ] P0: einfache Alternativen, Notizen, klickbare Quellen-/Testlinks und offene Recherchefragen direkt am Vorhaben.
-- [ ] P1: Bei regulären Abrufen vorhandene zusätzliche Produktmetadaten generisch mit erfassen (Eigenschaften, Beschreibungen, Bewertungen, Testlinks), mit Herkunft, Einheiten, Variante und Aktualität; Aufwand/Speicher/Rechte begrenzen. Zusatzdaten in einklappbaren Details, Tooltips oder Hover-Karten statt in Pflichtspalten der Vorhabenübersicht. Keine Pflichtadapter je Produktkategorie.
-- [ ] P2: optionale gewichtete Vergleichskriterien, ausführliche Tests und Spezialrecherche; nur vorhandene belegte Daten nutzen.
-- [ ] Optionale Netzdiagramme (P2) ausschließlich bei geeigneten, vergleichbaren, ausreichend belegten und transparent normalisierten Kriterien, insbesondere aus gezielter Recherche; fehlende Werte nicht als null oder Schätzung ausgeben. Ohne geeignete Daten Tabellen/Balken oder keine Bewertung. Kein Pflichtbestandteil von Hover-Karten und kein Blocker für die Grundanwendung.
-- [ ] P2: Rechercheaufträge mit Quellen, strukturiertem Import und Vorschau; KI optional.
-
-## 0.8 – Planung (P0/P1)
-- [ ] P0: Kaufprojekte, Priorität, Zeitpunkte, Mengen und Budgetüberblick (Alternativen nicht doppelt zählen); P1: Abhängigkeiten und erweiterte Planung.
-- [ ] Kaufhistorie, tatsächliche Endpreise, Alternativen nach Kauf pausieren, Archiv.
-
-## Projektübergreifende Betriebs- und Oberflächenstandards (P0)
-
-- [x] Verbindlichen UI/UX-Zielentwurf in docs/OBERFLAECHE.md dokumentieren (keine Implementierung).
-- [ ] Kompakte Vorhabentabelle als Standard, sinnvolle Spalten sortierbar (global vor Pagination, stabil, unbekannt zuletzt), optionale Spalten, responsive Listen-/Kartenansicht, filterbare Gruppen, sichtbare aktive Filter und gespeicherte Ansichten.
-- [ ] Sinnvolle Bereiche, Gruppen, Zeilen, Filter, Diagramme, Einstellungen und Protokolle einklappbar; alle auf/zu mit Limits, Klappzustände je Ansicht merken, Details bedarfsgerecht laden. Primäraktionen und wichtige Zustände sichtbar lassen.
-- [ ] UI-Abnahme nach docs/OBERFLAECHE.md: Desktop 1366×768 und 1920×1080, Mobil, Hell/Dunkel, Tastatur, sortierte Pagination, Klappzustände, Massenaktionen, keine unbeabsichtigten Zeilenaktionen und Performance.
-
-- [ ] Einstellungen mit einklappbaren Bereichen für Status, Abgleich, Quellen, Verbindungstest, Sicherung, Abgleichsdaten, Speicherplatz/Bilder und Protokoll; keine separate Gesundheitsseite.
-- [ ] Verbindungstest pro Quelle und für alle aktiven Quellen, auch geplante Quellen separat als solche markieren. HTTP/DNS/TLS, Dauer, Erreichbarkeit, tatsächliche Extraktionsqualität, Währung, Varianten-/Listenunterstützung, Sperre/Ruhezeit getrennt ausweisen; nur kleine zulässige Stichproben. Fortschritt bei Reiterwechsel erhalten; Protokoll kopierbar und datenschutzbereinigt herunterladbar; Test überschreibt keine Nutzdaten und umgeht keine Cool-downs.
-- [ ] Manueller Abgleich global, je Quelle, Wunsch/Variante und Angebot; gemeinsame persistente Warteschlange für manuelle/automatische Läufe, kein paralleler Doppellauf, respektierte Sperren, begrenzte Parallelität, Fortschritt, Pause/Abbruch/Wiederaufnahme, letzter Versuch/Erfolg, Zeitplan und kopierbares/downloadbares Protokoll.
-- [ ] GUI: persönliche Sicherung herunterladen und einlesen (versioniertes Manifest; Wünsche, Notizen, Einstellungen ohne Geheimnisse, Zuordnungen, manuelle Preise, Käufe, Recherche, Regeln); Vorschau, Konfliktstrategie, Vorab-Backup, Integritätsprüfung und transaktionale Wiederherstellung.
-- [ ] GUI: Abgleichsdaten herunterladen und separat einlesen (versioniertes Manifest; abgerufene Produkt-/Angebotsdaten, externe Historie, Quellenstatus, bereinigtes Protokoll; optional Bilder). Persönliche/manuelle Daten nie überschreiben; stabile Identifikatoren, Vorschau, Konflikte und veraltete Daten kennzeichnen; fehlende Entitäten nicht blind löschen.
-- [ ] Vollständiges lokales Wiederherstellungspaket optional mit beiden Datenbereichen und Bildcache; keine Zugangsdaten/Cookies im normalen Export. Exporte als privat kennzeichnen (auch Abgleichsdaten können Wünsche verraten); Download-/Upload-Grenzen, keine Archivpfad-Traversierung, keine untrusted SQLite als aktive DB, Integrität, Rückrollbarkeit und monatlichen Restore-Test prüfen.
-- [ ] Produktbilder pro Produktvariante: zulässige Hersteller-/Shop-/Vergleichsportal-Metadaten, JSON-LD/OpenGraph, Quellenbeleg, lokale Miniaturen/Cache, Platzhalter, manuelle Korrektur, getrennte Bildaktualisierung und Speicherbereinigung. Keine fremden Bild-Requests im Browser standardmäßig, keine privaten Bilder in Git, keine SVG/HTML-Ausführung; SSRF-/Redirect-/Größen-/Dekodierlimits, Rechte und Zuordnung prüfen. Anzeige abschaltbar.
-- [ ] Konsistente semantische Farben nach eShop-Kompass/VR-Navigator: Gold ausschließlich belegter Bestpreis (Geltungsbereich sichtbar), Grün positiv/erreicht, Blau Rabatt, Violett prüfen/Recherche/unsicher/veraltet, Rot negativ/teurer/Fehler, Grau neutral/unbekannt; optional orange für laufende Vorgänge/Wartezeit nur bei eindeutiger Bedeutung. Text/Icon zusätzlich, Kontrast in Hell/Dunkel, keine Farbinformation allein; Legende „?“.
-- [ ] Farbregeln für Preisänderung, Zielpreis, Historie, Datenalter, Kaufabsicht und Recherchestatus, Verfügbarkeit, Variantenkonflikt, Händler-/Quellenstatus, Bewertung, Importvorschau und Budget; keine Farbe als pauschales Qualitätsurteil bei fehlender Evidenz. Hell/Dunkel/System und kompaktes Tabellenlayout prüfen.
-
-- [ ] Einheitliches Tooltip-/Hover-Karten-System nach Vorbild von Pokédex und VR-Navigator: kurze Begriff-/Symbolerklärung, erweiterte Rechenweg-/Quellen-Tooltips, reichhaltige Produkt-/Varianten-/Händler-/Preis-/Recherchekarten mit lokalem Bild, Kennungen, Preisverlauf, Eigenschaften, Datenalter und Quellen (nur belegte Daten).
-- [ ] Semantische Farben und typografische Hierarchie auch in Tooltips/Karten; Hell/Dunkel/System, begrenzte Breite, adaptive Position, keine abgeschnittenen Karten, dezente Animation mit prefers-reduced-motion. Verzögert öffnen und beim Überfahren der Karte offen halten; keine flackernden Übergänge.
-- [ ] Tastaturfokus und Escape, Touch-Alternative über expliziten Info-Knopf; interaktive Inhalte als Popover statt ARIA-Tooltip, keine wichtigen Informationen ausschließlich bei Hover. Kein Konflikt mit Links, Sortieren, Zeilenöffnung oder Scrollen. Keine Netzabrufe je Hover; lokale Daten, kleine Cache-/Detailabfragen, keine tausend versteckten DOM-Karten. HTML-Escaping und sichere Links.
-- [ ] Tooltip-Inventar je Reiter: Gesamtpreis, Versand, Rabatt, Bestpreis-/Zeitraum, Zielpreis, Preisurteil und Rechenweg; Variantenidentität, Bewertung/Score, Herkunft/Frische, Verfügbarkeit, Quelle/Sperre, Abgleich, Importkonflikte, Budget, Recherche, Einstellungen und Legende. Fehlende Daten als unbekannt, keine erfundenen Werte. UI-Tests für Fokus/Touch/Escape, Position am Bildschirmrand, Kontrast, Inhalt und Performance.
-
-## 0.9 – Komfort und Betrieb (P1)
-- [ ] Browser-Erweiterung, PWA, optionale Benachrichtigungen.
-- [ ] Monatlicher automatisierter Wiederherstellungstest und kompakter Betriebsstatus in Einstellungen; manuelle CLI-Sicherung vorhanden.
-
-## 1.0 – Stabilisierung (P0)
-- [ ] Reale und synthetische Bestände, Migrationen, Ausfälle, Sicherheit, Langzeittests.
-- [ ] Zielwerte: Import >=99%, Preisgenauigkeit >=98%, Präzision automatisch bestätigter Zuordnungen >=99% auf definiertem Testsatz; Abdeckung getrennt berichten.
-- [ ] Tests bei 100/1000/5000/10000 Produkten; keine stillen Datenverluste.
-- [ ] Dokumentation, Updateprozess und Wiederherstellung abnehmen.
-
-## 1.x – Erweiterungen (P2)
-- [ ] EU-Preise, Gebrauchtmarkt, Refurbished, Folgekosten, Nachfolger, Garantien, Rechnungen.
-- [ ] Preisprognosen nur bei nachweislich ausreichender Datenbasis.
-
-## Nächste konkrete Etappe
-- [x] Lokale Webvorschau mit paginierter Wunschliste, Bearbeitung/Archiv und sechs HTTP-/Importtests erfolgreich im CI unter Python 3.12/3.13 (46087667697).
-- [x] Importvorschau für CSV/URLs mit Provenienz und Schutz manueller Felder, exakte URL-Identität.
-- [ ] Browser-E2E-/Mobiltests, Import-Dateiupload, Listenadapter und Variantenpflege.
-- [ ] Web- und Datenbank-Prototyp zu installierbarer, sicherer Anwendung konsolidieren (inkl. Authentifizierung für LAN-Betrieb und versionierter Migration der Importtabelle).
-- [x] Webformulare für neue Produktalternativen, Händlerangebote und manuelle Preisbeobachtungen, Zielpreisabstand in Variantendetails.
-- [ ] Angebot/Alternative bearbeiten, pausieren, bestehende Variante verknüpfen und Korrekturen historischer Fehlbeobachtungen protokollieren.
-- [x] Erste Jetzt-Ansicht und manuelles Backup/Restore-Werkzeug implementiert.
-- [ ] Preisregel- und Abrufversuchsmodell, automatische Preisabfragen und versionierte Import-/Preisschema-Migrationen.
-- [x] Vorhaben-Lebenszyklus, Priorität, Schnellsichtung, erste Massenaktionen, klickbare Links und sortierbare Tabelle als Prototyp; versionierte additive Lebenszykluskomponente und Backup-Prüfung.
-- [ ] Nächste Etappe A (P0): Quellimport mit mehreren Links je Vorhaben, Quellenbelegen und Konfliktvorschau; zulässige Live-Proben und Verbindungstest parallel (kein weiterer reiner UI-Ausbau als Ersatz).
-- [ ] Nächste Etappe B (P0): Einheitliche Migrationen/Backup-Integration und GUI-Sicherung/Restore; Migrationsabnahme vor Produktivnutzung.
-- [ ] Nächste Etappe C (P0): Gruppierung, Kategorie/Projekt, gespeicherte Zustände, Massenaktionsvorschau, Planung/Budget; anschließend Angebotskorrekturen und weitere Preisverwaltung. Keine Detailrecherche als Blocker.
-- [ ] Unabhängiger Matching-Testbestand, externe Adaptervergleichsmessungen und zulässige Live-Quellenproben parallel fortführen.
-
-Jede Etappe aktualisiert diese Roadmap und dokumentiert Tests, offene Einschränkungen und übertragbare Erkenntnisse.
+- Leser für Amazon-Wunschlisten, Geizhals und Idealo sind gegen nachgebaute Seiten geprüft, nicht gegen die echten
+  Seiten. Erste Rückmeldung aus dem Betrieb abwarten.
+- Name des Repositories: Das Tool heißt jetzt Kaufzentrale, das Repository noch Bestpreis-Validator.

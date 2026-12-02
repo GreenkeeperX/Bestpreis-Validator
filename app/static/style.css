@@ -1,0 +1,169 @@
+/* Farben: jede hat genau eine Bedeutung (docs/oberflaeche.md). Gold = belegter bester Preis, Grün = Ziel erreicht/gut,
+   Blau = Rabatt/günstiger als zuvor, Violett = prüfen/veraltet/Eingang, Rot = teurer/Fehler, Grau = neutral/unbekannt */
+:root{
+  color-scheme:light dark;
+  --bg:#f4f2ec; --card:#fffdf8; --ink:#1d2320; --ink-hi:#1d2320; --muted:#667069; --line:#dcd8cc; --chip:#ece9df;
+  --accent:#2f3b35; --brand:#c2410c;
+  --gold:#c28800; --gold-ink:#2b2000; --go:#0d6b4f; --go-bg:#dcefe4; --deal:#2f6690; --deal-bg:#e1ecf5;
+  --warn:#7a3e9d; --warn-bg:#f1e5f7; --stop:#b3261e; --stop-bg:#f8dfdc;
+  --hov:color-mix(in srgb,var(--ink) 5%,var(--card)); --tipbg:#1f2624; --tipline:#3a4441;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme=light]){
+  --bg:#141816; --card:#1c211f; --ink:#cdd4d0; --ink-hi:#e7ebe8; --muted:#97a19b; --line:#2e3532; --chip:#262c29;
+  --accent:#cdd6d1; --brand:#fb923c;
+  --gold:#f2c14e; --gold-ink:#2b2000; --go:#5fd0a5; --go-bg:#183328; --deal:#8cc0e8; --deal-bg:#1b2a36;
+  --warn:#cfa2ee; --warn-bg:#2f2338; --stop:#ff8a80; --stop-bg:#3b1c19;
+  --hov:color-mix(in srgb,var(--bg) 60%,var(--card)); --tipbg:#0f1312; --tipline:#3a4441;
+}}
+:root[data-theme=dark]{color-scheme:dark;
+  --bg:#141816; --card:#1c211f; --ink:#cdd4d0; --ink-hi:#e7ebe8; --muted:#97a19b; --line:#2e3532; --chip:#262c29;
+  --accent:#cdd6d1; --brand:#fb923c;
+  --gold:#f2c14e; --gold-ink:#2b2000; --go:#5fd0a5; --go-bg:#183328; --deal:#8cc0e8; --deal-bg:#1b2a36;
+  --warn:#cfa2ee; --warn-bg:#2f2338; --stop:#ff8a80; --stop-bg:#3b1c19;
+  --hov:color-mix(in srgb,var(--bg) 60%,var(--card)); --tipbg:#0f1312; --tipline:#3a4441;
+}
+:root[data-theme=light]{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{padding:0 16px 60px;max-width:1500px;margin:0 auto}
+h1,h2,h3{color:var(--ink-hi)}
+h2{font-size:18px;margin:18px 0 8px}
+header.top{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:14px 0 6px}
+header.top h1{font-size:23px;margin:0;letter-spacing:-.015em}
+header.top h1 a{color:inherit;text-decoration:none}
+header.top h1 .brand{color:var(--brand)}
+header.top .meta{color:var(--muted);font-size:13px;flex:1;min-width:160px}
+button,select,input,textarea{font:inherit;color:inherit}
+button,a.btn{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 12px;cursor:pointer;color:var(--ink);text-decoration:none;display:inline-block}
+button:hover,a.btn:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+button.small,a.btn.small{font-size:13px;padding:2px 9px}
+button.link{border:0;background:none;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer}
+button.x{border:0;background:none;padding:0 4px;color:var(--muted);font-size:15px;line-height:1}
+button.x:hover{color:var(--stop)}
+button:disabled{opacity:.5;cursor:default}
+a{color:var(--accent)}
+input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 7px;max-width:100%}
+textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--deal);outline-offset:1px}
+nav{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto;margin-bottom:12px}
+nav a{white-space:nowrap;padding:6px 12px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent}
+nav a.on{color:var(--ink-hi);border-bottom-color:var(--brand);font-weight:600}
+nav a .n{font-size:11px;border-radius:999px;padding:0 6px;margin-left:4px;background:var(--chip);color:var(--muted);font-weight:400}
+nav a .n.w{background:var(--warn-bg);color:var(--warn)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.hint,.muted{color:var(--muted);font-size:13px}
+p.hint{margin:4px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grow{flex:1}
+.banner{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:9px 12px;margin-bottom:10px}
+.banner.ok{background:var(--go-bg);color:var(--go)}
+.banner.err{background:var(--stop-bg);color:var(--stop)}
+#hinweis{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:40;max-width:min(560px,92vw)}
+#hinweis .banner{box-shadow:0 8px 24px rgba(0,0,0,.25)}
+
+/* Schnelleingabe */
+.quick{display:flex;gap:8px;margin-bottom:10px}
+.quick input{flex:1;padding:7px 10px;font-size:15px}
+
+/* Filter */
+.filters{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:8px}
+.filters input[type=search]{min-width:220px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:3px 10px;background:var(--card);font-size:13px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--accent);color:var(--bg)}
+
+/* Tabelle */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500;text-align:left;padding:6px 8px;white-space:nowrap;position:sticky;top:0;background:var(--bg)}
+th.r,td.r{text-align:right}
+td{padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}
+tr:hover>td{background:var(--hov)}
+th[data-sort]{cursor:pointer;user-select:none}
+th[data-sort]:hover{color:var(--ink)}
+th .sa{font-size:9px;margin-left:3px}
+td.t{min-width:220px;max-width:520px}
+td.t .name{color:var(--ink-hi);font-weight:500;cursor:pointer;text-decoration:none}
+td.t .name:hover{text-decoration:underline}
+td.cb,th.cb{width:28px;padding-right:0}
+.nowrap{white-space:nowrap}
+.sub{font-size:12px;color:var(--muted)}
+.chip{font-size:11px;border-radius:999px;padding:0 7px;background:var(--chip);color:var(--muted);white-space:nowrap;display:inline-block}
+.chip.w{background:var(--warn-bg);color:var(--warn)}
+.chip.go{background:var(--go-bg);color:var(--go)}
+.chip.st{background:var(--stop-bg);color:var(--stop)}
+.prio{display:inline-block;width:16px;text-align:center;font-weight:700}
+.prio.p1{color:var(--stop)} .prio.p2{color:var(--muted)} .prio.p3{color:var(--muted);opacity:.55}
+.shoplinks a{font-size:12px;margin-right:6px;white-space:nowrap}
+/* Preise: Gold nur für den belegten besten Preis, Grün Ziel erreicht, Rot über dem Ziel, Violett veraltet */
+.money{white-space:nowrap}
+.best{background:var(--gold);color:var(--gold-ink);border-radius:4px;padding:0 4px;font-weight:700}
+.goal-ok{color:var(--go);font-weight:600}
+.over{color:var(--stop)}
+.under{color:var(--go)}
+.old{color:var(--warn)}
+.unk{color:var(--muted)}
+.deal{color:var(--deal)}
+.bulk{position:sticky;bottom:10px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border:1px solid var(--accent);border-radius:10px;padding:8px 12px;margin-top:10px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.sum{font-size:13px;color:var(--muted);margin:6px 0}
+.sum b{color:var(--ink-hi)}
+
+/* Gruppen */
+details.grp{margin:8px 0}
+details.grp>summary{cursor:pointer;padding:4px 0;list-style:none}
+details.grp>summary::-webkit-details-marker{display:none}
+details.grp>summary::before{content:"▸";display:inline-block;width:14px;color:var(--muted);transition:transform .15s}
+details.grp[open]>summary::before{transform:rotate(90deg)}
+details.grp>summary b{color:var(--ink-hi)}
+details.grp>summary .muted{margin-left:6px}
+
+/* Detail */
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px}
+.form label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:2px}
+.form label.wide{grid-column:1/-1}
+.form textarea{min-height:70px;font:inherit}
+.detail-head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline}
+.detail-head h2{margin:6px 0;font-size:21px}
+ul.links{list-style:none;padding:0;margin:0}
+ul.links li{padding:4px 0;border-top:1px solid var(--line);display:flex;gap:8px;align-items:baseline}
+ul.links li:first-child{border-top:0}
+ul.links .shop{font-weight:600;min-width:90px}
+ul.links a.u{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+
+/* Tooltip und Hover-Karte */
+#tip,#hc{position:absolute;z-index:30;background:var(--tipbg);color:#eef2f1;border:1px solid var(--tipline);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#tip{max-width:340px;padding:6px 9px;font-size:12.5px;white-space:pre-line;pointer-events:none}
+#hc{width:min(380px,92vw);padding:10px 12px;font-size:13px}
+#hc b{color:#fff}
+#hc .muted{color:#a6b3b1}
+#hc table td{border-top:1px solid #33403c;padding:3px 6px;color:#e2e8e5}
+#hc table td:first-child{padding-left:0}
+#hc .best{color:var(--gold-ink)}
+.info{display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid var(--line);font-size:11px;line-height:14px;text-align:center;color:var(--muted);cursor:help;margin-left:3px}
+
+/* Einlesen */
+.drop{border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center;color:var(--muted)}
+.drop.over{border-color:var(--deal);color:var(--deal)}
+tr.a-fehler td,tr.a-doppelt td{color:var(--muted)}
+.bm{display:inline-block;background:var(--accent);color:var(--bg);border-radius:8px;padding:5px 12px;font-weight:600;text-decoration:none;cursor:grab}
+
+/* Legende, Theme */
+[hidden]{display:none !important}
+.thm{position:relative}
+#thmBtn,#helpBtn{width:32px;height:32px;padding:0;border-radius:50%}
+.thm-m{position:absolute;right:0;top:36px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px;z-index:20;display:flex;flex-direction:column}
+.thm-m button{border:0;text-align:left;white-space:nowrap}
+.thm-m button.on{font-weight:700}
+dl.legend{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0}
+dl.legend dt{white-space:nowrap}
+dl.legend dd{margin:0}
+
+@media (max-width:700px){
+  .wrap{padding:0 10px 60px}
+  .filters input[type=search]{min-width:0;flex:1}
+  td.hide-s,th.hide-s{display:none}
+  td.t{min-width:160px}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}

@@ -1,0 +1,158 @@
+"use strict";
+/* Start, Adressteil (#liste, #eingang, #archiv, #einlesen, #einstellungen, #v/ID, #seite=…) und alle Ereignisse */
+function route() {
+  const h = location.hash.slice(1);
+  if (h.startsWith("seite=")) { S.view = "einlesen"; S.arg = null; navZeichnen(); einlesenZeichnen(); return seiteAusAdresse(h.slice(6)); }
+  const m = h.match(/^v\/(\d+)$/);
+  S.view = m ? "detail" : VIEWS.some(([k]) => k === h) ? h : "liste";
+  S.arg = m ? +m[1] : null;
+  schliessen();
+  zeichnen();
+  window.scrollTo(0, 0);
+}
+
+function zeichnen() {
+  navZeichnen();
+  if (S.view === "detail") return detailZeichnen(S.arg);
+  if (S.view === "einlesen") return einlesenZeichnen();
+  if (S.view === "einstellungen") return einstellungenZeichnen();
+  listeZeichnen(S.view);
+}
+
+async function setStatus(id, status) {
+  try {
+    await api("/api/vorhaben/speichern", {id, status});
+    await laden();
+    hinweis(`„${S.byId.get(id).titel.slice(0, 50)}“: ${S.stand.status[status]}`);
+    zeichnen();
+  } catch (e) { fehler("Status")(e); }
+}
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-act]");
+  if (!b) {
+    if (!e.target.closest(".thm")) $("#thmMenu").hidden = true;
+    return;
+  }
+  const act = b.dataset.act, id = +b.dataset.id;
+  if (act === "thm") { const m = $("#thmMenu"); m.hidden = !m.hidden; b.setAttribute("aria-expanded", String(!m.hidden)); }
+  else if (act === "thmset") { themeSetzen(b.dataset.v); $("#thmMenu").hidden = true; }
+  else if (act === "legende") { location.hash = "#einstellungen"; }
+  else if (act === "sub") { const st = listState(S.view); st.sub = b.dataset.v; saveState(S.view); listeZeichnen(S.view); }
+  else if (act === "setstatus") { setStatus(id, b.dataset.v); }
+  else if (act === "bulkdel") { sammel("loeschen"); }
+  else if (act === "bulkkat") { sammel("kategorie", $("[data-bulk-kat]").value); }
+  else if (act === "selnone") { SEL.clear(); listeZeichnen(S.view); }
+  else if (act === "alleauf" || act === "allezu") {
+    const keys = $$("details.grp[data-grp]").map((d) => d.dataset.grp);
+    local.set("zu." + S.view, act === "allezu" ? keys : []);
+    listeZeichnen(S.view);
+  }
+  else if (act === "angabenspeichern") { angabenSpeichern(id); }
+  else if (act === "vorhabenweg") {
+    if (!confirm("Dieses Vorhaben mit allen Links und Preisen löschen?")) return;
+    try { await api("/api/vorhaben/loeschen", {id}); await laden(); hinweis("Gelöscht"); location.hash = "#liste"; } catch (err) { fehler("Löschen")(err); }
+  }
+  else if (act === "linkweg" || act === "preisweg") {
+    try { await api(act === "linkweg" ? "/api/link/weg" : "/api/preis/weg", {id}); await laden(); detailZeichnen(S.arg); } catch (err) { fehler("Entfernen")(err); }
+  }
+  else if (act === "vorschau") { vorschau(); }
+  else if (act === "uebernehmen") { uebernehmen(); }
+  else if (act === "vorschauweg") { EIN.vorschau = null; einlesenZeichnen(); }
+  else if (act === "dateiweg") { EIN.datei = null; EIN.text = $("#eintext").value; einlesenZeichnen(); }
+  else if (act === "nobm") { e.preventDefault(); hinweis("Nicht hier klicken: in die Lesezeichenleiste ziehen und auf der Shopseite anklicken", "err"); }
+  else if (act === "bmcopy") {
+    try { await navigator.clipboard.writeText(bookmarklet()); hinweis("Code kopiert"); }
+    catch (err) { prompt("Code kopieren:", bookmarklet()); }
+  }
+  else if (act === "sichern") {
+    try { const r = await api("/api/sicherung/jetzt", {}); hinweis(`Gesichert: ${r.name}`); einstellungenZeichnen(); } catch (err) { fehler("Sicherung")(err); }
+  }
+});
+
+document.addEventListener("click", (e) => {
+  const th = e.target.closest("th[data-sort]");
+  if (th) sortieren(th.dataset.sort);
+});
+document.addEventListener("keydown", (e) => {
+  const th = e.target.closest && e.target.closest("th[data-sort]");
+  if (th && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); sortieren(th.dataset.sort); }
+});
+function sortieren(k) {
+  const st = listState(S.view);
+  if (st.sort === k) st.dir = -st.dir; else { st.sort = k; st.dir = ["preis", "ziel", "abstand", "wieder", "prio", "titel", "kategorie", "status"].includes(k) ? 1 : -1; }
+  saveState(S.view);
+  listeZeichnen(S.view);
+}
+
+document.addEventListener("input", (e) => {
+  const f = e.target.dataset.f;
+  if (f === "q") {
+    listState(S.view).q = e.target.value;
+    clearTimeout(route.t);
+    route.t = setTimeout(() => { const pos = e.target.selectionStart; listeZeichnen(S.view); const i = $('[data-f="q"]'); i.focus(); i.setSelectionRange(pos, pos); }, 150);
+  }
+});
+document.addEventListener("change", (e) => {
+  const t = e.target, f = t.dataset.f;
+  if (f && f !== "q") {
+    const st = listState(S.view);
+    st[f] = f === "prio" ? +t.value : f === "gruppen" ? t.checked : t.value;
+    saveState(S.view);
+    listeZeichnen(S.view);
+  } else if (t.dataset.sel) {
+    t.checked ? SEL.add(+t.dataset.sel) : SEL.delete(+t.dataset.sel);
+    bulkZeichnen(S.view);
+  } else if (t.matches("[data-selall]")) {
+    $$("input[data-sel]", t.closest("table")).forEach((c) => { c.checked = t.checked; t.checked ? SEL.add(+c.dataset.sel) : SEL.delete(+c.dataset.sel); });
+    bulkZeichnen(S.view);
+  } else if (t.dataset.bulk) {
+    if (t.value) sammel(t.dataset.bulk, t.dataset.bulk === "prio" ? +t.value : t.value);
+  } else if (t.matches("[data-einall]")) {
+    $$("input[data-ein]:not(:disabled)").forEach((c) => { c.checked = t.checked; });
+  } else if (t.id === "einfile" && t.files[0]) {
+    dateiLesen(t.files[0]);
+  }
+});
+document.addEventListener("toggle", (e) => {
+  const d = e.target;
+  if (!d.matches || !d.matches("details.grp[data-grp]")) return;
+  const zu = new Set(local.get("zu." + S.view, []));
+  d.open ? zu.delete(d.dataset.grp) : zu.add(d.dataset.grp);
+  local.set("zu." + S.view, [...zu]);
+}, true);
+
+document.addEventListener("submit", async (e) => {
+  const form = e.target;
+  e.preventDefault();
+  if (form.dataset.form === "schnell") {
+    const text = form.text.value.trim();
+    if (!text) return;
+    try {
+      const r = await api("/api/vorhaben/schnell", {text});
+      await laden();
+      hinweis(`Notiert im ${S.view === "eingang" ? "Eingang" : "Eingang (bis du es sichtest)"}`);
+      zeichnen();
+      $('[data-form="schnell"] input').focus();
+      return r;
+    } catch (err) { fehler("Notieren")(err); }
+  } else if (form.dataset.form === "preis") {
+    preisEintragen(form);
+  } else if (form.dataset.form === "link") {
+    try { const r = await api("/api/link/neu", {vorhaben: S.arg, url: form.url.value}); await laden(); hinweis(r.neu ? "Link hinzugefügt" : "Den Link gibt es hier schon"); detailZeichnen(S.arg); } catch (err) { fehler("Link")(err); }
+  }
+});
+
+// Datei auf das Feld ziehen
+document.addEventListener("dragover", (e) => { const d = e.target.closest && e.target.closest("#drop"); if (d) { e.preventDefault(); d.classList.add("over"); } });
+document.addEventListener("dragleave", (e) => { const d = e.target.closest && e.target.closest("#drop"); if (d) d.classList.remove("over"); });
+document.addEventListener("drop", (e) => {
+  const d = e.target.closest && e.target.closest("#drop");
+  if (!d) return;
+  e.preventDefault();
+  if (e.dataTransfer.files[0]) dateiLesen(e.dataTransfer.files[0]);
+});
+
+window.addEventListener("hashchange", route);
+themeZeichnen();
+laden().then(route).catch((e) => { $("#main").innerHTML = `<p class="banner err">Server nicht erreichbar: ${esc(e.message)}</p>`; });
