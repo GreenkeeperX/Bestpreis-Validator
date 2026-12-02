@@ -13,8 +13,9 @@ in Commits und Pull Requests.
   Warteschlange, Quellenstatus und Verbindungstest wie in den Schwesterprojekten. Abrufe schonend: Pausen je Server,
   bei 403 und 429 ruht die Quelle 24 Stunden, ehrliche Kennung, keine Umgehung von Sperren. Das Lesezeichen
   „Seite lesen“ bleibt als zweiter Weg, etwa für Seiten mit Anmeldung oder gesperrte Quellen.
-- **02.12.2026: Anmeldung auch im Heimnetz.** Ein Passwort, Sitzung per Cookie, Sperre nach Fehlversuchen. Zugriff
-  nur aus dem Heimnetz oder per VPN; HTTPS über einen Reverse-Proxy, falls vorhanden. Host- und Origin-Prüfung bleiben.
+- **02.12.2026: Anmeldung auch im Heimnetz** (seit 0.2.0). Ein Passwort, Sitzung per Cookie, Sperre nach
+  Fehlversuchen. Zugriff nur aus dem Heimnetz oder per VPN; HTTPS über einen Reverse-Proxy. Host- und Origin-Prüfung
+  bleiben.
 - **02.12.2026: Kennungen leicht.** EAN als Feld, vom Abruf gefüllt, Hinweis bei zwei Vorhaben mit derselben EAN.
   Zusammenführen nur per Klick, nie automatisch. Varianten (Farbe, Größe) sind Alternativen eines Vorhabens.
 - **Beträge in Cent, unbekannt ist nie 0.** Fehlender Versand bleibt unbekannt (≈) und zählt nicht als belegter
@@ -29,9 +30,8 @@ in Commits und Pull Requests.
 - Stack in Portainer anlegen, eigene Listen einlesen, Lesezeichen auf den echten Seiten prüfen und nachbessern.
 - Farbgebung überarbeiten.
 
-## 0.2: Anmeldung und Alltag
+## 0.2: Alltag
 
-- Anmeldung mit einem Passwort (siehe Entscheidungen).
 - „Rückgängig“ im Hinweis nach Statusänderung, Sammelaktion und Löschen.
 - Ansicht „Zu prüfen“: Eingang, fällige Wiedervorlagen und Vorhaben, die länger als eine einstellbare Frist nicht
   angesehen wurden.

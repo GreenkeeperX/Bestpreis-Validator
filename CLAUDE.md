@@ -30,11 +30,12 @@ Feste Regeln (wie im eShopKompass, VR-Navigator und Pokédex):
 
 ## Aufbau
 
-- `app/server.py`: Webserver, JSON-Schnittstelle, Host- und Origin-Prüfung, Export
+- `app/server.py`: Webserver, JSON-Schnittstelle, Host- und Origin-Prüfung, Sperre ohne Sitzung, Export
+- `app/anmeldung.py`: Passwort (scrypt), Sitzungen, Sperre nach Fehlversuchen
 - `app/vorhaben.py`: Vorhaben, Links, Preise; `bewertung` legt fest, was „bester Preis“ heißt
 - `app/importe.py`: Leser für Text, CSV, xlsx, Browser-Lesezeichen und „Seite lesen“; Vorschau und Übernahme
 - `app/geld.py`: Beträge lesen und schreiben (deutsch und englisch, mehrdeutiges „1,299“ ist ein Fehler)
 - `app/links.py`: Adressen säubern und Shopnamen
 - `app/db.py`: SQLite, Aufbau, Sicherungen
 - `app/static/js/`: `basis` (Zustand, Formate, Tooltips, Hover-Karten), `liste`, `detail`, `einlesen`
-  (mit dem Lesezeichen `seiteLesen`), `einstellungen`, `start` (Adressen und Ereignisse)
+  (mit dem Lesezeichen `seiteLesen`), `einstellungen`, `anmeldung`, `start` (Adressen und Ereignisse)

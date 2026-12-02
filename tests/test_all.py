@@ -14,7 +14,7 @@ import zipfile
 _TMP = tempfile.mkdtemp(prefix="kaufzentrale-test-")
 os.environ["DATA_DIR"] = _TMP
 
-from app import db, geld, importe, links, server, vorhaben  # noqa: E402
+from app import anmeldung, db, geld, importe, links, server, vorhaben  # noqa: E402
 
 
 def tearDownModule():
@@ -260,6 +260,10 @@ class ServerTest(unittest.TestCase):
         cls.srv = server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
         cls.base = f"http://127.0.0.1:{cls.srv.server_address[1]}"
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.cookie = ""
+        if not anmeldung.eingerichtet():
+            anmeldung.einrichten("testpasswort")
+        cls.cookie = f"{anmeldung.COOKIE}={anmeldung.anmelden('testpasswort', 'test')}"
 
     @classmethod
     def tearDownClass(cls):
@@ -269,9 +273,11 @@ class ServerTest(unittest.TestCase):
     def setUp(self):
         leeren()
 
-    def req(self, path, body=None, headers=None):
+    def req(self, path, body=None, headers=None, cookie=True):
         data = None if body is None else (body if isinstance(body, bytes) else json.dumps(body).encode())
         h = {"Content-Type": "application/json"} if body is not None else {}
+        if cookie:
+            h["Cookie"] = self.cookie
         h.update(headers or {})
         try:
             with urllib.request.urlopen(urllib.request.Request(self.base + path, data=data, headers=h)) as r:
@@ -324,6 +330,101 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertTrue(raw.startswith(b"SQLite format 3"))
         self.assertEqual(self.req("/api/sicherung/fremd.db")[0], 404)
+
+    def test_ohne_sitzung_gesperrt(self):
+        self.assertEqual(self.req("/api/stand", cookie=False)[0], 401)
+        self.assertEqual(self.req("/api/export.csv", cookie=False)[0], 401)
+        self.assertEqual(self.req("/api/vorhaben/schnell", {"text": "x"}, cookie=False)[0], 401)
+        self.assertEqual(self.req("/api/stand", headers={"Cookie": f"{anmeldung.COOKIE}=falsch"})[0], 401)
+        # offen bleiben Oberfläche, Zustand und Status der Anmeldung
+        self.assertEqual(self.req("/", cookie=False)[0], 200)
+        self.assertEqual(self.req("/healthz", cookie=False)[0], 200)
+        st = json.loads(self.req("/api/anmeldung", cookie=False)[1])
+        self.assertEqual(st, {"aktiv": True, "eingerichtet": True, "angemeldet": False})
+
+    def test_anmelden_ueber_http(self):
+        code, _, h = self.req("/api/anmeldung", {"passwort": "falsch"}, cookie=False)
+        self.assertEqual(code, 403)
+        code, _, h = self.req("/api/anmeldung", {"passwort": "testpasswort"}, cookie=False)
+        self.assertEqual(code, 200)
+        c = h["Set-Cookie"]
+        self.assertIn("HttpOnly", c)
+        self.assertIn("SameSite=Strict", c)
+        self.assertNotIn("Secure", c)
+        token = c.split(";")[0]
+        self.assertEqual(self.req("/api/stand", headers={"Cookie": token})[0], 200)
+        # Anmeldung von fremder Seite abgewiesen
+        self.assertEqual(self.req("/api/anmeldung", {"passwort": "testpasswort"}, {"Origin": "https://evil.example.com"}, cookie=False)[0], 403)
+        # Hinter HTTPS-Proxy: Secure
+        _, _, h = self.req("/api/anmeldung", {"passwort": "testpasswort"}, {"X-Forwarded-Proto": "https"}, cookie=False)
+        self.assertIn("Secure", h["Set-Cookie"])
+        # Abmelden löscht nur diese Sitzung
+        code, _, h = self.req("/api/anmeldung/abmelden", {}, {"Cookie": token}, cookie=False)
+        self.assertIn("Max-Age=0", h["Set-Cookie"])
+        self.assertEqual(self.req("/api/stand", headers={"Cookie": token})[0], 401)
+        self.assertEqual(self.req("/api/stand")[0], 200)
+        # Einrichten geht nur einmal
+        self.assertEqual(self.req("/api/anmeldung/einrichten", {"passwort": "nochmalneu1"}, cookie=False)[0], 403)
+
+
+class AnmeldungTest(unittest.TestCase):
+    def setUp(self):
+        db.migrate()
+        con = db.connect()
+        con.execute("DELETE FROM einstellung")
+        con.execute("DELETE FROM sitzung")
+        con.close()
+        anmeldung._fehl.clear()
+
+    def tearDown(self):
+        self.setUp()
+        os.environ.pop("ANMELDUNG_ZURUECKSETZEN", None)
+
+    def test_einrichten_und_hash(self):
+        with self.assertRaises(ValueError):
+            anmeldung.einrichten("kurz")
+        token = anmeldung.einrichten("geheim123")
+        self.assertTrue(anmeldung.pruefen(token))
+        con = db.connect()
+        wert = con.execute("SELECT wert FROM einstellung WHERE schluessel='passwort'").fetchone()[0]
+        gespeichert = con.execute("SELECT hash FROM sitzung").fetchone()[0]
+        con.close()
+        self.assertTrue(wert.startswith("scrypt$"))
+        self.assertNotIn("geheim123", wert)
+        self.assertNotEqual(gespeichert, token)
+        with self.assertRaises(PermissionError):
+            anmeldung.einrichten("anderes123")
+
+    def test_sperre_nach_fehlversuchen(self):
+        anmeldung.einrichten("geheim123")
+        for _ in range(5):
+            with self.assertRaises(PermissionError):
+                anmeldung.anmelden("falsch", "1.2.3.4")
+        with self.assertRaisesRegex(PermissionError, "warten"):
+            anmeldung.anmelden("geheim123", "1.2.3.4")
+        self.assertTrue(anmeldung.anmelden("geheim123", "5.6.7.8"))      # andere Adresse nicht betroffen
+
+    def test_aendern_meldet_andere_ab(self):
+        t1 = anmeldung.einrichten("geheim123")
+        t2 = anmeldung.anmelden("geheim123", "a")
+        with self.assertRaises(PermissionError):
+            anmeldung.aendern("falsch", "neuesgeheim", "a")
+        t3 = anmeldung.aendern("geheim123", "neuesgeheim", "a")
+        self.assertFalse(anmeldung.pruefen(t1))
+        self.assertFalse(anmeldung.pruefen(t2))
+        self.assertTrue(anmeldung.pruefen(t3))
+        self.assertTrue(anmeldung.anmelden("neuesgeheim", "a"))
+
+    def test_ablauf_und_zuruecksetzen(self):
+        token = anmeldung.einrichten("geheim123")
+        con = db.connect()
+        con.execute("UPDATE sitzung SET zuletzt = '2000-01-01T00:00:00+00:00'")
+        con.close()
+        self.assertFalse(anmeldung.pruefen(token))
+        self.assertFalse(anmeldung.zuruecksetzen_beim_start())
+        os.environ["ANMELDUNG_ZURUECKSETZEN"] = "1"
+        self.assertTrue(anmeldung.zuruecksetzen_beim_start())
+        self.assertFalse(anmeldung.eingerichtet())
 
 
 if __name__ == "__main__":
