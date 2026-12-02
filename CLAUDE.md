@@ -1,3 +1,40 @@
-# Einstieg für Claude
+# Hinweise für die Arbeit am Repository
 
-Lies README.md, AGENTS.md, ROADMAP.md und docs/PROJEKTVERGLEICH.md. Phase 0 hat Vorrang. Prüfe tatsächliche Implementierungen und Quellenzugriffe, halte Ergebnisse samt Commit/Version und reproduzierbaren Befehlen fest. Wähle die Grundlage erst danach. Entwickle in kleinen getesteten Schritten und aktualisiere die Roadmap. Nicht ohne Prüfung fremden Code übernehmen. Keine privaten Daten in das öffentliche Repository.
+**Dieses Repository ist öffentlich.** Vor jedem Commit und jedem Push prüfen, dass nirgends private Angaben stehen:
+nicht im Code, in Kommentaren, Tests, Beispielen, in README, ROADMAP.md oder Commit-Texten.
+
+Nicht hinein gehören:
+- Namen von Personen, auch Vornamen und Benutzernamen. Wer das Tool nutzt, heißt „User“ oder gar nicht;
+  Entscheidungen stehen mit Datum, ohne Herkunft,
+- Hostnamen, interne Domains, IP-Adressen, Zugangsdaten, API-Schlüssel,
+- eigene Daten: eigene Wunschlisten, Exporte, Preise, Bestellungen. Testdaten sind erfunden,
+- private Übergabeunterlagen aus der früheren Entwicklung.
+
+Prüfung vor dem Push, zum Beispiel:
+
+    git diff origin/main --stat
+    git grep -n -i -E "192\.168\.|10\.0\.|@[a-z0-9-]+\.(de|com)|token|passw"
+
+Feste Regeln (wie im eShopKompass, VR-Navigator und Pokédex):
+- nur die Python-Standardbibliothek und reines JavaScript ohne Build, keine Abhängigkeiten,
+- Quellen schonend abrufen: Pausen je Server, bei 403 und 429 ruht die Quelle 24 Stunden, ehrliche Kennung, keine
+  Umgehung von Sperren; das Lesezeichen bleibt als zweiter Weg,
+- die Härtung des Containers bleibt (read_only, cap_drop ALL, no-new-privileges, Benutzer 10001),
+- Beträge sind ganze Cent; unbekannt ist `None`/`null`, nie 0, und steht beim Sortieren zuletzt,
+- Farben haben eine feste Bedeutung (docs/oberflaeche.md); Gold nur für den belegten besten Preis,
+- jede Version mit Tests (`python3 -m unittest tests.test_all`), neuer Nummer und Eintrag in `NEUIGKEITEN` in
+  `app/sources.py`, aktueller README und ROADMAP.md. Die ROADMAP führt nur Geplantes, Offenes und Entscheidungen,
+- die Datenbank lädt nach jedem Update weiter: neue Tabellen in `db.SCHEMA`, neue Spalten in `db.COLUMNS`, nie löschen
+  oder umbenennen; vor dem Update sichert `db.migrate` selbst,
+- kein Merge nach `main`, kein Release und kein Deployment ohne ausdrückliche Zustimmung.
+
+## Aufbau
+
+- `app/server.py`: Webserver, JSON-Schnittstelle, Host- und Origin-Prüfung, Export
+- `app/vorhaben.py`: Vorhaben, Links, Preise; `bewertung` legt fest, was „bester Preis“ heißt
+- `app/importe.py`: Leser für Text, CSV, xlsx, Browser-Lesezeichen und „Seite lesen“; Vorschau und Übernahme
+- `app/geld.py`: Beträge lesen und schreiben (deutsch und englisch, mehrdeutiges „1,299“ ist ein Fehler)
+- `app/links.py`: Adressen säubern und Shopnamen
+- `app/db.py`: SQLite, Aufbau, Sicherungen
+- `app/static/js/`: `basis` (Zustand, Formate, Tooltips, Hover-Karten), `liste`, `detail`, `einlesen`
+  (mit dem Lesezeichen `seiteLesen`), `einstellungen`, `start` (Adressen und Ereignisse)

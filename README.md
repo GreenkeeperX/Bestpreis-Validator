@@ -1,108 +1,91 @@
-# Bestpreis-Validator
+# Kaufzentrale
 
-Persönlicher, selbst gehosteter Kauf- und Produktmanager: Kaufideen, Wunschlisten, Produktalternativen, Händlerangebote, Preisverläufe, Zielpreise und Kaufplanung an einem Ort.
+Eine Seite für alles, was du kaufen willst: Vorhaben sammeln, Preise mehrerer Shops mit Datum festhalten, den
+besten belegten Preis sehen und erst kaufen, wenn er stimmt. Ersetzt Merkzettel, Wunschlisten, Lesezeichenordner und
+die Excel-Liste. Läuft als kleiner Container im Heimnetz (Portainer), ohne Konto und ohne Cloud.
 
-## Ziele
+## Kurzanleitung
 
-- Geizhals-, Idealo- und Amazon-Wunschlisten sowie Preiswecker und beliebige Händlerlinks zusammenführen.
-- Kaufabsicht und Recherchestatus unabhängig erfassen; Kaufideen ohne festgelegtes Modell zulassen.
-- Produkte und Varianten verlässlich zuordnen, weitere Bezugsquellen finden und Preise einschließlich Versand und bedingter Rabatte vergleichen.
-- Historische Preise, Datenalter, Verfügbarkeit und nachvollziehbare Preisurteile darstellen.
-- Alternativen, Anforderungen, Testberichte, Notizen, Budgets und abgeschlossene Käufe verwalten.
-- Ressourcenschonend, lokal und ohne verpflichtende Abonnements betreiben.
+1. **Notieren.** Oben in der Liste Titel oder Adresse eintragen. Mit Adresse entsteht der Titel aus dem Link.
+   Neues landet im **Eingang**.
+2. **Einlesen.** Unter *Einlesen* geht auf einmal: eingefügter Text mit Adressen, CSV oder Excel (.xlsx), exportierte
+   Browser-Lesezeichen (Ordner werden Kategorien) und das Lesezeichen **„Seite lesen“**. Vor dem Übernehmen zeigt eine
+   Vorschau je Zeile, was passiert: neu, nur neuer Preis, schon vorhanden, doppelt oder fehlerhaft.
+3. **Sichten.** Im Eingang je Vorhaben *Aktiv*, *Später* oder *Verwerfen*.
+4. **Preise.** In den Einzelheiten Preis, Versand und Datum je Shop eintragen. Je Shop zählt der jüngste Preis.
+   Die Links „Suchen bei“ öffnen Geizhals, Idealo, Amazon, mydealz und Google Shopping mit dem Titel.
+5. **Kaufen.** Status *Gekauft* mit bezahltem Preis; das Vorhaben wandert ins Archiv.
 
-## Entwicklungsstand
+### Lesezeichen „Seite lesen“
 
-[Fortgeschriebenes Gesamtkonzept](docs/KONZEPT.md) · [Roadmap](ROADMAP.md)
+Das Lesezeichen läuft im eigenen Browser auf der Shopseite und schickt, was es dort findet, an die Kaufzentrale.
+Der Server ruft keine Shops selbst ab. Erkannt werden:
 
-Phase 0: Vorlagen- und Quellenprüfung. Erste Codebefunde und vorläufige Architekturentscheidung in [Projektvergleich](docs/PROJEKTVERGLEICH.md), Quellenstatus in [Quellenprüfung](docs/QUELLEN.md). Noch keine nutzbare Anwendung oder bestätigten Live-Adapter. Die endgültige technische Basis wird erst nach dem praktischen Vergleich ausgewählt.
+- Amazon-Wunschlisten (alle geladenen Einträge; vorher bis zum Ende scrollen),
+- Preislisten bei Geizhals und Idealo,
+- einzelne Produktseiten mit strukturierten Daten (JSON-LD oder Meta-Angaben, das haben die meisten Shops).
 
-### Offline-Prototyp
+Die Leser für bestimmte Seiten hängen vom Aufbau der Seite ab und können brechen, wenn der Shop seine Seite ändert.
+Dann hilft „Als Datei sichern“ und eine Meldung mit der Datei.
 
-`python3 tools/price_probe.py --self-test` führt elf synthetische Tests aus. `python3 tools/price_probe.py produktseite.html` extrahiert unbestätigte EUR-Angebotskandidaten aus lokalem UTF-8-HTML; keine Netzwerkverbindung, kein automatischer Bestpreis, keine zusätzlichen Pakete. Weitere Details: [Testbericht](docs/TESTBERICHT.md).
+## Begriffe
 
-`python3 tools/offer_validation.py` (5 Tests) und `python3 tools/offline_pipeline.py test` (8 Tests) prüfen Cent-Berechnung, Produktidentität und snapshotgebundene manuelle Angebotsprüfung. `python3 tools/offline_pipeline.py benchmark` misst den Rohpreisextraktor auf 15 synthetischen Fällen; `python3 tools/offline_pipeline.py fixtures` gibt den gemeinsamen Testkorpus als JSON aus. Der Prototyp bestätigt keine Angebote automatisch und greift nicht auf Händler zu.
+| Begriff | Bedeutung |
+|---|---|
+| Vorhaben | etwas, das du kaufen willst, mit Links, Preisen, Zielpreis, Priorität, Kategorie |
+| Eingang | neu notiert oder eingelesen, noch nicht gesichtet |
+| Bester Preis (★, Gold) | jüngster Preis je Shop, davon der günstigste mit bekanntem Versand |
+| ≈ | Versand unbekannt, der Gesamtpreis ist unsicher |
+| Veraltet (violett) | Preis älter als 30 Tage |
+| Zielpreis | ab diesem Gesamtpreis inklusive Versand würdest du kaufen |
+| Wiedervorlage | Tag, an dem das Vorhaben als fällig erscheint |
 
-### Experimenteller Datenbank-Prototyp
+Alle Farben und Zeichen stehen auch in der Oberfläche unter *Einstellungen*. Regeln für Farben, Tabellen und Tooltips:
+[docs/oberflaeche.md](docs/oberflaeche.md).
 
-```sh
-python3 tools/extraction_v2.py
-python3 tools/wish_store.py test
-python3 tools/wish_store.py add "Saugwischroboter" --intent must --research research --target-cents 50000
-python3 tools/wish_store.py list
-```
+## Betrieb
 
-Die CLI speichert Kaufwünsche in `data/wishes.sqlite` (optional `--db PFAD` vor dem Unterbefehl). Zielpreis in Cent; die Kaufabsicht und der Recherchestatus sind getrennt. Dies ist ein Wegwerf-Prototyp ohne zugesicherte Migration, kein produktiver Wunschlistenspeicher. Extraktor v2 unterstützt eingeschränkte Microdata und lokale JSON-LD-Referenzen, bleibt aber von der bisherigen Validierung getrennt. Keine Live-Quellen.
+Portainer: *Stacks → Add stack* und den Inhalt von [docker-compose.yml](docker-compose.yml) einfügen. Danach unter
+`http://<server>:8790` aufrufen. Das Image entsteht bei jedem Push auf `main` (GitHub Actions) und liegt unter
+`ghcr.io/greenkeeperx/kaufzentrale`; Watchtower holt neue Versionen.
 
-### Weitere experimentelle Bausteine
+Lokal ohne Docker (Python 3.11 oder neuer, keine Pakete nötig):
 
-`python3 tools/store_v2.py test` prüft Schema-Migration 1→2, Bearbeitung/Archiv und mehrere Varianten. `python3 tools/store_v2.py add "Kaufidee"` und `python3 tools/store_v2.py list` nutzen standardmäßig eine getrennte experimentelle Datenbank `data/wishes-v2.sqlite`. Eine bestehende v1-Datenbank nur als Kopie mit `--db PFAD` testen: Migration ist nicht rückwärtskompatibel; Backup-/Restore-Stresstests fehlen.
+    DATA_DIR=./data python3 -m app.server
 
-`python3 tools/review_v2.py` prüft die integrierte konservative Angebotsprüfung. Keine Live-Daten oder automatische Freigabe. Details im [Testbericht](docs/TESTBERICHT.md).
+Tests:
 
-## Lokale Browser-Vorschau (experimentell)
+    python3 -m unittest tests.test_all
 
-Python 3.12/3.13, keine zusätzlichen Pakete. Im Repository-Verzeichnis:
+### Adresse und Zugriff
 
-```sh
-python3 tools/web_preview.py
-```
+Es gibt keine Anmeldung. Die Kaufzentrale gehört ins Heimnetz und nicht offen ins Internet. Gegen DNS-Rebinding
+nimmt der Server nur Anfragen an IP-Adressen, Namen ohne Punkt und Namen im eigenen Netz (`.home.arpa`, `.local`,
+`.lan`, `.internal`) an. Wer über eine eigene Domain zugreift (etwa hinter einem Reverse-Proxy mit Anmeldung), trägt
+sie in `ALLOWED_HOSTS` ein, mehrere mit Komma; `.beispiel.de` gilt für alle Namen darunter.
 
-Öffne http://127.0.0.1:8788 im Browser. Beenden mit Strg+C. Andere lokale Ports: `--port 8790`. Die Vorschau bindet ausschließlich an 127.0.0.1; keine LAN-Freigabe, kein Reverse-Proxy-Betrieb, keine Benutzeranmeldung. Nur für vertrauenswürdige lokale Testumgebung. Eigene Datenbank `data/web-preview.sqlite` (optional `--db PFAD`); keine produktiven Originaldaten verwenden. Der Import legt eine zusätzliche Tabelle im experimentellen v2-Schema an; vollständige Migrations-/Backup-Tests sind offen.
+Schreibende Anfragen nimmt der Server nur von der eigenen Seite an (Origin und Sec-Fetch-Site).
 
-Funktionen: Kaufwünsche anlegen, ändern, suchen/filtern, archivieren/wiederherstellen; Notizen, Kaufabsicht, Recherche, Zielpreis. Unter **Einlesen** URLs zeilenweise oder CSV-Inhalt (Kopfzeile `title,url` oder `url`, Komma als Trennzeichen) einfügen, Quelle benennen, Vorschau prüfen und bestätigen. Maximal 100 Links je Import. Keine Webseiten werden abgerufen. Identische URLs werden beim erneuten Import übersprungen (keine Änderung vorhandener Wünsche); unterschiedliche Varianten-URLs bleiben getrennt. Noch keine Produktidentifikation oder Zusammenführung mehrerer Herkunftslisten.
+### Daten und Sicherung
 
-Tests: `python3 tools/test_web_preview.py`. Keine echten Wunschlisten oder Zugangsdaten in Git speichern.
+Alles liegt in einer SQLite-Datei `kaufzentrale.db` im Datenordner (`/data` im Container). Einmal am Tag (wenn es
+Vorhaben gibt) und vor jedem Update der Datenbank entsteht eine Kopie unter `backups/`; die letzten 14 bleiben.
+Unter *Einstellungen* lassen sich Sicherungen herunterladen und alle Daten als CSV (für Excel) oder JSON exportieren.
 
-### Manuelle Preisverwaltung
+Wiederherstellen:
 
-In den Einzelheiten eines Kaufwunsches unter **Produktalternativen und Angebote**:
-1. Eine konkrete Produktalternative mit Hersteller, Modell, Variante und optionaler GTIN anlegen.
-2. Pro Variante Händlerangebot mit Produkt-URL und Zustand anlegen.
-3. Artikelpreis, Versand, Verfügbarkeit und Rabattbedingungen als neue Beobachtung erfassen. Leere Preise bleiben unbekannt; Versand 0 nur bei tatsächlich kostenlosem Versand.
+1. Container stoppen.
+2. Im Volume `kaufzentrale.db` sowie, falls vorhanden, `kaufzentrale.db-wal` und `kaufzentrale.db-shm` entfernen.
+3. Die gewünschte Sicherung als `kaufzentrale.db` in den Datenordner legen.
+4. Container starten.
 
-Der manuelle Bestpreis wird je Variante aus der letzten Beobachtung jedes Angebots berechnet (maximal 24 Stunden alt, EUR, Neuware, verfügbar, keine Bedingungen, beide Preisbestandteile bekannt). Das historische Tief nutzt vergleichbare vergangene Beobachtungen, auch wenn das Angebot inzwischen nicht mehr verfügbar ist. Die letzten 30 Beobachtungen je Angebot und Zielpreisabstand sind in den Details sichtbar. Alle Angaben sind manuell, nicht live verifiziert. Keine automatische Zusammenführung von Produkten oder Händleridentitäten. Preisbeobachtungen sind noch nicht korrigierbar; weiter nur Testdaten verwenden. Die zusätzlichen Preistabellen haben eine separate Komponenten-Schemaversion; vollständige Migration und Backup/Restore bleiben offen.
+Eine Sicherung im selben Volume schützt nicht vor dem Verlust des Servers: ab und zu herunterladen.
 
-Tests: `python3 tools/test_manual_prices.py`.
+## Aufbau
 
-### Jetzt-Ansicht
-
-Unter **Jetzt** werden aktuelle manuell erfasste Zielpreisangebote angezeigt, pro Kaufwunsch und Variante jeweils das günstigste vergleichbare Angebot. Archivierte Wünsche, fehlende Zielpreise, veraltete, nicht verfügbare oder bedingte Angebote sowie unbekannter Versand werden ausgeschlossen. Filter nach Kaufabsicht; Recherchefortschritt bleibt sichtbar. Keine Kaufempfehlung und keine Live-Verifikation.
-
-### Manuelle SQLite-Sicherung und Wiederherstellung
-
-Vor Änderungen an Testdaten oder Updates:
-
-```sh
-mkdir -p -m 700 backups
-python3 tools/backup_db.py backup data/web-preview.sqlite "backups/web-preview-$(date +%Y%m%d-%H%M%S).sqlite"
-```
-
-Für einen Wiederherstellungstest die konkrete Sicherungsdatei auswählen, Anwendung zunächst beenden und in eine **neue** Datei wiederherstellen:
-
-```sh
-python3 tools/backup_db.py restore backups/DATEINAME.sqlite data/restore-test.sqlite
-python3 tools/web_preview.py --db data/restore-test.sqlite
-```
-
-DATEINAME durch den tatsächlichen Dateinamen ersetzen. Keine vorhandene Datenbank oder SQLite-Nebendatei wird überschrieben. Sicherung verwendet die SQLite Backup API (auch WAL-Inhalte), prüft unterstützte Schemaversion, Datenbankintegrität und Fremdschlüssel, legt die Zieldatei mit restriktiven Rechten an. Zielverzeichnis muss existieren, auf einem Linux-Dateisystem liegen und vertrauenswürdig sein. Sicherung enthält alle privaten Daten unverschlüsselt; niemals in Git oder öffentlich ablegen. Keine automatische Sicherung, keine komplette Migrationsgarantie oder externe Sicherung. Weiterhin nur Testdaten verwenden.
-
-Tests: `python3 tools/test_backup_now.py`.
-
-### Vorhaben, Schnellsichtung und Massenentscheidungen
-
-Die Vorhabenansicht zeigt eine kompakte Tabelle. Klick auf Spaltenkopf sortiert den gesamten gefilterten Bestand vor der Pagination; unbekannte Werte bleiben am Ende. Zeilen und Filter sind einklappbar. Preise sind die günstigste aktuelle vergleichbare manuelle Alternative, keine Live-Bestpreise; konkrete Variantenpreise in den Einzelheiten. Quellenlinks öffnen sich separat.
-
-Unter **Zu erledigen** stehen aktive Vorhaben ohne persönliche Sichtung oder mit einer Sichtung vor mehr als 180 Tagen (vorläufige feste Frist). In den Einzelheiten Priorität und Entscheidung speichern. Behalten, Zurückstellen, Verwerfen, Erledigt, Archivieren und Reaktivieren sind getrennte Aktionen; keine Löschung. Massenentscheidung über ausdrücklich angekreuzte Einträge der sichtbaren Seite (maximal 50); bei einem Revisionskonflikt wird die gesamte Aktion abgebrochen. Archiv zeigt auch zurückgestellte, verworfene und erledigte Vorhaben; Jetzt nur aktive, nicht archivierte. Identischer URL-Wiederimport ändert keine Entscheidung.
-
-Neue additive versionierte Lebenszyklus-Tabellen; ältere v2-Bestände bleiben erhalten, ohne eine erfundene persönliche Sichtung. Backup-Werkzeug prüft auch diese Komponenten. Noch keine einheitliche Gesamtmigration oder automatische Vorab-Sicherung. Vorhandener Archiv-Haken in der Bearbeitungsmaske ist ein alter Weg und protokolliert nicht wie die neuen Entscheidungen; zum Reaktivieren nichtaktiver Vorhaben die explizite Entscheidung verwenden. Weiter nur Testdaten/Kopien verwenden.
-
-Tests: `python3 tools/test_lifecycle.py`.
-
-## Datenschutz
-
-Dieses Repository ist öffentlich. Private Wunschlisten, Kontodaten, Cookies, Zugangsdaten, echte Kaufdaten und private Screenshots gehören ausschließlich in lokale Datenverzeichnisse und niemals in Git.
-
-## Projektprinzip
-
-Eigenständiges Projekt; geeignete Lösungen aus eShop-Kompass, VR-Navigator, Pokédex, Buch-Radar und Webpage Analyzer nach Prüfung gezielt übernehmen. Kein verpflichtender gemeinsamer Code-Kern. Fremdcode nur nach Lizenzprüfung; keine Lizenzentscheidung vor der Vorlagenwahl.
+- `app/server.py`: Webserver und JSON-Schnittstelle (nur Standardbibliothek)
+- `app/vorhaben.py`: Vorhaben, Links, Preise und die Preisbewertung
+- `app/importe.py`: Einlesen (Text, CSV, xlsx, Lesezeichen, Seite lesen) mit Vorschau
+- `app/geld.py`, `app/links.py`: Beträge in Cent, Adressen säubern (Tracking weg, Amazon auf `/dp/ASIN`)
+- `app/db.py`: SQLite, Aufbau, Sicherungen
+- `app/static/`: Oberfläche ohne Build-Schritt
