@@ -623,3 +623,23 @@ Basis 7a91956, vier CI-Läufe erfolgreich; Laufzeitcode unverändert gegenüber 
 Separater manueller Linux-Namespace-Test test_rotation_readonly_mount.py: temporäres Auth-Verzeichnis tatsächlich bind-gemountet und auf read-only remountet; statvfs und EROFS bei Schreibversuch bestätigen die Mount-Eigenschaft, Geräte-/Inodegleichheit bestätigt dasselbe Verzeichnis. Unix-Socket-CLI-Start über read-only Alias während exklusiver Wartung verweigert; laufender Server sperrt Rotation über beschreibbaren Originalpfad; nach Stopp Austausch und erneuter Start erfolgreich. Beide Python-Versionen erfolgreich, ein zusätzlicher Lauf mit UID 10001 außerhalb des Benutzer-Namespace erfolgreich (innerhalb UID 0 abgebildet). Kein Docker-/Portainer- oder Zielhardware-Test, keine allgemeine Aussage über andere Mount- oder Dateisystemtypen.
 
 Der lokale erweiterte Patch enthält fünf Dateien einschließlich der drei Rotations-/Abnahmetestdateien. Rückwärts-/Vorwärtsanwendung und Bytegleichheit geprüft. Vollständige unabhängige Offline-Matrix weiterhin nicht rekonstruiert; direkter Git-Zugriff DNS-blockiert, Archivabruf ebenfalls nicht möglich. Deshalb keine Serverstart-Änderung in Git; Original-Auth-Einstieg, vollständige projektweite Matrix, Docker und kontrollierte SIGTERM-Abnahme bleiben offen. Recovery und weitere Vorlagenprüfung in dieser Etappe nicht erweitert. Keine Änderung am Produktionsbetrieb oder an Workflows.
+
+### R45.2b.2 – Abnahme und Integration des Passwortwechsels
+
+Basis 60abe24 (CI 4/4 erfolgreich), commitgenauer Git-Checkout statt rekonstruierter Teilkopie; Git-Tree aller 112 Dateien identisch. Laufzeit-Blobs nach Integration: web_auth.py c07e96109a5ba4076ef663b8b029e507bc07c53c, web_preview.py 370b302bb1d15d72b0186d910b9e659f60a64ac0.
+
+Review (statisch, vollständig für die beiden Laufzeitdateien und die Rotationstests):
+- Sperrvertrag: kooperative `flock` auf stabiler Verzeichnis-FD; Server geteilt über die gesamte Prozesslebensdauer (atexit), Wartung exklusiv nichtblockierend. Kein Lock auf dem ersetzten Datei-Inode, kein stiller Fallback. Funktioniert über Container-Grenzen hinweg auf demselben Host-Inode (Docker-Abnahme belegt); nur für kooperierende Versionen, nicht gegen Fremdschreiber.
+- Austausch: neue Zufallsdatei O_EXCL 0600, fsync, `os.replace` relativ zur Verzeichnis-FD, Verzeichnis-fsync; Fehler vor Austausch erhalten alte Datei, Fehler nach Austausch werden als VerifierDurabilityError gemeldet, nicht zurückgerollt. Initialisierung bleibt RENAME_NOREPLACE.
+- CLI: Passwortabfrage nur per TTY, GetPassWarning als Fehler (kein Echo-Fallback), altes Passwort geprüft, neues muss abweichen und make_verifier-Grenzen erfüllen.
+- Signale: Handler setzen nur ein Flag; separater Watcher ruft `shutdown()`; `daemon_threads=False`, damit zugelassene Worker vor Freigabe der Sperre fertig werden. Grenze: Drain dauert höchstens so lange wie die bestehenden Header-/Body-Fristen bzw. die Fachaktion; die Compose-Stop-Grace-Period von 60 s deckt die bekannten Fristen ab, danach SIGKILL mit SQLite-Rollback (belegt).
+- Nebenbefund (P3, kein Blocker): schlägt in `_publish_verifier` das Aufräumen der temporären Datei fehl, überdeckt dieser Fehler die ursprüngliche Ausnahme. Wirkung nur auf die Fehlermeldung, Sicherheitsverhalten unverändert.
+
+| ID | Priorität | Befund |
+|---|---|---|
+| R51 | P1 | Nach erzwungenem Prozessende bleibt die Unix-Socket-Datei zurück; jeder Neustart scheitert mit FileExistsError, bis manuell bereinigt wird. In der Docker-Abnahme reproduziert. Vorbestehend seit 29.3c.2a, nicht durch R45.2 verursacht. |
+
+| Datei | Commit | Prüftiefe | Befunde | Status |
+|---|---|---|---|---|
+| tools/web_auth.py, tools/web_preview.py | 60abe24 + R45.2b.2 | vollständig statisch, Offline-Folge, Docker-Abnahme | R45, R51 | lokal bestanden, CI offen |
+| tools/test_verifier_rotation.py, test_rotation_cli.py, test_rotation_transaction.py, test_rotation_readonly_mount.py, test_container_rotation_acceptance.py, test_web_auth.py | neu / Änderung | vollständig gelesen, ausgeführt | – | lokal bestanden, CI offen |

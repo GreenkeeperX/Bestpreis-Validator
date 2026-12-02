@@ -300,4 +300,7 @@ if __name__=='__main__':
     from test_transient_expiry import TransientExpiryTests
     from test_header_deadline import HeaderDeadlineTests
     from test_verifier_publication import VerifierPublicationTests
+    from test_verifier_rotation import RotationTests as VerifierRotationTests
+    from test_rotation_cli import RotationCLITests
+    from test_rotation_transaction import RotationTransactionTests
     unittest.main()
