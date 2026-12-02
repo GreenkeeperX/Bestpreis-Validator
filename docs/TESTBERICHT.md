@@ -463,3 +463,19 @@ Dokumentationsbasis 7a9195658242c2493f0acd65b73e513a060524f5: alle vier CI-Läuf
 | Offline-Pipeline-Benchmark, compileall | erfolgreich | erfolgreich |
 
 Zusätzlich Node-Browserexport 5/5, JS-Syntax erfolgreich; Mount-Test unter UID 10001 außerhalb des isolierten Benutzer-Namespace (intern UID 0) ebenfalls 1/1. Keine negativen Assertions abgeschwächt. Testdateien des neuen lokalen Arbeitsstands: test_verifier_rotation.py f736f879fa0a772db29095f939b12e3aba4c425a, test_rotation_cli.py 5c5c5c811682422fa645eb610243578b2ef1f40c, test_rotation_readonly_mount.py 262032a38b7e2355149c103e54fd01a6242e0474; unveränderte Prototyp-Laufzeitblobs web_auth.py c07e96109a5ba4076ef663b8b029e507bc07c53c, web_preview.py c9202d95a6e21e85cae05961d0bfa9927f5241c4. Erweiterter lokaler Patch SHA256 c3c021394deb27eb02d653fabcab1d931059b23c57172acc0a4538b96364943c; Apply-Check, Rückwärts-/Vorwärtsanwendung und Bytegleichheit erfolgreich. Vollständige unabhängige Originaltestdateien (darunter Auth-Einstieg) weiterhin nicht lokal verfügbar; vollständige Offline-Matrix, Docker-/Portainer-, SIGTERM- und Zielsystem-Abnahme nicht erfolgt. Kein Prototyp- oder Testcode-Push, nur Dokumentation. Neue CI offen.
+
+### R45.2b.2 – vollständige Offline-Folge und Docker-Abnahme (02.12.2026)
+
+Commitgenauer Git-Checkout von 60abe24 (Tree 73be3a1d, 112 Dateien), Basis und Rotationsstand in getrennten Arbeitsverzeichnissen, Ausführung als nicht privilegierter Benutzer. Python 3.12.3 und 3.13.18, Node 22.
+
+| Prüfung | Basis 3.12 | Basis 3.13 | Rotation 3.12 | Rotation 3.13 |
+|---|---:|---:|---:|---:|
+| Workflow-Schritte offline-tests.yml | 34/34 | 34/34 | 34/34 | 34/34 |
+| Python-Testmethoden (Summe aller Schritte) | 374 | 374 | 374 | 374 |
+| Node test_browser_export.js | 5/5 | 5/5 | 5/5 | 5/5 |
+| test_web_auth.py mit eingebundenen Rotationstests, drei Läufe | – | – | 3×57/57 | 3×57/57 |
+| test_rotation_readonly_mount.py (unshare -Urm) | – | – | 1/1 | 1/1 |
+
+Docker-Abnahme `tools/test_container_rotation_acceptance.py` (Docker 29, Image aus diesem Stand, nur synthetische Daten, Wegwerfvolume): 41/41 Prüfungen, zwei weitere vollständige Läufe ebenfalls 41/41. Belegt: gehärtete Laufzeit wie compose.proxy-test.yaml; Verifier im Container mit 0600/UID 10001 erzeugt; CLI-Rotation ohne TTY abgewiesen; Rotation über read-only Mount scheitert (EROFS); Serverstart bei gehaltener Wartungssperre mit Exit 1 verweigert; `docker stop` mit zugelassener authentifizierter Budget-Transaktion: Listener schließt, Container läuft weiter, Rotation gesperrt, nach Freigabe HTTP 303, Exit 0, genau ein Datensatz, integrity_check ok; abgelaufene Stop-Grace-Period (3 s): SIGKILL, Exit 137, Rollback; Rotation nach vollständigem Stopp, Neustart, alte Sitzung und altes Passwort abgewiesen, neues Passwort und Daten unverändert. Nebenbei reproduziert: R51 (verwaister Socket nach SIGKILL blockiert Neustart).
+
+Grenzen: keine Portainer-/Zielhardware-/Stromausfallprüfung, nur das lokale Dateisystem des Testhosts geprüft, Docker-Abnahme nicht in CI. CI des Integrationscommits offen.

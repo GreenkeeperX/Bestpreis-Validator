@@ -1,21 +1,23 @@
 """Local-only experimental web UI and URL/CSV import. No outbound requests."""
 import argparse
+import atexit
 import csv
 import re
 import secrets
+import signal
 import sqlite3
 import ssl
 import shutil
 import threading
 import time
-from contextlib import closing
+from contextlib import closing, contextmanager, ExitStack
 from datetime import datetime, timezone
 from web_http import BoundedHTTPServer, PrivateUnixHTTPServer, validate_public_origin, LocalHTTPHandler, FormRequestError, MAX_BODY, MAX_QUERY_FIELDS, MAX_CONNECTIONS, MAX_IMPORT_BODY
 from pathlib import Path
 from web_get import handle_get
 from web_post import handle_post, IMPORT_PAGE
 from web_state import ServerState
-from web_auth import Auth, AuthError, cookie_token, cookie_header, load_verifier
+from web_auth import Auth, AuthError, cookie_token, cookie_header, load_verifier, verifier_directory, _load_verifier
 from urllib.parse import parse_qs, urlsplit, urlencode
 
 from store_v2 import update_wish
@@ -170,6 +172,39 @@ def make_tls_context(cert,key):
     return context
 
 
+@contextmanager
+def cli_stop_request():
+    """Signals only record intent; do not interrupt dispatch or worker drain."""
+    stopping=False
+    def request_stop(signum,frame):
+        nonlocal stopping
+        stopping=True
+    with ExitStack() as restore:
+        for signum in (signal.SIGINT,signal.SIGTERM):
+            previous=signal.signal(signum,request_stop)
+            restore.callback(signal.signal,signum,previous)
+        yield lambda: stopping
+
+
+def serve_cli(server,stopping):
+    """Use the stdlib shutdown contract from a different thread."""
+    if stopping():
+        return
+    finished=threading.Event()
+    def watch():
+        while not finished.wait(.1):
+            if stopping():
+                server.shutdown()
+                return
+    watcher=threading.Thread(target=watch,name='bpv-cli-stop')
+    watcher.start()
+    try:
+        server.serve_forever()
+    finally:
+        finished.set()
+        watcher.join()
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--db',type=Path,default=Path('data/web-preview.sqlite'))
@@ -180,30 +215,37 @@ def main():
     p.add_argument('--proxy-socket',type=Path,help='private Unix socket, no TCP listener')
     p.add_argument('--public-origin',help='exact canonical HTTPS origin for trusted local proxy')
     args=p.parse_args()
-    try:
-        if (args.proxy_socket is None)!=(args.public_origin is None) or (args.proxy_socket is not None and (args.auth_file is None or args.tls_cert is not None or args.tls_key is not None)):
-            raise ValueError('invalid proxy configuration')
-        if args.public_origin is not None:
-            validate_public_origin(args.public_origin)
-        if (args.tls_cert is None)!=(args.tls_key is None) or (args.tls_cert is not None and args.auth_file is None):
-            raise ValueError('TLS requires certificate, key and authentication')
-        verifier=load_verifier(args.auth_file) if args.auth_file is not None else None
-        tls_context=make_tls_context(args.tls_cert,args.tls_key) if args.tls_cert is not None else None
-    except (OSError,ValueError,TypeError):
-        p.exit(1,'Ungültige private Authentifizierungs-/TLS-Konfiguration.\n')
-    args.db.parent.mkdir(parents=True,exist_ok=True)
-    with closing(open_web_db(args.db)):
-        pass
-    with make_server(args.db,args.port,verifier=verifier,tls_context=tls_context,proxy_socket=args.proxy_socket,public_origin=args.public_origin) as server:
-        if args.proxy_socket is not None:
-            print('Bestpreis-Validator: privater Proxy-Socket aktiv',flush=True)
-        else:
-            scheme='https' if tls_context is not None else 'http'
-            print(f'Bestpreis-Validator: {scheme}://127.0.0.1:{server.server_port}',flush=True)
+    with cli_stop_request() as stopping, ExitStack() as lease:
         try:
-            server.serve_forever()
-        except KeyboardInterrupt:
+            if (args.proxy_socket is None)!=(args.public_origin is None) or (args.proxy_socket is not None and (args.auth_file is None or args.tls_cert is not None or args.tls_key is not None)):
+                raise ValueError('invalid proxy configuration')
+            if args.public_origin is not None:
+                validate_public_origin(args.public_origin)
+            if (args.tls_cert is None)!=(args.tls_key is None) or (args.tls_cert is not None and args.auth_file is None):
+                raise ValueError('TLS requires certificate, key and authentication')
+            verifier=None
+            if args.auth_file is not None:
+                dirfd,name=lease.enter_context(verifier_directory(args.auth_file))
+                verifier=_load_verifier(name,dirfd=dirfd)
+            tls_context=make_tls_context(args.tls_cert,args.tls_key) if args.tls_cert is not None else None
+        except (OSError,ValueError,TypeError):
+            p.exit(1,'Ungültige private Authentifizierungs-/TLS-Konfiguration.\n')
+        args.db.parent.mkdir(parents=True,exist_ok=True)
+        with closing(open_web_db(args.db)):
             pass
+        with make_server(args.db,args.port,verifier=verifier,tls_context=tls_context,proxy_socket=args.proxy_socket,public_origin=args.public_origin) as server:
+            if verifier is not None:
+                # Keep lease until process teardown, even if closing the
+                # server is interrupted. Non-daemon workers drain before
+                # interpreter atexit; abrupt process death releases the FD.
+                server.daemon_threads=False
+                atexit.register(lease.pop_all().close)
+            if args.proxy_socket is not None:
+                print('Bestpreis-Validator: privater Proxy-Socket aktiv',flush=True)
+            else:
+                scheme='https' if tls_context is not None else 'http'
+                print(f'Bestpreis-Validator: {scheme}://127.0.0.1:{server.server_port}',flush=True)
+            serve_cli(server,stopping)
 
 
 if __name__=='__main__':

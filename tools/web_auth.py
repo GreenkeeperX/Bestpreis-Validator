@@ -5,6 +5,9 @@ challenges are bounded, process-local and lost on restart.
 """
 import argparse
 from collections import deque
+from contextlib import contextmanager
+import fcntl
+import warnings
 from dataclasses import dataclass, field
 import getpass
 import hashlib
@@ -56,7 +59,11 @@ def make_verifier(password):
 
 def load_verifier(path):
     private_parent(path)
-    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+    return _load_verifier(path)
+
+
+def _load_verifier(path,*,dirfd=None):
+    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=dirfd)
     with os.fdopen(fd,'rb') as stream:
         s=os.fstat(stream.fileno())
         if not stat.S_ISREG(s.st_mode) or s.st_uid!=os.geteuid() or stat.S_IMODE(s.st_mode)!=0o600 or s.st_nlink!=1 or not 0<s.st_size<=1024:
@@ -94,22 +101,35 @@ def _rename_noreplace(dirfd,source,destination):
         raise OSError(code,os.strerror(code))
 
 
-def write_verifier(path,verifier):
-    """Publish a complete mode-0600 verifier once, never replace an existing name."""
-    if (not isinstance(verifier,Verifier) or type(verifier.salt) is not bytes
-            or type(verifier.digest) is not bytes or len(verifier.salt)!=16
-            or len(verifier.digest)!=32):
-        raise ValueError('invalid verifier')
+@contextmanager
+def verifier_directory(path,*,exclusive=False):
+    """Cooperative lock on a stable directory, not the replaceable verifier inode.
+
+    Linux local filesystem only; server uses a shared lease and maintenance
+    uses an exclusive lease. Older processes and manual writers must be stopped.
+    """
     path=Path(path).absolute()
     parent=private_parent(path)
     dirfd=os.open(parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
-    temporary=None
     try:
         info=os.fstat(dirfd)
         if info.st_uid!=os.geteuid() or info.st_mode & 0o022:
             raise ValueError('invalid private verifier directory')
+        fcntl.flock(dirfd,(fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)|fcntl.LOCK_NB)
+        yield dirfd,path.name
+    finally:
+        os.close(dirfd)
+
+
+def _publish_verifier(dirfd,destination,verifier,*,replace=False):
+    if (not isinstance(verifier,Verifier) or type(verifier.salt) is not bytes
+            or type(verifier.digest) is not bytes or len(verifier.salt)!=16
+            or len(verifier.digest)!=32):
+        raise ValueError('invalid verifier')
+    temporary=None
+    try:
         name='.bpv-verifier-'+secrets.token_hex(16)+'.tmp'
-        if name==path.name:
+        if name==destination:
             raise ValueError('temporary name collides with destination')
         fd=os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=dirfd)
         temporary=name
@@ -118,20 +138,45 @@ def write_verifier(path,verifier):
             json.dump({'version':1,'salt':verifier.salt.hex(),'digest':verifier.digest.hex()},stream)
             stream.flush()
             os.fsync(stream.fileno())
-        _rename_noreplace(dirfd,temporary,path.name)
+        if replace:
+            os.replace(temporary,destination,src_dir_fd=dirfd,dst_dir_fd=dirfd)
+        else:
+            _rename_noreplace(dirfd,temporary,destination)
         temporary=None
         try:
             os.fsync(dirfd)
         except OSError:
-            # The final name already refers to a valid, single-link file.
-            # Do not roll back or imply that retrying init can replace it.
             raise VerifierDurabilityError('verifier published; directory sync failed') from None
     finally:
-        try:
-            if temporary is not None:
-                os.unlink(temporary,dir_fd=dirfd)
-        finally:
-            os.close(dirfd)
+        if temporary is not None:
+            os.unlink(temporary,dir_fd=dirfd)
+
+
+def write_verifier(path,verifier):
+    """Low-level exclusive initial publication; never replaces an existing name."""
+    # Keep the existing non-overwriting API; the CLI takes the maintenance lock.
+    path=Path(path).absolute()
+    parent=private_parent(path)
+    dirfd=os.open(parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:
+        info=os.fstat(dirfd)
+        if info.st_uid!=os.geteuid() or info.st_mode & 0o022:
+            raise ValueError('invalid private verifier directory')
+        _publish_verifier(dirfd,path.name,verifier)
+    finally:
+        os.close(dirfd)
+
+
+def rotate_verifier(path,old_password,new_password):
+    """Offline password change; fail closed on busy directory or invalid verifier."""
+    with verifier_directory(path,exclusive=True) as (dirfd,name):
+        old=_load_verifier(name,dirfd=dirfd)
+        if not old.check(old_password):
+            raise ValueError('current password rejected')
+        if new_password==old_password:
+            raise ValueError('new password must differ')
+        new=make_verifier(new_password)
+        _publish_verifier(dirfd,name,new,replace=True)
 
 
 def cookie_token(headers,*,secure=False):
@@ -253,22 +298,30 @@ class Auth:
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('command',choices=['init'])
+    p.add_argument('command',choices=['init','rotate'])
     p.add_argument('file',type=Path)
     args=p.parse_args()
     try:
         import sys
         if not sys.stdin.isatty():
             raise ValueError('interactive terminal required')
-        password=getpass.getpass('New password: ')
-        if password!=getpass.getpass('Repeat password: '):
-            raise ValueError('password mismatch')
-        write_verifier(args.file,make_verifier(password))
+        # Never allow getpass to fall back to an echoing input stream.
+        with warnings.catch_warnings():
+            warnings.simplefilter('error',getpass.GetPassWarning)
+            old=getpass.getpass('Current password: ') if args.command=='rotate' else None
+            password=getpass.getpass('New password: ')
+            if password!=getpass.getpass('Repeat password: '):
+                raise ValueError('password mismatch')
+        if args.command=='rotate':
+            rotate_verifier(args.file,old,password)
+        else:
+            with verifier_directory(args.file,exclusive=True) as (dirfd,name):
+                _publish_verifier(dirfd,name,make_verifier(password))
     except VerifierDurabilityError:
         p.exit(1,'Private verifier published but directory sync failed; check the existing file before retrying.\n')
-    except (OSError,ValueError,EOFError):
-        p.exit(1,'Could not create private verifier (check password, permissions and existing file).\n')
-    print('Private verifier created. Keep it outside the repository.')
+    except (OSError,ValueError,EOFError,getpass.GetPassWarning):
+        p.exit(1,'Verifier operation rejected (check password, permissions, file and stop all server processes).\n')
+    print('Private verifier saved. Keep it outside the repository; start the server again after maintenance.')
 
 
 if __name__=='__main__':
