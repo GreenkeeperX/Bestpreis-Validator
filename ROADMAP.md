@@ -5,27 +5,72 @@ in Commits und Pull Requests.
 
 ## Entscheidungen
 
-- **02.12.2026: Neubau statt Weiterbau.** Die erste Fassung (Preisprüfung mit Mehrquellen-Import, Konten, Passwörtern,
-  Unix-Socket, eigener Prüfpipeline) war für den Kern zu groß. Kern: Kaufvorhaben und Preisvergleiche an einem Ort,
+- **02.12.2026: Neubau statt Weiterbau.** Die erste Fassung (Preisprüfung mit Mehrquellen-Import, Revisions- und
+  Audit-Ketten, eigener Prüfpipeline) war für den Kern zu groß. Kern: Kaufvorhaben und Preisvergleiche an einem Ort,
   Tabelle als Hauptansicht, Import aus den bisherigen Listen, Preise mit Shop und Datum als Beleg. Die alte Fassung
-  bleibt in der Git-Geschichte.
-- **Kein Abruf von Shops durch den Server.** Shops sperren automatische Abrufe, Preise auf fremden Seiten ändern sich
-  ständig und ein Server im Heimnetz soll nicht ins Netz greifen. Stattdessen liest das Lesezeichen „Seite lesen“
-  im eigenen Browser, was man ohnehin gerade ansieht.
-- **Keine Anmeldung.** Ein Nutzer, Heimnetz, Schutz über Host-Prüfung und Origin wie in den Schwesterprojekten. Wer
-  von außen zugreifen will, setzt einen Reverse-Proxy mit Anmeldung davor.
+  bleibt über den Tag `alte-fassung` erreichbar.
+- **02.12.2026: Preise sollen automatisch kommen.** Ziel ist der Abruf durch den Server mit Adaptern je Quelle,
+  Warteschlange, Quellenstatus und Verbindungstest wie in den Schwesterprojekten. Abrufe schonend: Pausen je Server,
+  bei 403 und 429 ruht die Quelle 24 Stunden, ehrliche Kennung, keine Umgehung von Sperren. Das Lesezeichen
+  „Seite lesen“ bleibt als zweiter Weg, etwa für Seiten mit Anmeldung oder gesperrte Quellen.
+- **02.12.2026: Anmeldung auch im Heimnetz.** Ein Passwort, Sitzung per Cookie, Sperre nach Fehlversuchen. Zugriff
+  nur aus dem Heimnetz oder per VPN; HTTPS über einen Reverse-Proxy, falls vorhanden. Host- und Origin-Prüfung bleiben.
+- **02.12.2026: Kennungen leicht.** EAN als Feld, vom Abruf gefüllt, Hinweis bei zwei Vorhaben mit derselben EAN.
+  Zusammenführen nur per Klick, nie automatisch. Varianten (Farbe, Größe) sind Alternativen eines Vorhabens.
 - **Beträge in Cent, unbekannt ist nie 0.** Fehlender Versand bleibt unbekannt (≈) und zählt nicht als belegter
   bester Preis.
+- **Gestrichen (02.12.2026):** eigene Skala für Kaufabsicht (Priorität und Status reichen), Recherchestatus,
+  Monatsbudget, Wunsch-/Sofortkauf-/Höchstpreis, Netzdiagramme, getrennte Datenpakete (eine Sicherung reicht),
+  Dateirechte- und Strukturprüfungen, Importjournal mit Wiederaufnahme, Seitenweise Anzeige, Messungen bis
+  10.000 Vorhaben.
 
-## Geplant
+## 0.1.x: in Betrieb nehmen
 
-- Preisverlauf als kleine Linie je Vorhaben (Daten sind schon da).
-- Hinweis, wenn ein Preis das Ziel erreicht (zunächst nur in der Oberfläche, kein Versand nach außen).
-- Wiederherstellen einer Sicherung aus der Oberfläche statt von Hand.
-- Varianten (Farbe, Größe) eines Vorhabens, wenn sich zeigt, dass das gebraucht wird.
+- Stack in Portainer anlegen, eigene Listen einlesen, Lesezeichen auf den echten Seiten prüfen und nachbessern.
+- Farbgebung überarbeiten.
+
+## 0.2: Anmeldung und Alltag
+
+- Anmeldung mit einem Passwort (siehe Entscheidungen).
+- „Rückgängig“ im Hinweis nach Statusänderung, Sammelaktion und Löschen.
+- Ansicht „Zu prüfen“: Eingang, fällige Wiedervorlagen und Vorhaben, die länger als eine einstellbare Frist nicht
+  angesehen wurden.
+- Tags zusätzlich zur Kategorie, mit Filter (deckt Kaufprojekte ab).
+- Zustand (neu, gebraucht, B-Ware) und „nicht lieferbar“ am Preis; Gold nur für lieferbare Neuware.
+- Preis bearbeiten statt nur löschen.
+- Filter „Ziel erreicht“.
+- Herkunft beim Einlesen speichern und filtern.
+- Sicherung aus der Oberfläche wiederherstellen, mit Sicherung davor.
+
+## 0.3: Automatischer Abruf
+
+- Einmalige Durchsicht der früher recherchierten Fremdprojekte (Preistracker, Parser, Abgleich, Wunschlisten) auf
+  übernehmbare Abrufmechanismen, Schnittstellen und Funktionen; Ergebnis als kurze Liste in `docs/`.
+- Abruf je Quelle: strukturierte Daten der Produktseite (JSON-LD, Microdata, Meta-Angaben) für beliebige Shops, eigene
+  Leser für Geizhals und Idealo; Amazon nur, soweit es ohne Umgehung geht.
+- Warteschlange mit Zeitplan, Pausen je Server, Ruhezeit bei 403/429, letzter Versuch getrennt vom letzten Erfolg;
+  veraltete Preise bleiben sichtbar markiert.
+- Quellenstatus und Verbindungstest in den Einstellungen, mit Trefferquote je Quelle und kopierbarem Protokoll.
+- Gespeicherte Beispielseiten je Quelle als Tests.
+- EAN als Feld, vom Abruf gefüllt; Hinweis auf Doppelte.
+
+## 0.4: Preise auswerten und kaufen
+
+- Preiswecker: Hinweis in der Oberfläche, wenn ein Preis das Ziel erreicht; Benachrichtigung nach außen optional.
+- Alternativen je Vorhaben mit eigenen Preisen; das Vorhaben zählt einmal.
+- Preis bei Aufnahme, Tief der letzten 90 Tage, kleine Verlaufslinie.
+- Geplanter Kaufmonat und Schätzpreis.
+- Mehrere Käufe je Vorhaben, Restmenge, Cashback als Betrag.
+
+## Ideen
+
+Gespeicherte Ansichten und Spaltenwahl, Garantieende am Kauf, Händlersuche per EAN (Google Shopping, Idealo,
+Geizhals), mydealz-Hinweise zu eigenen Vorhaben, Cashback- und Gutscheinhinweise am Preis (Cashback-Portale, PAYBACK,
+Mitarbeitervorteile), Kriterienliste für die Recherche, Produktbild und technische Daten aus dem Abruf, App-Symbol
+und Teilen-Ziel am Handy.
 
 ## Offen
 
-- Leser für Amazon-Wunschlisten, Geizhals und Idealo sind gegen nachgebaute Seiten geprüft, nicht gegen die echten
-  Seiten. Erste Rückmeldung aus dem Betrieb abwarten.
-- Name des Repositories: Das Tool heißt jetzt Kaufzentrale, das Repository noch Bestpreis-Validator.
+- Leser des Lesezeichens für Amazon-Wunschlisten, Geizhals und Idealo sind gegen nachgebaute Seiten geprüft, nicht
+  gegen die echten Seiten.
+- Name des Repositories: Das Tool heißt Kaufzentrale; ein Umzug in ein neues Repository ist geplant.

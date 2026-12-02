@@ -17,7 +17,8 @@ Prüfung vor dem Push, zum Beispiel:
 
 Feste Regeln (wie im eShopKompass, VR-Navigator und Pokédex):
 - nur die Python-Standardbibliothek und reines JavaScript ohne Build, keine Abhängigkeiten,
-- der Server ruft keine Shops ab; Daten von fremden Seiten kommen nur über das Lesezeichen oder Dateien des Users,
+- Quellen schonend abrufen: Pausen je Server, bei 403 und 429 ruht die Quelle 24 Stunden, ehrliche Kennung, keine
+  Umgehung von Sperren; das Lesezeichen bleibt als zweiter Weg,
 - die Härtung des Containers bleibt (read_only, cap_drop ALL, no-new-privileges, Benutzer 10001),
 - Beträge sind ganze Cent; unbekannt ist `None`/`null`, nie 0, und steht beim Sortieren zuletzt,
 - Farben haben eine feste Bedeutung (docs/oberflaeche.md); Gold nur für den belegten besten Preis,
