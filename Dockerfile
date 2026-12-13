@@ -1,0 +1,16 @@
+FROM python:3.13-alpine
+
+# Unprivilegierter Benutzer; /data gehört ihm, damit ein neues Volume beschreibbar ist
+RUN addgroup -g 10001 app && adduser -D -H -u 10001 -G app app \
+    && mkdir /data && chown app:app /data
+
+WORKDIR /srv
+COPY app ./app
+ENV DATA_DIR=/data PORT=8790 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+VOLUME /data
+EXPOSE 8790
+USER 10001:10001
+# /healthz prüft nur, ob der Datenordner beschreibbar ist. wget aus BusyBox ist im Image
+HEALTHCHECK --interval=60s --timeout=5s --start-period=20s --retries=3 \
+    CMD wget -q -T 4 -O /dev/null "http://127.0.0.1:${PORT}/healthz" || exit 1
+CMD ["python", "-m", "app.server"]
