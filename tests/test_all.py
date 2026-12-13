@@ -367,6 +367,24 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.req("/api/anmeldung/einrichten", {"passwort": "nochmalneu1"}, cookie=False)[0], 403)
 
 
+class ProxyTest(unittest.TestCase):
+    def test_echte_adresse(self):
+        f = server.echte_adresse
+        # ohne TRUSTED_PROXY zählt nur die direkte Adresse, der Kopf ist frei erfunden
+        self.assertEqual(f("172.18.0.5", "203.0.113.9", ""), "172.18.0.5")
+        # vom vertrauten Proxy: letzter fremder Eintrag
+        self.assertEqual(f("172.18.0.5", "203.0.113.9", "172.18.0.0/16"), "203.0.113.9")
+        self.assertEqual(f("172.18.0.5", "1.2.3.4, 198.51.100.20", "172.18.0.0/16"), "198.51.100.20")
+        self.assertEqual(f("172.18.0.5", "198.51.100.20, 172.18.0.7", "172.18.0.0/16"), "198.51.100.20")
+        self.assertEqual(f("::ffff:172.18.0.5", "198.51.100.20", "172.18.0.5"), "198.51.100.20")
+        # fremder Absender mit Kopf: Kopf zählt nicht
+        self.assertEqual(f("198.51.100.30", "203.0.113.99", "172.18.0.0/16"), "198.51.100.30")
+        # Unsinn oder fehlender Kopf: Proxy-Adresse
+        self.assertEqual(f("172.18.0.5", "quatsch", "172.18.0.0/16"), "172.18.0.5")
+        self.assertEqual(f("172.18.0.5", None, "172.18.0.0/16"), "172.18.0.5")
+        self.assertEqual(f("172.18.0.5", "203.0.113.9", "kein-netz, 172.18.0.5"), "203.0.113.9")
+
+
 class AnmeldungTest(unittest.TestCase):
     def setUp(self):
         db.migrate()

@@ -14,7 +14,8 @@ in Commits und Pull Requests.
   bei 403 und 429 ruht die Quelle 24 Stunden, ehrliche Kennung, keine Umgehung von Sperren. Das Lesezeichen
   „Seite lesen“ bleibt als zweiter Weg, etwa für Seiten mit Anmeldung oder gesperrte Quellen.
 - **02.12.2026: Anmeldung auch im Heimnetz** (seit 0.2.0). Ein Passwort, Sitzung per Cookie, Sperre nach
-  Fehlversuchen. Zugriff nur aus dem Heimnetz oder per VPN; HTTPS über einen Reverse-Proxy. Host- und Origin-Prüfung
+  Fehlversuchen. Zugriff nur aus dem Heimnetz oder per VPN; HTTPS über Nginx Proxy Manager mit Let's-Encrypt-Zertifikat
+  per DNS-Prüfung (kein offener Port, keine eigene Zertifizierungsstelle auf jedem Gerät). Host- und Origin-Prüfung
   bleiben.
 - **02.12.2026: Kennungen leicht.** EAN als Feld, vom Abruf gefüllt, Hinweis bei zwei Vorhaben mit derselben EAN.
   Zusammenführen nur per Klick, nie automatisch. Varianten (Farbe, Größe) sind Alternativen eines Vorhabens.
@@ -28,7 +29,8 @@ in Commits und Pull Requests.
 ## 0.1.x: in Betrieb nehmen
 
 - Stack in Portainer anlegen, eigene Listen einlesen, Lesezeichen auf den echten Seiten prüfen und nachbessern.
-- Farbgebung überarbeiten.
+- Farbgebung überarbeiten: Kopfleiste ist seit 13.12.2026 sachlich dunkelblau; Hintergrund, Schaltflächen und
+  Reiter folgen nach Rückmeldung.
 
 ## 0.2: Alltag
 

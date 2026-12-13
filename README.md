@@ -67,6 +67,51 @@ Das Passwort liegt nur als scrypt-Hash in der Datenbank. Ohne HTTPS geht es im H
 Leitung. HTTPS liefert ein Reverse-Proxy davor; hinter ihm (Kopf `X-Forwarded-Proto: https`) setzt die Kaufzentrale
 das Cookie nur noch für HTTPS.
 
+### HTTPS mit Nginx Proxy Manager
+
+Ein Zertifikat, dem jedes Gerät ohne Installation vertraut, gibt es von Let's Encrypt über die DNS-Prüfung. Dafür muss
+kein Port nach außen offen sein:
+
+1. Eine Domain, deren DNS sich per API ändern lässt, etwa kostenlos bei DuckDNS (`name.duckdns.org`) oder eine eigene
+   bei einem Anbieter, den NPM kennt.
+2. In NPM unter *SSL Certificates → Add SSL Certificate → Let's Encrypt* `*.name.duckdns.org` eintragen, *Use a DNS
+   Challenge* wählen und den API-Schlüssel angeben. Das Zertifikat gilt für alle Dienste darunter; NPM verlängert es.
+3. Im Router oder lokalen DNS `kauf.name.duckdns.org` auf die Adresse des Heimservers zeigen lassen.
+4. In NPM einen *Proxy Host* anlegen: Domain `kauf.name.duckdns.org`, Ziel `http`, Host `kaufzentrale` (gleiches
+   Docker-Netz) oder die Adresse des Servers, Port `8790`. Unter *SSL* das Zertifikat wählen, *Force SSL* und *HSTS*
+   einschalten. NPM reicht `Host`, `X-Forwarded-Proto` und `X-Forwarded-For` selbst weiter.
+5. In der Kaufzentrale `ALLOWED_HOSTS: "kauf.name.duckdns.org"` setzen und `TRUSTED_PROXY` auf die Adresse oder das
+   Docker-Netz von NPM (siehe unten). Wenn NPM im selben Docker-Netz läuft, kann der Port 8790 in der Compose-Datei
+   entfallen; dann geht jeder Zugriff über HTTPS.
+
+Ohne `TRUSTED_PROXY` kommen hinter dem Proxy alle Anmeldungen von dessen Adresse. Das ist sicher, aber nach 5
+Fehlversuchen wartet dann jedes Gerät. Mit `TRUSTED_PROXY` (Adressen oder Netze mit Komma, z. B. `172.18.0.0/16`) zählt
+die Adresse aus `X-Forwarded-For`, und zwar nur, wenn die Anfrage wirklich von dort kommt.
+
+### Beispiel für Nginx ohne Proxy Manager
+
+    server {
+        listen 443 ssl;
+        http2 on;
+        server_name kauf.name.duckdns.org;
+        ssl_certificate     /pfad/fullchain.pem;
+        ssl_certificate_key /pfad/privkey.pem;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        client_max_body_size 10m;                 # große Tabellen beim Einlesen (bis 7,5 MB)
+
+        location / {
+            proxy_pass http://kaufzentrale:8790;
+            proxy_set_header Host $http_host;     # mit Port, sonst passt Origin nicht zum Host
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+    }
+    server {
+        listen 80;
+        server_name kauf.name.duckdns.org;
+        return 301 https://$host$request_uri;
+    }
+
 Passwort vergessen: Container stoppen, `ANMELDUNG_ZURUECKSETZEN=1` setzen, starten, neues Passwort festlegen und die
 Variable wieder entfernen. Die Daten bleiben erhalten. Wer die Anmeldung schon im Reverse-Proxy regelt, kann die
 eigene mit `ANMELDUNG=aus` abschalten.

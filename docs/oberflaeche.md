@@ -14,6 +14,8 @@ Jede Farbe hat genau eine Bedeutung. Wer eine neue Stelle einfärbt, nimmt die p
 
 Gold gibt es nie für einen Preis mit unbekanntem Versand (dann „≈“) oder einen veralteten Preis.
 
+Das dunkle Blaugrau der Kopfleiste (`--kopf`) ist Rahmen und keine Signalfarbe; es steht nur dort und am aktiven Reiter.
+
 ## Tabellen
 
 - Die Liste ist die Hauptansicht. Spalten sortieren per Klick oder Enter, `aria-sort` zeigt die Richtung.

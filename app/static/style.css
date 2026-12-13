@@ -3,21 +3,21 @@
 :root{
   color-scheme:light dark;
   --bg:#f4f2ec; --card:#fffdf8; --ink:#1d2320; --ink-hi:#1d2320; --muted:#667069; --line:#dcd8cc; --chip:#ece9df;
-  --accent:#2f3b35; --brand:#c2410c;
+  --accent:#2f3b35; --brand:#1e3350; --kopf:#1e3350; --kopf-ink:#f3f6fa; --kopf-muted:#b5c2d3; --kopf-line:#3a5272;
   --gold:#c28800; --gold-ink:#2b2000; --go:#0d6b4f; --go-bg:#dcefe4; --deal:#2f6690; --deal-bg:#e1ecf5;
   --warn:#7a3e9d; --warn-bg:#f1e5f7; --stop:#b3261e; --stop-bg:#f8dfdc;
   --hov:color-mix(in srgb,var(--ink) 5%,var(--card)); --tipbg:#1f2624; --tipline:#3a4441;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme=light]){
   --bg:#141816; --card:#1c211f; --ink:#cdd4d0; --ink-hi:#e7ebe8; --muted:#97a19b; --line:#2e3532; --chip:#262c29;
-  --accent:#cdd6d1; --brand:#fb923c;
+  --accent:#cdd6d1; --brand:#9fb6d3; --kopf:#16253a; --kopf-ink:#e9eef5; --kopf-muted:#9fb0c5; --kopf-line:#2f4562;
   --gold:#f2c14e; --gold-ink:#2b2000; --go:#5fd0a5; --go-bg:#183328; --deal:#8cc0e8; --deal-bg:#1b2a36;
   --warn:#cfa2ee; --warn-bg:#2f2338; --stop:#ff8a80; --stop-bg:#3b1c19;
   --hov:color-mix(in srgb,var(--bg) 60%,var(--card)); --tipbg:#0f1312; --tipline:#3a4441;
 }}
 :root[data-theme=dark]{color-scheme:dark;
   --bg:#141816; --card:#1c211f; --ink:#cdd4d0; --ink-hi:#e7ebe8; --muted:#97a19b; --line:#2e3532; --chip:#262c29;
-  --accent:#cdd6d1; --brand:#fb923c;
+  --accent:#cdd6d1; --brand:#9fb6d3; --kopf:#16253a; --kopf-ink:#e9eef5; --kopf-muted:#9fb0c5; --kopf-line:#2f4562;
   --gold:#f2c14e; --gold-ink:#2b2000; --go:#5fd0a5; --go-bg:#183328; --deal:#8cc0e8; --deal-bg:#1b2a36;
   --warn:#cfa2ee; --warn-bg:#2f2338; --stop:#ff8a80; --stop-bg:#3b1c19;
   --hov:color-mix(in srgb,var(--bg) 60%,var(--card)); --tipbg:#0f1312; --tipline:#3a4441;
@@ -28,11 +28,16 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-ap
 .wrap{padding:0 16px 60px;max-width:1500px;margin:0 auto}
 h1,h2,h3{color:var(--ink-hi)}
 h2{font-size:18px;margin:18px 0 8px}
-header.top{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:14px 0 6px}
-header.top h1{font-size:23px;margin:0;letter-spacing:-.015em}
-header.top h1 a{color:inherit;text-decoration:none}
-header.top h1 .brand{color:var(--brand)}
-header.top .meta{color:var(--muted);font-size:13px;flex:1;min-width:160px}
+/* Kopfleiste: sachlich wie bei Preisvergleichen, dunkles Blaugrau als Rahmen (keine Signalfarbe) */
+.kopf{background:var(--kopf);color:var(--kopf-ink);border-bottom:1px solid var(--kopf-line);margin-bottom:10px}
+header.top{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:9px 16px;max-width:1500px;margin:0 auto}
+header.top h1{font-size:20px;margin:0;font-weight:650;letter-spacing:.005em;color:var(--kopf-ink)}
+header.top h1 a{color:inherit;text-decoration:none;display:flex;align-items:center;gap:9px}
+header.top h1 img{display:block;border-radius:6px}
+header.top .meta{color:var(--kopf-muted);font-size:13px;flex:1;min-width:160px}
+header.top .meta a{color:var(--kopf-ink)}
+.kopf #thmBtn,.kopf #helpBtn{background:transparent;color:var(--kopf-ink);border-color:var(--kopf-line)}
+.kopf #thmBtn:hover,.kopf #helpBtn:hover{border-color:var(--kopf-ink)}
 button,select,input,textarea{font:inherit;color:inherit}
 button,a.btn{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 12px;cursor:pointer;color:var(--ink);text-decoration:none;display:inline-block}
 button:hover,a.btn:hover{border-color:var(--accent)}
@@ -170,3 +175,4 @@ dl.legend dd{margin:0}
 .login{max-width:380px;margin:40px auto}
 .form1{display:flex;flex-direction:column;gap:10px}
 .form1 label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:2px}
+@media (max-width:600px){header.top h1{flex:1}header.top .meta{order:3;flex-basis:100%;font-size:12px}}

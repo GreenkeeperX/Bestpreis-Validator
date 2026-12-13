@@ -50,6 +50,44 @@ def host_allowed(host, extra=None):
     return False
 
 
+def _netze(text):
+    netze = []
+    for teil in (t.strip() for t in (text or "").split(",")):
+        try:
+            if teil:
+                netze.append(ipaddress.ip_network(teil, strict=False))
+        except ValueError:
+            print(f"TRUSTED_PROXY: „{teil}“ ist keine Adresse und wird übergangen", file=sys.stderr)
+    return netze
+
+
+def echte_adresse(direkt, weiter, vertraut=None):
+    """Adresse des Browsers für die Sperre nach Fehlversuchen. Hinter einem Reverse-Proxy kommt jede Anfrage von
+    dessen Adresse; nur wenn sie in TRUSTED_PROXY steht (Adressen oder Netze mit Komma), gilt der letzte Eintrag in
+    X-Forwarded-For, der nicht selbst ein vertrauter Proxy ist. Sonst könnte jeder Browser seine Adresse frei angeben."""
+    netze = _netze(os.environ.get("TRUSTED_PROXY", "") if vertraut is None else vertraut)
+
+    def vertrauter(adr):
+        try:
+            ip = ipaddress.ip_address(adr.strip().strip("[]"))
+        except ValueError:
+            return False
+        if getattr(ip, "ipv4_mapped", None):
+            ip = ip.ipv4_mapped
+        return any(ip in n for n in netze)
+
+    if not netze or not vertrauter(direkt):
+        return direkt
+    kette = [a.strip() for a in (weiter or "").split(",") if a.strip()]
+    for adr in reversed(kette):
+        if not vertrauter(adr):
+            try:
+                return str(ipaddress.ip_address(adr.strip("[]")))
+            except ValueError:
+                return direkt                           # Unsinn im Kopf: lieber die Proxy-Adresse sperren
+    return direkt
+
+
 # ------------------------------------------------------------------ Antworten ohne Handler
 
 def stand():
@@ -199,7 +237,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _anmeldung_post(self, path):
         body = self._body(10_000)
-        adresse, geraet = self.client_address[0], self.headers.get("User-Agent") or ""
+        adresse = echte_adresse(self.client_address[0], self.headers.get("X-Forwarded-For"))
+        geraet = self.headers.get("User-Agent") or ""
         try:
             if path == "/api/anmeldung/einrichten":
                 token = anmeldung.einrichten(body.get("passwort"), geraet)

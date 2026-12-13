@@ -19,6 +19,8 @@ services:
     #   ALLOWED_HOSTS: "kauf.beispiel.de"
     # Passwort vergessen: einmal mit dieser Zeile starten, neues Passwort festlegen, Zeile wieder entfernen
     #   ANMELDUNG_ZURUECKSETZEN: "1"
+    # Hinter Nginx Proxy Manager: Adresse oder Docker-Netz des Proxys, damit die Sperre die echte Adresse sieht
+    #   TRUSTED_PROXY: "172.18.0.0/16"
     # Nur wenn ein Reverse-Proxy die Anmeldung übernimmt
     #   ANMELDUNG: "aus"
     volumes:
