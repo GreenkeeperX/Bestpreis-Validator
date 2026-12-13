@@ -20,6 +20,12 @@ async function api(path, body) {
   const r = await fetch(path, opt);
   let data = null;
   try { data = await r.json(); } catch (e) { /* keine JSON-Antwort */ }
+  if (r.status === 401 && data && data.anmeldung) {
+    anmeldungZeichnen();
+    const e = new Error("Bitte anmelden");
+    e.anmeldung = true;
+    throw e;
+  }
   if (!r.ok) throw new Error((data && data.error) || `Fehler ${r.status}`);
   return data;
 }
@@ -30,7 +36,7 @@ function hinweis(text, art = "ok", ms = 3500) {
   clearTimeout(hinweis.t);
   hinweis.t = setTimeout(() => { box.innerHTML = ""; }, ms);
 }
-const fehler = (was) => (e) => hinweis(`${was}: ${e.message}`, "err", 7000);
+const fehler = (was) => (e) => { if (!e.anmeldung) hinweis(`${was}: ${e.message}`, "err", 7000); };
 
 async function laden() {
   S.stand = await api("/api/stand");

@@ -48,6 +48,13 @@ SCHEMA = (
         am TEXT NOT NULL,
         angelegt TEXT NOT NULL)""",
     "CREATE INDEX IF NOT EXISTS preis_vorhaben ON preis(vorhaben, shop, am)",
+    # Anmeldung (0.2): Einstellungen als Schlüssel/Wert (Passwort nur als scrypt-Hash), Sitzungen nur als SHA-256 des Tokens
+    "CREATE TABLE IF NOT EXISTS einstellung (schluessel TEXT PRIMARY KEY, wert TEXT NOT NULL)",
+    """CREATE TABLE IF NOT EXISTS sitzung (
+        hash TEXT PRIMARY KEY,
+        angelegt TEXT NOT NULL,
+        zuletzt TEXT NOT NULL,
+        geraet TEXT NOT NULL DEFAULT '')""",
 )
 # Spalten, die später dazukommen: (Tabelle, Spalte, Typ). Alte Dateien bekommen sie beim Start
 COLUMNS = ()
@@ -70,7 +77,7 @@ def connect(p=None):
 
 def _needs_migration(con):
     have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    if not {"vorhaben", "link", "preis"} <= have:
+    if not {"vorhaben", "link", "preis", "einstellung", "sitzung"} <= have:
         return True
     return any(col not in [r[1] for r in con.execute(f"PRAGMA table_info({t})")] for t, col, _ in COLUMNS)
 

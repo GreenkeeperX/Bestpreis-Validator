@@ -1,6 +1,7 @@
 """Kleiner Webserver: liefert die Oberfläche und eine JSON-Schnittstelle. Aufbau wie im Pokédex und VR-Navigator."""
 import csv
 import hashlib
+import http.cookies
 import io
 import ipaddress
 import json
@@ -14,7 +15,7 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import db, geld, importe, sources, vorhaben
+from . import anmeldung, db, geld, importe, sources, vorhaben
 
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 LOCAL_SUFFIXES = (".home.arpa", ".local", ".lan", ".internal", ".localhost")
@@ -47,6 +48,44 @@ def host_allowed(host, extra=None):
         if e and (name == e or (e.startswith(".") and name.endswith(e))):
             return True
     return False
+
+
+def _netze(text):
+    netze = []
+    for teil in (t.strip() for t in (text or "").split(",")):
+        try:
+            if teil:
+                netze.append(ipaddress.ip_network(teil, strict=False))
+        except ValueError:
+            print(f"TRUSTED_PROXY: „{teil}“ ist keine Adresse und wird übergangen", file=sys.stderr)
+    return netze
+
+
+def echte_adresse(direkt, weiter, vertraut=None):
+    """Adresse des Browsers für die Sperre nach Fehlversuchen. Hinter einem Reverse-Proxy kommt jede Anfrage von
+    dessen Adresse; nur wenn sie in TRUSTED_PROXY steht (Adressen oder Netze mit Komma), gilt der letzte Eintrag in
+    X-Forwarded-For, der nicht selbst ein vertrauter Proxy ist. Sonst könnte jeder Browser seine Adresse frei angeben."""
+    netze = _netze(os.environ.get("TRUSTED_PROXY", "") if vertraut is None else vertraut)
+
+    def vertrauter(adr):
+        try:
+            ip = ipaddress.ip_address(adr.strip().strip("[]"))
+        except ValueError:
+            return False
+        if getattr(ip, "ipv4_mapped", None):
+            ip = ip.ipv4_mapped
+        return any(ip in n for n in netze)
+
+    if not netze or not vertrauter(direkt):
+        return direkt
+    kette = [a.strip() for a in (weiter or "").split(",") if a.strip()]
+    for adr in reversed(kette):
+        if not vertrauter(adr):
+            try:
+                return str(ipaddress.ip_address(adr.strip("[]")))
+            except ValueError:
+                return direkt                           # Unsinn im Kopf: lieber die Proxy-Adresse sperren
+    return direkt
 
 
 # ------------------------------------------------------------------ Antworten ohne Handler
@@ -169,6 +208,55 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("JSON-Objekt erwartet")
         return body
 
+    # ------------------------------------------------------------------ Anmeldung
+
+    OFFEN = ("/healthz", "/api/anmeldung")     # ohne Sitzung erreichbar; Oberfläche und Dateien enthalten keine Daten
+
+    def _token(self):
+        try:
+            c = http.cookies.SimpleCookie(self.headers.get("Cookie") or "")
+        except http.cookies.CookieError:
+            return None
+        return c[anmeldung.COOKIE].value if anmeldung.COOKIE in c else None
+
+    def _gesperrt(self, path):
+        """True und 401 gesendet, wenn eine Schnittstelle ohne gültige Sitzung aufgerufen wird."""
+        if not anmeldung.aktiv() or not path.startswith("/api/") or path in self.OFFEN:
+            return False
+        if anmeldung.pruefen(self._token()):
+            return False
+        self.close_connection = self.command == "POST"
+        self._send(401, {"error": "Bitte anmelden", "anmeldung": True})
+        return True
+
+    def _cookie(self, token):
+        secure = "; Secure" if (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" else ""
+        if token:
+            return f"{anmeldung.COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={anmeldung.DAUER_TAGE * 86400}{secure}"
+        return f"{anmeldung.COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0{secure}"
+
+    def _anmeldung_post(self, path):
+        body = self._body(10_000)
+        adresse = echte_adresse(self.client_address[0], self.headers.get("X-Forwarded-For"))
+        geraet = self.headers.get("User-Agent") or ""
+        try:
+            if path == "/api/anmeldung/einrichten":
+                token = anmeldung.einrichten(body.get("passwort"), geraet)
+            elif path == "/api/anmeldung":
+                token = anmeldung.anmelden(body.get("passwort"), adresse, geraet)
+            elif path == "/api/anmeldung/aendern":
+                if not anmeldung.pruefen(self._token()):
+                    return self._send(401, {"error": "Bitte anmelden", "anmeldung": True})
+                token = anmeldung.aendern(body.get("alt"), body.get("neu"), adresse, geraet)
+            else:                                          # /api/anmeldung/abmelden
+                if body.get("alle") and not anmeldung.pruefen(self._token()):
+                    return self._send(401, {"error": "Bitte anmelden", "anmeldung": True})
+                anmeldung.abmelden(self._token(), alle=bool(body.get("alle")))
+                token = None
+        except PermissionError as e:
+            return self._send(403, {"error": str(e)})
+        self._send(200, {"ok": True}, extra={"Set-Cookie": self._cookie(token)})
+
     def do_HEAD(self):
         self.do_GET()
 
@@ -188,6 +276,8 @@ class Handler(BaseHTTPRequestHandler):
                     immutable = "v=" in split.query
                     self._send(200, f.read(), TYPES[os.path.splitext(path)[1]],
                                {"Cache-Control": "public, max-age=31536000, immutable" if immutable else "no-cache"})
+            elif self._gesperrt(path):
+                return
             elif m := re.fullmatch(r"/api/vorhaben/(\d{1,9})", path):
                 self._send(200, vorhaben.eins(int(m.group(1))))
             elif path == "/api/export.csv":
@@ -204,6 +294,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(404, {"error": "Sicherung nicht gefunden"})
                 with open(os.path.join(db.backup_dir(), name), "rb") as f:
                     self._send(200, f.read(), "application/vnd.sqlite3", {"Content-Disposition": f'attachment; filename="{name}"'})
+            elif path == "/api/anmeldung":
+                self._send(200, {"aktiv": anmeldung.aktiv(), "eingerichtet": anmeldung.eingerichtet(),
+                                 "angemeldet": not anmeldung.aktiv() or anmeldung.pruefen(self._token())})
             elif path in self.GET:
                 self._send(200, self.GET[path]())
             else:
@@ -217,7 +310,20 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path
         if self._foreign():
             return
+        if path in ("/api/anmeldung", "/api/anmeldung/einrichten", "/api/anmeldung/aendern", "/api/anmeldung/abmelden"):
+            if self._cross_site():
+                self.close_connection = True
+                return self._send(403, {"error": "Anfrage von fremder Seite"})
+            try:
+                return self._anmeldung_post(path)
+            except ValueError as e:
+                self.close_connection = True
+                return self._send(400, {"error": str(e)})
+            except Exception as e:
+                return self._fail(path, e)
         fn = self.POST.get(path)
+        if fn and not self._cross_site() and self._gesperrt(path):
+            return
         if not fn or self._cross_site():
             self.close_connection = True          # Rumpf ungelesen: die Verbindung nicht weiter nutzen
             return self._send(404 if not fn else 403, {"error": "nicht gefunden" if not fn else "Anfrage von fremder Seite"})
@@ -241,6 +347,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     db.migrate()
+    anmeldung.zuruecksetzen_beim_start()
     port = int(os.environ.get("PORT", "8790"))
     srv = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     srv.daemon_threads = True

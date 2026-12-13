@@ -1,6 +1,7 @@
 "use strict";
 /* Start, Adressteil (#liste, #eingang, #archiv, #einlesen, #einstellungen, #v/ID, #seite=…) und alle Ereignisse */
 function route() {
+  if (!S.stand) return anmeldungZeichnen();       // abgemeldet: erst anmelden, die Adresse bleibt für danach
   const h = location.hash.slice(1);
   if (h.startsWith("seite=")) { S.view = "einlesen"; S.arg = null; navZeichnen(); einlesenZeichnen(); return seiteAusAdresse(h.slice(6)); }
   const m = h.match(/^v\/(\d+)$/);
@@ -65,6 +66,10 @@ document.addEventListener("click", async (e) => {
     try { await navigator.clipboard.writeText(bookmarklet()); hinweis("Code kopiert"); }
     catch (err) { prompt("Code kopieren:", bookmarklet()); }
   }
+  else if (act === "abmelden" || act === "alleab") {
+    if (act === "alleab" && !confirm("Alle Geräte abmelden, auch dieses?")) return;
+    try { await api("/api/anmeldung/abmelden", {alle: act === "alleab"}); anmeldungZeichnen(); } catch (err) { fehler("Abmelden")(err); }
+  }
   else if (act === "sichern") {
     try { const r = await api("/api/sicherung/jetzt", {}); hinweis(`Gesichert: ${r.name}`); einstellungenZeichnen(); } catch (err) { fehler("Sicherung")(err); }
   }
@@ -125,6 +130,7 @@ document.addEventListener("toggle", (e) => {
 document.addEventListener("submit", async (e) => {
   const form = e.target;
   e.preventDefault();
+  if (form.dataset.form === "anmelden" || form.dataset.form === "einrichten" || form.dataset.form === "pwneu") return anmeldungAbschicken(form);
   if (form.dataset.form === "schnell") {
     const text = form.text.value.trim();
     if (!text) return;
@@ -155,4 +161,6 @@ document.addEventListener("drop", (e) => {
 
 window.addEventListener("hashchange", route);
 themeZeichnen();
-laden().then(route).catch((e) => { $("#main").innerHTML = `<p class="banner err">Server nicht erreichbar: ${esc(e.message)}</p>`; });
+api("/api/anmeldung")
+  .then((st) => (st.angemeldet ? laden().then(route) : anmeldungZeichnen(st)))
+  .catch((e) => { if (!e.anmeldung) $("#main").innerHTML = `<p class="banner err">Server nicht erreichbar: ${esc(e.message)}</p>`; });
