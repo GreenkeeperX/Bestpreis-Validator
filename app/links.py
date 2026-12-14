@@ -53,3 +53,15 @@ def shop(url):
         if part in SHOPS:
             return SHOPS[part]
     return labels[-1].capitalize() if labels else host
+
+
+_ZWEITE_EBENE = {"co.uk", "com.au", "co.at", "or.at", "co.jp", "com.br", "co.nz", "com.tr", "com.cn"}
+
+
+def hauptdomain(url_or_host):
+    """Shop-Schlüssel für Abstand und Ruhezeit: die registrierte Domain (shop.example.de -> example.de)."""
+    host = (urlsplit(url_or_host).hostname if "/" in url_or_host else url_or_host) or ""
+    teile = host.lower().strip(".").split(".")
+    if len(teile) >= 3 and ".".join(teile[-2:]) in _ZWEITE_EBENE:
+        return ".".join(teile[-3:])
+    return ".".join(teile[-2:])

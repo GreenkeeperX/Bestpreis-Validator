@@ -8,6 +8,8 @@ import os
 import sqlite3
 import threading
 
+from . import links
+
 DATA_DIR = os.environ.get("DATA_DIR", os.path.join(os.path.dirname(__file__), "..", "data"))
 BACKUP_KEEP = 14
 lock = threading.RLock()       # Schreibzugriffe nacheinander; SQLite selbst schützt die Datei
@@ -55,9 +57,41 @@ SCHEMA = (
         angelegt TEXT NOT NULL,
         zuletzt TEXT NOT NULL,
         geraet TEXT NOT NULL DEFAULT '')""",
+    # Automatischer Abruf (0.3): Zustand je Shop (Hauptdomain) und je Link
+    """CREATE TABLE IF NOT EXISTS quelle (
+        host TEXT PRIMARY KEY,
+        aus INTEGER NOT NULL DEFAULT 0,
+        ruhe_bis TEXT,
+        fehler_folge INTEGER NOT NULL DEFAULT 0,
+        versuch TEXT,
+        erfolg TEXT,
+        status TEXT NOT NULL DEFAULT '',
+        grund TEXT NOT NULL DEFAULT '',
+        abrufe INTEGER NOT NULL DEFAULT 0)""",
+    """CREATE TABLE IF NOT EXISTS pruefung (
+        link INTEGER PRIMARY KEY REFERENCES link(id) ON DELETE CASCADE,
+        versuch TEXT,
+        erfolg TEXT,
+        faellig TEXT,
+        zustand TEXT NOT NULL DEFAULT '',
+        grund TEXT NOT NULL DEFAULT '',
+        betrag INTEGER,
+        versand INTEGER,
+        methode TEXT NOT NULL DEFAULT '',
+        art TEXT NOT NULL DEFAULT '',
+        verfuegbar INTEGER,
+        titel TEXT NOT NULL DEFAULT '',
+        ean TEXT NOT NULL DEFAULT '')""",
 )
 # Spalten, die später dazukommen: (Tabelle, Spalte, Typ). Alte Dateien bekommen sie beim Start
-COLUMNS = ()
+COLUMNS = (
+    ("link", "host", "TEXT NOT NULL DEFAULT ''"),          # Hauptdomain, für Abstand und Ruhezeit (0.3)
+    ("link", "methode", "TEXT NOT NULL DEFAULT ''"),       # Leser eines von Hand übernommenen Vorschlags (0.3)
+    ("preis", "quelle", "TEXT NOT NULL DEFAULT ''"),       # '' von Hand, 'abruf' automatisch (0.3)
+    ("preis", "lieferbar", "INTEGER"),                     # 1, 0 oder unbekannt (0.3)
+    ("preis", "methode", "TEXT NOT NULL DEFAULT ''"),      # Leser, der den Preis fand (0.3)
+    ("vorhaben", "ean", "TEXT NOT NULL DEFAULT ''"),       # vom Abruf gefüllt (0.3)
+)
 
 
 def path():
@@ -77,7 +111,7 @@ def connect(p=None):
 
 def _needs_migration(con):
     have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    if not {"vorhaben", "link", "preis", "einstellung", "sitzung"} <= have:
+    if not {"vorhaben", "link", "preis", "einstellung", "sitzung", "quelle", "pruefung"} <= have:
         return True
     return any(col not in [r[1] for r in con.execute(f"PRAGMA table_info({t})")] for t, col, _ in COLUMNS)
 
@@ -98,6 +132,8 @@ def migrate(p=None):
                 for table, col, typ in COLUMNS:
                     if col not in [r[1] for r in con.execute(f"PRAGMA table_info({table})")]:
                         con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
+                for lid, url in con.execute("SELECT id, url FROM link WHERE host = ''").fetchall():
+                    con.execute("UPDATE link SET host = ? WHERE id = ?", (links.hauptdomain(url), lid))
                 con.execute("COMMIT")
         finally:
             con.close()

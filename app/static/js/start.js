@@ -70,6 +70,19 @@ document.addEventListener("click", async (e) => {
     if (act === "alleab" && !confirm("Alle Geräte abmelden, auch dieses?")) return;
     try { await api("/api/anmeldung/abmelden", {alle: act === "alleab"}); anmeldungZeichnen(); } catch (err) { fehler("Abmelden")(err); }
   }
+  else if (act === "jetztpruefen") {
+    try {
+      const r = await api("/api/abruf/jetzt", {vorhaben: id});
+      hinweis(r.an ? `${r.links} ${r.links === 1 ? "Link" : "Links"} in der Warteschlange; das dauert je Shop etwas` : "Der automatische Abruf ist abgeschaltet (ABRUF=aus)", r.an ? "ok" : "err");
+      detailZeichnen(S.arg);
+    } catch (err) { fehler("Abruf")(err); }
+  }
+  else if (act === "vorschlag") {
+    try { await api("/api/abruf/vorschlag", {link: id, uebernehmen: b.dataset.v === "1"}); await laden(); hinweis(b.dataset.v === "1" ? "Preis übernommen" : "Vorschlag verworfen"); detailZeichnen(S.arg); } catch (err) { fehler("Vorschlag")(err); }
+  }
+  else if (act === "quelleaus") {
+    try { await api("/api/quelle", {host: b.dataset.host, aus: b.dataset.v === "1"}); einstellungenZeichnen(); } catch (err) { fehler("Quelle")(err); }
+  }
   else if (act === "sichern") {
     try { const r = await api("/api/sicherung/jetzt", {}); hinweis(`Gesichert: ${r.name}`); einstellungenZeichnen(); } catch (err) { fehler("Sicherung")(err); }
   }
@@ -144,6 +157,8 @@ document.addEventListener("submit", async (e) => {
     } catch (err) { fehler("Notieren")(err); }
   } else if (form.dataset.form === "preis") {
     preisEintragen(form);
+  } else if (form.dataset.form === "abruftest") {
+    abrufTest(form);
   } else if (form.dataset.form === "link") {
     try { const r = await api("/api/link/neu", {vorhaben: S.arg, url: form.url.value}); await laden(); hinweis(r.neu ? "Link hinzugefügt" : "Den Link gibt es hier schon"); detailZeichnen(S.arg); } catch (err) { fehler("Link")(err); }
   }
