@@ -12,14 +12,46 @@ die Excel-Liste. Läuft als kleiner Container im Heimnetz (Portainer), ohne Kont
    Browser-Lesezeichen (Ordner werden Kategorien) und das Lesezeichen **„Seite lesen“**. Vor dem Übernehmen zeigt eine
    Vorschau je Zeile, was passiert: neu, nur neuer Preis, schon vorhanden, doppelt oder fehlerhaft.
 3. **Sichten.** Im Eingang je Vorhaben *Aktiv*, *Später* oder *Verwerfen*.
-4. **Preise.** In den Einzelheiten Preis, Versand und Datum je Shop eintragen. Je Shop zählt der jüngste Preis.
+4. **Preise.** Die Kaufzentrale ruft die Links offener Vorhaben etwa einmal am Tag selbst ab (siehe unten). Von Hand
+   geht es in den Einzelheiten: Preis, Versand und Datum je Shop. Je Shop zählt der jüngste Preis.
    Die Links „Suchen bei“ öffnen Geizhals, Idealo, Amazon, mydealz und Google Shopping mit dem Titel.
 5. **Kaufen.** Status *Gekauft* mit bezahltem Preis; das Vorhaben wandert ins Archiv.
+
+### Automatischer Abruf
+
+Jeder Link eines offenen Vorhabens wird etwa alle 24 Stunden abgerufen, eine Seite nach der anderen. Mehrere Leser
+schauen auf die Seite: Produktdaten (JSON-LD), Microdata, Meta-Angaben und zuletzt das Seitenmuster. Ein Preis wird
+nur dann eingetragen, wenn die Seite ihn eindeutig nennt. Sonst erscheint ein **Vorschlag**, den du in den
+Einzelheiten übernimmst oder verwirfst. Ein übernommener Vorschlag merkt sich den Leser, der ihn fand; der gilt dann
+für diesen Link. Automatische Preise tragen ein ⟳, höchstens einer je Link und Tag.
+
+- Streichpreise, UVP und Mitgliederpreise zählen nicht. Weicht ein Preis um mehr als das Dreifache vom letzten ab,
+  wird er ein Vorschlag.
+- Meldet die Seite „nicht lieferbar“ (schema.org), zählt der Shop nicht als bester Preis.
+- Bei Vergleichsseiten mit Angebotsliste (AggregateOffer) wird der „ab“-Preis eingetragen.
+- Findet der Abruf eine EAN, steht sie am Vorhaben; zwei Vorhaben mit derselben EAN bekommen einen Hinweis.
+
+Schonend und ehrlich: Die Kaufzentrale meldet sich als `Kaufzentrale/<Version> (privater Preisvergleich, selbst
+gehostet)`. Zwischen zwei Abrufen beim selben Shop liegen mindestens 20 Sekunden. Antwortet ein Shop mit 403, 429 oder
+einer Prüfseite (Captcha, Browserprüfung), ruht er 24 Stunden (länger, wenn er per Retry-After darum bittet), auch für
+Abrufe von Hand. Nach 3, 6 und 12 Fehlern in Folge pausiert er 1, 6 und 24 Stunden. Sperren werden nie umgangen; für
+solche Shops (oft Amazon) bleibt das Lesezeichen. Abgerufen wird nur das öffentliche Internet, nie Adressen im
+Heimnetz, auch nicht über Weiterleitungen.
+
+Unter *Einstellungen → Automatischer Abruf* stehen je Shop Status, letzter Erfolg, letzter Versuch und Grund. Ein
+Shop lässt sich dort ganz abschalten. Der **Verbindungstest** ruft eine Adresse ab und zeigt, was jeder Leser findet,
+ohne etwas zu speichern. In den Einzelheiten holt *Jetzt abrufen* die Links eines Vorhabens nach vorn.
+
+| Variable | Wirkung |
+|---|---|
+| `ABRUF=aus` | kein automatischer Abruf |
+| `ABRUF_STUNDEN` | Abstand zwischen zwei Abrufen eines Links, Standard 24 |
+| `ABRUF_ABSTAND` | Sekunden zwischen zwei Abrufen beim selben Shop, Standard 20, mindestens 5 |
 
 ### Lesezeichen „Seite lesen“
 
 Das Lesezeichen läuft im eigenen Browser auf der Shopseite und schickt, was es dort findet, an die Kaufzentrale.
-Der Server ruft keine Shops selbst ab. Erkannt werden:
+Es hilft bei Shops, die den Abruf durch den Server ablehnen, und bei Wunschlisten. Erkannt werden:
 
 - Amazon-Wunschlisten (alle geladenen Einträge; vorher bis zum Ende scrollen),
 - Preislisten bei Geizhals und Idealo,
@@ -37,6 +69,8 @@ Dann hilft „Als Datei sichern“ und eine Meldung mit der Datei.
 | Bester Preis (★, Gold) | jüngster Preis je Shop, davon der günstigste mit bekanntem Versand |
 | ≈ | Versand unbekannt, der Gesamtpreis ist unsicher |
 | Veraltet (violett) | Preis älter als 30 Tage |
+| Vorschlag (violett) | vom Abruf gefunden, aber nicht eindeutig; übernehmen oder verwerfen |
+| ⟳ | automatisch abgerufener Preis |
 | Zielpreis | ab diesem Gesamtpreis inklusive Versand würdest du kaufen |
 | Wiedervorlage | Tag, an dem das Vorhaben als fällig erscheint |
 
@@ -142,6 +176,9 @@ Eine Sicherung im selben Volume schützt nicht vor dem Verlust des Servers: ab u
 - `app/server.py`: Webserver und JSON-Schnittstelle (nur Standardbibliothek)
 - `app/vorhaben.py`: Vorhaben, Links, Preise und die Preisbewertung
 - `app/importe.py`: Einlesen (Text, CSV, xlsx, Lesezeichen, Seite lesen) mit Vorschau
+- `app/lesen.py`: Preis, Versand, Lieferbarkeit und EAN aus einer Produktseite lesen und entscheiden, ob er eindeutig ist
+- `app/abruf.py`: Warteschlange, schonender Abruf, Ruhezeiten, Quellenstatus, Verbindungstest
+- `tests/seiten/`: erfundene Beispielseiten für die Leser
 - `app/geld.py`, `app/links.py`: Beträge in Cent, Adressen säubern (Tracking weg, Amazon auf `/dp/ASIN`)
 - `app/db.py`: SQLite, Aufbau, Sicherungen
 - `app/static/`: Oberfläche ohne Build-Schritt

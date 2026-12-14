@@ -38,7 +38,7 @@ in Commits und Pull Requests.
 - Ansicht „Zu prüfen“: Eingang, fällige Wiedervorlagen und Vorhaben, die länger als eine einstellbare Frist nicht
   angesehen wurden.
 - Tags zusätzlich zur Kategorie, mit Filter (deckt Kaufprojekte ab).
-- Zustand (neu, gebraucht, B-Ware) und „nicht lieferbar“ am Preis; Gold nur für lieferbare Neuware.
+- Zustand (neu, gebraucht, B-Ware) am Preis; Gold nur für Neuware („nicht lieferbar“ gibt es seit 0.3.0).
 - Preis bearbeiten statt nur löschen.
 - Filter „Ziel erreicht“.
 - Herkunft beim Einlesen speichern und filtern.
@@ -46,15 +46,17 @@ in Commits und Pull Requests.
 
 ## 0.3: Automatischer Abruf
 
-- Einmalige Durchsicht der früher recherchierten Fremdprojekte (Preistracker, Parser, Abgleich, Wunschlisten) auf
-  übernehmbare Abrufmechanismen, Schnittstellen und Funktionen; Ergebnis als kurze Liste in `docs/`.
-- Abruf je Quelle: strukturierte Daten der Produktseite (JSON-LD, Microdata, Meta-Angaben) für beliebige Shops, eigene
-  Leser für Geizhals und Idealo; Amazon nur, soweit es ohne Umgehung geht.
-- Warteschlange mit Zeitplan, Pausen je Server, Ruhezeit bei 403/429, letzter Versuch getrennt vom letzten Erfolg;
-  veraltete Preise bleiben sichtbar markiert.
-- Quellenstatus und Verbindungstest in den Einstellungen, mit Trefferquote je Quelle und kopierbarem Protokoll.
-- Gespeicherte Beispielseiten je Quelle als Tests.
-- EAN als Feld, vom Abruf gefüllt; Hinweis auf Doppelte.
+Seit 0.3.0: Leserkette (JSON-LD, Microdata, Meta, Muster) mit Entscheidung „eindeutig oder Vorschlag“, Warteschlange
+mit Abstand je Shop, Ruhezeit bei 403/429/Prüfseite und Fehlerstufen, Quellenstatus, Verbindungstest, Abruf nur ins
+öffentliche Internet, „nicht lieferbar“, EAN mit Hinweis auf Doppelte, erfundene Beispielseiten als Tests. Grundlage:
+[docs/fremdprojekte.md](docs/fremdprojekte.md).
+
+Offen:
+- Verbindungstest auf dem Heimserver gegen echte Seiten von Geizhals, Idealo und den eigenen Shops; je nach Ergebnis
+  eigene Leser für Geizhals und Idealo (Angebotsliste mit Shop und Versand statt nur „ab“-Preis).
+- Trefferquote je Shop und kopierbares Protokoll im Verbindungstest.
+- Suche nach EAN bei Vergleichsseiten, um zu einem Vorhaben weitere Shops zu finden.
+- Versand aus der Seite lesen, wenn er nicht in den Produktdaten steht (Versandregel je Shop: Pauschale, frei ab).
 
 ## 0.4: Preise auswerten und kaufen
 

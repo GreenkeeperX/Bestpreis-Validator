@@ -18,11 +18,11 @@ async function detailZeichnen(id) {
   const shops = [...new Set([...v.links.map((l) => l.shop), ...v.verlauf.map((p) => p.shop)].filter(Boolean))];
   const q = encodeURIComponent(v.titel);
   const aktuell = v.preise.map((p) => {
-    const isBest = v.bester && p.id === v.bester.id && !p.versand_offen && !p.veraltet;
+    const isBest = v.bester && p.id === v.bester.id && !p.versand_offen && !p.veraltet && !p.nicht_lieferbar;
     return `<tr><td><b>${esc(p.shop)}</b></td>
       <td class="r"><span class="money ${isBest ? "best" : p.veraltet ? "old" : ""}" data-tip="${esc(`${eur(p.betrag)} + ${p.versand == null ? "Versand unbekannt" : eur(p.versand) + " Versand"}${p.veraltet ? `\nÄlter als ${S.stand.veraltet_tage} Tage: prüfen` : ""}`)}">${isBest ? "★ " : p.versand_offen ? "≈ " : ""}${eur(p.gesamt)}</span></td>
       <td class="r hide-s">${eur(p.betrag)}</td><td class="r hide-s">${p.versand == null ? `<span class="unk" data-tip="Versand unbekannt">?</span>` : eur(p.versand)}</td>
-      <td class="r nowrap ${p.veraltet ? "old" : ""}">${esc(day(p.am))}</td>
+      <td class="r nowrap ${p.veraltet ? "old" : ""}">${p.nicht_lieferbar ? `<span class="unk" data-tip="Der Shop meldet: nicht lieferbar. Zählt nicht als bester Preis.">nicht lieferbar</span> ` : ""}${p.quelle === "abruf" ? `<span class="muted" data-tip="${esc(`Automatisch abgerufen, gelesen aus: ${LESER[p.methode] || p.methode || "?"}`)}">⟳</span> ` : ""}${esc(day(p.am))}</td>
       <td>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">öffnen</a>` : ""}</td></tr>`;
   }).join("");
   const verlauf = v.verlauf.map((p) => `<tr><td class="nowrap">${esc(day(p.am))}</td><td>${esc(p.shop)}</td><td class="r">${eur(p.betrag)}</td>
@@ -34,7 +34,7 @@ async function detailZeichnen(id) {
       <span class="grow"></span>
       ${Object.keys(S.stand.status).filter((s) => s !== v.status).map((s) => `<button class="small" data-act="setstatus" data-id="${v.id}" data-v="${s}">${esc(S.stand.status[s])}</button>`).join("")}</div>
 
-    <div class="card"><h3 style="margin-top:0">Preise</h3>
+    <div class="card"><div class="row"><h3 style="margin:0">Preise</h3><span class="grow"></span>${v.links.length ? `<button class="small" data-act="jetztpruefen" data-id="${v.id}" data-tip="Alle Links dieses Vorhabens nach vorn in die Warteschlange. Ein ruhender Shop wartet trotzdem.">Jetzt abrufen</button>` : ""}</div>
       ${aktuell ? `<div class="scroll"><table><thead><tr><th>Shop</th><th class="r">Gesamt</th><th class="r hide-s">Preis</th><th class="r hide-s">Versand</th><th class="r">Stand</th><th></th></tr></thead><tbody>${aktuell}</tbody></table></div>
         <p class="hint">Je Shop zählt der jüngste Preis. ${v.ziel != null ? `Ziel ${eur(v.ziel)}${v.abstand != null ? (v.ziel_erreicht ? ` · <span class="goal-ok">✓ erreicht</span>` : v.abstand > 0 ? ` · <span class="over">+${eur(v.abstand)} darüber</span>` : " · ohne Versand erreicht") : ""}` : "Kein Zielpreis."}${v.tief != null ? ` · Tief bisher ${eur(v.tief)}` : ""}</p>`
         : `<p class="hint">Noch kein Preis. Unten eintragen, oder auf der Shopseite das Lesezeichen „Seite lesen“ nutzen (siehe Einlesen).</p>`}
@@ -50,7 +50,7 @@ async function detailZeichnen(id) {
     </div>
 
     <div class="card"><h3 style="margin-top:0">Links</h3>
-      ${v.links.length ? `<ul class="links">${v.links.map((l) => `<li><span class="shop">${esc(l.shop)}</span><a class="u" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" data-tip="${esc(l.url)}">${esc(l.titel || l.url)}</a><button class="x" data-act="linkweg" data-id="${l.id}" data-tip="Link entfernen">×</button></li>`).join("")}</ul>` : `<p class="hint">Noch kein Link.</p>`}
+      ${v.links.length ? `<ul class="links">${v.links.map((l) => `<li><span class="shop">${esc(l.shop)}</span><a class="u" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" data-tip="${esc(l.url)}">${esc(l.titel || l.url)}</a><button class="x" data-act="linkweg" data-id="${l.id}" data-tip="Link entfernen">×</button><div class="sub abruf">${abrufZeile(l)}</div></li>`).join("")}</ul>` : `<p class="hint">Noch kein Link.</p>`}
       <form data-form="link" class="row" style="margin-top:8px"><input name="url" class="grow" placeholder="https://… (Shop, Preisvergleich, Test)" required><button>Link hinzufügen</button></form>
       <p class="hint" style="margin-top:8px">Suchen bei: ${SUCHE.map(([n, f]) => `<a href="${esc(f(q))}" target="_blank" rel="noopener noreferrer" data-tip="Öffnet die Suche nach dem Titel in einem neuen Tab (der Titel geht an diese Seite)">${n}</a>`).join(" · ")}</p>
     </div>
@@ -70,7 +70,8 @@ async function detailZeichnen(id) {
       </form>
       <div class="row" style="margin-top:10px"><button class="primary" data-act="angabenspeichern" data-id="${v.id}">Speichern</button><span class="grow"></span>
         <button data-act="vorhabenweg" data-id="${v.id}" data-tip="Löscht das Vorhaben mit allen Links und Preisen">Vorhaben löschen</button></div>
-      <p class="hint">Angelegt ${esc(day(v.angelegt))} · geändert ${esc(day(v.geaendert))}</p>
+      <p class="hint">Angelegt ${esc(day(v.angelegt))} · geändert ${esc(day(v.geaendert))}${v.ean ? ` · EAN ${esc(v.ean)}` : ""}</p>
+      ${v.gleiche_ean.length ? `<p class="hint"><span class="old">Gleiche EAN</span> wie ${v.gleiche_ean.map((x) => `<a href="#v/${x.id}">${esc(x.titel)}</a>`).join(", ")}: vielleicht doppelt erfasst.</p>` : ""}
     </div>`;
   const ver = $('details[data-keep="verlauf"]');
   if (ver) {
@@ -100,4 +101,21 @@ async function angabenSpeichern(id) {
     hinweis("Gespeichert");
     detailZeichnen(id);
   } catch (e) { fehler("Speichern")(e); }
+}
+
+/* Stand des automatischen Abrufs für einen Link: eine Zeile unter dem Link */
+function abrufZeile(l) {
+  const wann = l.p_versuch ? ` <span class="muted" data-tip="${esc(new Date(l.p_versuch).toLocaleString("de-DE"))}">${esc(seit(l.p_versuch))}</span>` : "";
+  const leser = l.p_methode ? ` aus ${esc(LESER[l.p_methode] || l.p_methode)}` : "";
+  const ruht = l.q_ruht ? ` · <span class="old" data-tip="Nach einer Sperre oder wiederholten Fehlern pausiert der Shop; siehe Einstellungen → Quellen">Shop ${l.q_aus ? "abgeschaltet" : `ruht bis ${esc(new Date(l.q_ruhe_bis).toLocaleString("de-DE", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}))}`}</span>` : "";
+  switch (l.p_zustand) {
+    case "ok": return `<span class="goal-ok">✓</span> ${l.p_betrag != null ? `${eur(l.p_betrag)}${l.p_art === "ab" ? " (Bestpreis laut Vergleichsseite)" : ""}${leser}` : esc(l.p_grund)}${wann}${ruht}`;
+    case "pruefen": return `<span class="old">Vorschlag ${eur(l.p_betrag)}</span>${l.p_methode === "muster" ? "" : leser} · ${esc(l.p_grund)}${wann}
+      <button class="small" data-act="vorschlag" data-id="${l.id}" data-v="1" data-tip="Preis übernehmen. Dieser Leser gilt danach für den Link.">Übernehmen</button>
+      <button class="small" data-act="vorschlag" data-id="${l.id}" data-v="0">Verwerfen</button>${ruht}`;
+    case "nichts": return `<span class="unk">kein Preis</span> · ${esc(l.p_grund)}${wann}${ruht}`;
+    case "gesperrt": case "fehler": return `<span class="over">${l.p_zustand === "gesperrt" ? "gesperrt" : "Fehler"}</span> · ${esc(l.p_grund)}${wann}${ruht}`;
+    case "verworfen": return `<span class="unk">Vorschlag verworfen</span>${wann}${ruht}`;
+    default: return `<span class="unk">${l.p_faellig === "" ? "in der Warteschlange" : "noch nicht abgerufen"}</span>${ruht}`;
+  }
 }

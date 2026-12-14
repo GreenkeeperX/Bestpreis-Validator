@@ -15,7 +15,7 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import anmeldung, db, geld, importe, sources, vorhaben
+from . import abruf, anmeldung, db, geld, importe, sources, vorhaben
 
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 LOCAL_SUFFIXES = (".home.arpa", ".local", ".lan", ".internal", ".localhost")
@@ -140,6 +140,7 @@ class Handler(BaseHTTPRequestHandler):
     GET = {
         "/api/stand": stand,
         "/api/sicherungen": lambda: {"sicherungen": db.backups(), "keep": db.BACKUP_KEEP},
+        "/api/quellen": abruf.quellen,
     }
     POST = {
         "/api/vorhaben/speichern": vorhaben.speichern,
@@ -153,6 +154,10 @@ class Handler(BaseHTTPRequestHandler):
         "/api/einlesen/vorschau": importe.vorschau,
         "/api/einlesen/uebernehmen": importe.uebernehmen,
         "/api/sicherung/jetzt": lambda b: {"name": os.path.basename(db.backup("manuell"))},
+        "/api/abruf/jetzt": abruf.jetzt_pruefen,
+        "/api/abruf/test": abruf.test,
+        "/api/abruf/vorschlag": abruf.vorschlag,
+        "/api/quelle": abruf.quelle_schalten,
     }
     BODY_MAX = {"/api/einlesen/vorschau": 7_500_000, "/api/einlesen/uebernehmen": 6_000_000}
 
@@ -352,9 +357,11 @@ def main():
     srv = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     srv.daemon_threads = True
     threading.Thread(target=_backup_loop, daemon=True, name="sicherung").start()
+    halt = threading.Event()
+    threading.Thread(target=abruf.schleife, args=(halt,), daemon=True, name="abruf").start()
     # docker stop schickt SIGTERM; als Prozess 1 im Container gäbe es sonst keine Reaktion und nach 10 s SIGKILL.
     # Laufende Anfragen sind kurze SQLite-Transaktionen; abgebrochene rollt SQLite beim nächsten Start zurück.
-    stop = lambda *_: threading.Thread(target=srv.shutdown, daemon=True).start()
+    stop = lambda *_: (halt.set(), threading.Thread(target=srv.shutdown, daemon=True).start())
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     print(f"Kaufzentrale {sources.VERSION} läuft auf Port {port}", flush=True)

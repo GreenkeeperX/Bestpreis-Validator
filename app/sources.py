@@ -1,9 +1,13 @@
 """Version und Neuigkeiten. Jede Version bekommt eine neue Nummer und einen Eintrag oben in NEUIGKEITEN."""
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 # (Version, Datum, Text): die Oberfläche zeigt die Einträge seit dem letzten Besuch unter „Was ist neu?“
 NEUIGKEITEN = [
+    ("0.3.0", "2026-12-14", "Automatischer Preisabruf: Links offener Vorhaben werden etwa täglich abgerufen. Eindeutige "
+                            "Preise kommen von selbst (⟳), unklare als Vorschlag. Shops, die ablehnen, ruhen 24 Stunden. "
+                            "Unter Einstellungen: Zustand je Shop und Verbindungstest. „Nicht lieferbar“ zählt nicht als "
+                            "bester Preis; EAN am Vorhaben."),
     ("0.2.0", "2026-12-02", "Anmeldung mit Passwort: beim ersten Aufruf festlegen, unter Einstellungen ändern oder alle "
                             "Geräte abmelden. Sachlichere Kopfleiste; hinter einem Reverse-Proxy zählt für die Sperre die echte Adresse "
                             "(TRUSTED_PROXY)."),

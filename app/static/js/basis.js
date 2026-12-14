@@ -9,6 +9,16 @@ const eur = (c) => c == null ? "–" : (c / 100).toLocaleString("de-DE", {minimu
 const eurIn = (c) => c == null ? "" : (c / 100).toLocaleString("de-DE", {minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false});
 const day = (iso) => iso ? new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString("de-DE", {day: "2-digit", month: "2-digit", year: "numeric"}) : "";
 const today = () => new Date().toLocaleDateString("sv-SE");
+// Zeitpunkt (ISO mit Uhrzeit) relativ zu jetzt: „vor 5 Min.“, „vor 3 Std.“, „vor 2 Tagen“, „in 4 Std.“
+const seit = (iso) => {
+  if (!iso) return "";
+  const m = Math.round((Date.now() - new Date(iso)) / 6e4), a = Math.abs(m), pre = m >= 0 ? "vor" : "in";
+  if (a < 2) return m >= 0 ? "gerade eben" : "gleich";
+  if (a < 90) return `${pre} ${a} Min.`;
+  if (a < 36 * 60) return `${pre} ${Math.round(a / 60)} Std.`;
+  return `${pre} ${Math.round(a / 1440)} Tagen`;
+};
+const LESER = {jsonld: "Produktdaten (JSON-LD)", microdata: "Produktdaten (Microdata)", meta: "Meta-Angaben", muster: "Seitenmuster"};
 const ago = (days) => days === 0 ? "heute" : days === 1 ? "gestern" : `vor ${days} Tagen`;
 const local = {
   get(k, d) { try { const v = localStorage.getItem("kz." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -60,6 +70,7 @@ const prioMark = (p) => `<span class="prio p${p}" data-tip="Priorität ${["", "h
    Versand). Violett: älter als VERALTET_TAGE. Rot/Grün: Abstand zum Zielpreis */
 function preisZelle(v, mitShop = true) {
   const b = v.bester;
+  if (!b && v.preise && v.preise.length) return `<span class="unk" data-tip="Alle Shops mit Preis melden „nicht lieferbar“">nicht lieferbar</span>`;
   if (!b) return `<span class="unk" data-tip="Noch kein Preis erfasst">–</span>`;
   const cls = b.veraltet ? "old" : b.versand_offen ? "" : "best";
   const tip = [`${b.shop}: ${eur(b.betrag)}${b.versand == null ? " + Versand unbekannt" : b.versand ? ` + ${eur(b.versand)} Versand` : " inkl. Versand"}`,

@@ -26,7 +26,8 @@ Feste Regeln (wie im eShopKompass, VR-Navigator und Pokédex):
   `app/sources.py`, aktueller README und ROADMAP.md. Die ROADMAP führt nur Geplantes, Offenes und Entscheidungen,
 - die Datenbank lädt nach jedem Update weiter: neue Tabellen in `db.SCHEMA`, neue Spalten in `db.COLUMNS`, nie löschen
   oder umbenennen; vor dem Update sichert `db.migrate` selbst,
-- kein Merge nach `main`, kein Release und kein Deployment ohne ausdrückliche Zustimmung.
+- eigene Pull Requests dürfen nach grüner CI nach `main` gemergt werden (Freigabe vom 13.12.2026); kein Release-Tag
+  und kein Deployment ohne ausdrückliche Zustimmung.
 
 ## Aufbau
 
@@ -34,6 +35,9 @@ Feste Regeln (wie im eShopKompass, VR-Navigator und Pokédex):
 - `app/anmeldung.py`: Passwort (scrypt), Sitzungen, Sperre nach Fehlversuchen
 - `app/vorhaben.py`: Vorhaben, Links, Preise; `bewertung` legt fest, was „bester Preis“ heißt
 - `app/importe.py`: Leser für Text, CSV, xlsx, Browser-Lesezeichen und „Seite lesen“; Vorschau und Übernahme
+- `app/lesen.py`: Leser für Produktseiten (JSON-LD, Microdata, Meta, Muster) und `entscheiden` (eindeutig oder Vorschlag)
+- `app/abruf.py`: Warteschlange, Abruf nur ins öffentliche Internet, Ruhezeiten je Shop, Quellenstatus, Verbindungstest;
+  Tests ersetzen `abruf.HOLEN` und nutzen die erfundenen Seiten in `tests/seiten/`
 - `app/geld.py`: Beträge lesen und schreiben (deutsch und englisch, mehrdeutiges „1,299“ ist ein Fehler)
 - `app/links.py`: Adressen säubern und Shopnamen
 - `app/db.py`: SQLite, Aufbau, Sicherungen

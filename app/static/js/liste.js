@@ -66,7 +66,8 @@ function rowHtml(v, view) {
   const shops = v.links.slice(0, 4).map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" data-tip="${esc(l.url)}">${esc(l.shop || "Link")}</a>`).join("")
     + (v.links.length > 4 ? `<span class="sub">+${v.links.length - 4}</span>` : "");
   const chips = [v.faellig ? `<span class="chip w" data-tip="Wiedervorlage ${esc(day(v.wieder))} erreicht">fällig</span>` : "",
-    v.menge > 1 ? `<span class="chip">${v.menge}×</span>` : ""].join(" ");
+    v.menge > 1 ? `<span class="chip">${v.menge}×</span>` : "",
+    v.vorschlaege ? `<span class="chip w" data-tip="Der automatische Abruf hat einen Preis gefunden, der nicht eindeutig war: in den Einzelheiten übernehmen oder verwerfen">Vorschlag</span>` : ""].join(" ");
   const quick = view === "eingang" ? `<div class="row" style="margin-top:4px">
       <button class="small" data-act="setstatus" data-id="${v.id}" data-v="aktiv" data-tip="Übernehmen: willst du kaufen">✓ Aktiv</button>
       <button class="small" data-act="setstatus" data-id="${v.id}" data-v="spaeter" data-tip="Zurückstellen">Später</button>

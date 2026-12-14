@@ -14,7 +14,7 @@ import zipfile
 _TMP = tempfile.mkdtemp(prefix="kaufzentrale-test-")
 os.environ["DATA_DIR"] = _TMP
 
-from app import anmeldung, db, geld, importe, links, server, vorhaben  # noqa: E402
+from app import abruf, anmeldung, db, geld, importe, lesen, links, server, vorhaben  # noqa: E402
 
 
 def tearDownModule():
@@ -25,7 +25,16 @@ def leeren():
     db.migrate()
     con = db.connect()
     con.execute("DELETE FROM vorhaben")
+    con.execute("DELETE FROM quelle")
     con.close()
+
+
+SEITEN = os.path.join(os.path.dirname(__file__), "seiten")
+
+
+def seite(name):
+    with open(os.path.join(SEITEN, name), encoding="utf-8") as f:
+        return f.read()
 
 
 class GeldTest(unittest.TestCase):
@@ -447,3 +456,191 @@ class AnmeldungTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LesenTest(unittest.TestCase):
+    def check(self, name, zustand, betrag=None, url="https://shop.example/x", **mehr):
+        e = lesen.lesen(seite(name), url)
+        z, k, grund = lesen.entscheiden(e)
+        self.assertEqual(z, zustand, (name, grund, e))
+        if betrag is not None:
+            self.assertEqual(k["betrag"], betrag, name)
+        for key, wert in mehr.items():
+            self.assertEqual(k[key] if key in ("versand", "methode", "art") else e[key], wert, (name, key))
+        return e, grund
+
+    def test_beispielseiten(self):
+        self.check("jsonld-einfach.html", "ok", 12999, versand=499, methode="jsonld", ean="4006381333931", verfuegbar=True,
+                   titel="Beispiel-Kopfhörer X1")
+        self.check("jsonld-aehnliche.html", "ok", 24900)                      # Hauptprodukt über die kanonische Adresse
+        self.check("microdata.html", "ok", 5990, methode="microdata", ean="4012345678901")   # Streichpreis übergangen
+        self.check("meta.html", "ok", 1999, methode="meta", titel="Kabel K3")
+        self.check("vergleich-ab.html", "ok", 8990, art="ab", ean="4011111111118")
+        self.check("varianten.html", "ok", 1200, url="https://shop.example/t-shirt?variant=2")
+        self.check("nicht-lieferbar.html", "ok", 49900, verfuegbar=False)
+        self.check("muster.html", "pruefen", 129900, methode="muster")       # nicht der alte Preis 1.499,00
+        _, grund = self.check("jsonld-mehrdeutig.html", "nichts")
+        self.assertIn("mehrere Produkte", grund)
+        _, grund = self.check("dollar.html", "nichts")
+        self.assertIn("USD", grund)
+        e, _ = self.check("text-ausverkauft.html", "ok", 950)
+        self.assertIsNone(e["verfuegbar"])                                     # Text allein ist nur ein Hinweis
+        self.assertTrue(any("ausverkauft" in h for h in e["hinweise"]))
+
+    def test_varianten_ohne_passende_adresse(self):
+        z, k, grund = lesen.entscheiden(lesen.lesen(seite("varianten.html"), "https://shop.example/t-shirt"))
+        self.assertEqual((z, k["betrag"]), ("pruefen", 1000))
+        self.assertIn("verschiedene Preise", grund)
+
+    def test_anker_und_ausreisser(self):
+        e = lesen.lesen(seite("muster.html"))
+        self.assertEqual(lesen.entscheiden(e, bevorzugt="muster")[0], "ok")
+        e = lesen.lesen(seite("jsonld-einfach.html"))
+        self.assertEqual(lesen.entscheiden(e, zuletzt=12999 * 4)[0], "pruefen")
+        self.assertEqual(lesen.entscheiden(e, zuletzt=13999)[0], "ok")
+
+    def test_uneinig(self):
+        html = seite("jsonld-einfach.html").replace("</head>", '<meta property="product:price:amount" content="99.00"></head>')
+        z, k, grund = lesen.entscheiden(lesen.lesen(html))
+        self.assertEqual((z, grund), ("pruefen", "Leser sind sich nicht einig"))
+
+    def test_betraege(self):
+        self.assertEqual(lesen.schema_betrag("1299.00"), 129900)
+        self.assertEqual(lesen.schema_betrag(19.99), 1999)
+        self.assertEqual(lesen.schema_betrag("1.299,00 €"), 129900)
+        self.assertIsNone(lesen.schema_betrag("0"))
+        self.assertIsNone(lesen.schema_betrag("gratis"))
+        self.assertIsNone(lesen.schema_betrag(True))
+
+    def test_kaputtes_html(self):
+        e = lesen.lesen("<html><div class='price'>12,99 €<script type='application/ld+json'>{kaputt", "")
+        self.assertEqual(lesen.entscheiden(e)[0], "pruefen")
+
+
+class AbrufTest(unittest.TestCase):
+    def setUp(self):
+        leeren()
+        self.seiten = {}
+        self.aufrufe = []
+        abruf.HOLEN = self.holen
+        self.vid = vorhaben.speichern({"titel": "Kopfhörer X1", "status": "aktiv", "url": "https://shop.example/p/kopfhoerer-x1"})["id"]
+        self.lid = vorhaben.eins(self.vid)["links"][0]["id"]
+
+    def tearDown(self):
+        abruf.HOLEN = abruf.holen
+
+    def holen(self, url):
+        self.aufrufe.append(url)
+        x = self.seiten.get(url, abruf.Fehler("keine Verbindung: Test"))
+        if isinstance(x, Exception):
+            raise x
+        return x if isinstance(x, tuple) else (url, x)
+
+    def test_adressen(self):
+        for url in ("http://127.0.0.1/", "http://172.16.0.1/x", "http://[::1]/", "http://localhost/", "http://router.lan/",
+                    "ftp://shop.example/", "http://shop.example:8080/", "http://user:pw@shop.example/"):
+            with self.assertRaises(abruf.Fehler, msg=url):
+                abruf.adresse_pruefen(url)
+        self.assertEqual(links.hauptdomain("https://www.shop.example.de/p"), "example.de")
+        self.assertEqual(links.hauptdomain("https://a.b.example.co.uk/"), "example.co.uk")
+
+    def test_pruefseite(self):
+        self.assertTrue(abruf.pruefseite(seite("pruefseite.html")))
+        self.assertFalse(abruf.pruefseite(seite("jsonld-einfach.html")))
+        self.assertFalse(abruf.pruefseite("<p>captcha</p>" + "x" * 70_000))     # große Seite: Wort allein reicht nicht
+
+    def test_preis_eintragen(self):
+        self.seiten["https://shop.example/p/kopfhoerer-x1"] = seite("jsonld-einfach.html")
+        self.assertEqual(abruf.link_pruefen(self.lid)["zustand"], "ok")
+        abruf.link_pruefen(self.lid)                                           # gleicher Tag: kein zweiter Preis
+        v = vorhaben.eins(self.vid)
+        self.assertEqual(len(v["verlauf"]), 1)
+        p = v["verlauf"][0]
+        self.assertEqual((p["betrag"], p["versand"], p["quelle"], p["methode"], p["lieferbar"]), (12999, 499, "abruf", "jsonld", 1))
+        self.assertEqual(v["bester"]["id"], p["id"])
+        self.assertEqual(v["ean"], "4006381333931")
+        self.assertEqual(v["links"][0]["p_zustand"], "ok")
+        self.assertTrue(v["links"][0]["p_faellig"] > db.now())
+
+    def test_nicht_lieferbar_nie_bester(self):
+        self.seiten["https://shop.example/p/kopfhoerer-x1"] = seite("nicht-lieferbar.html")
+        abruf.link_pruefen(self.lid)
+        vorhaben.preis_neu({"vorhaben": self.vid, "shop": "Teurer", "betrag": "599,00", "versand": "0"})
+        v = vorhaben.eins(self.vid)
+        self.assertEqual(v["bester"]["shop"], "Teurer")
+        self.assertTrue(v["preise"][-1]["nicht_lieferbar"])
+
+    def test_sperre_und_ruhe(self):
+        self.seiten["https://shop.example/p/kopfhoerer-x1"] = abruf.Fehler("Shop lehnt ab (429)", "gesperrt", 429, 3 * 86400)
+        self.assertEqual(abruf.link_pruefen(self.lid)["zustand"], "gesperrt")
+        q = abruf.quellen()["quellen"][0]
+        self.assertEqual((q["host"], q["status"]), ("shop.example", "gesperrt"))
+        self.assertTrue(q["ruht"].startswith("ruht bis"))
+        self.assertGreater(q["ruhe_bis"], abruf._iso(abruf._jetzt() + abruf.datetime.timedelta(days=2)))   # Retry-After 3 Tage
+        # die Warteschlange und der Verbindungstest fassen den Shop nicht an
+        abruf.jetzt_pruefen({"vorhaben": self.vid})
+        self.assertFalse(abruf.schritt())
+        n = len(self.aufrufe)
+        self.assertFalse(abruf.test({"url": "https://shop.example/anderes"})["ok"])
+        self.assertEqual(len(self.aufrufe), n)
+
+    def test_fehlerstufen(self):
+        for _ in range(2):
+            abruf.link_pruefen(self.lid)
+        self.assertFalse(abruf.quellen()["quellen"][0]["ruht"])
+        abruf.link_pruefen(self.lid)                                           # dritter Fehler in Folge: 1 Stunde Pause
+        self.assertTrue(abruf.quellen()["quellen"][0]["ruht"])
+        self.assertEqual(vorhaben.eins(self.vid)["verlauf"], [])
+
+    def test_abstand_je_shop(self):
+        vorhaben.link_neu({"vorhaben": self.vid, "url": "https://shop.example/p/kopfhoerer-x1-schwarz"})
+        vorhaben.link_neu({"vorhaben": self.vid, "url": "https://anderer.example/k-x1"})
+        for u in ("https://shop.example/p/kopfhoerer-x1", "https://shop.example/p/kopfhoerer-x1-schwarz", "https://anderer.example/k-x1"):
+            self.seiten[u] = seite("jsonld-einfach.html")
+        self.assertTrue(abruf.schritt())
+        self.assertTrue(abruf.schritt())
+        self.assertFalse(abruf.schritt())                                      # zweiter Link bei shop.example muss warten
+        self.assertEqual({links.hauptdomain(u) for u in self.aufrufe}, {"shop.example", "anderer.example"})
+
+    def test_vorschlag(self):
+        self.seiten["https://shop.example/p/kopfhoerer-x1"] = seite("muster.html")
+        self.assertEqual(abruf.link_pruefen(self.lid)["zustand"], "pruefen")
+        self.assertEqual(vorhaben.eins(self.vid)["verlauf"], [])
+        self.assertEqual([v["vorschlaege"] for v in vorhaben.alle()], [1])
+        abruf.vorschlag({"link": self.lid, "uebernehmen": True})
+        v = vorhaben.eins(self.vid)
+        self.assertEqual(v["verlauf"][0]["betrag"], 129900)
+        self.assertEqual(v["links"][0]["methode"], "muster")
+        self.assertEqual(abruf.link_pruefen(self.lid)["zustand"], "ok")      # der bestätigte Leser gilt jetzt
+        with self.assertRaises(LookupError):
+            abruf.vorschlag({"link": self.lid})
+
+    def test_umleitung_auf_anderes_produkt(self):
+        self.seiten["https://shop.example/p/kopfhoerer-x1"] = ("https://shop.example/p/nachfolger-x2", seite("jsonld-einfach.html"))
+        r = abruf.link_pruefen(self.lid)
+        self.assertEqual((r["zustand"], r["grund"]), ("pruefen", "Adresse leitet auf eine andere Seite um"))
+
+    def test_verbindungstest_speichert_nichts(self):
+        self.seiten["https://shop.example/p/kopfhoerer-x1"] = seite("jsonld-einfach.html")
+        r = abruf.test({"url": "https://shop.example/p/kopfhoerer-x1?utm_source=x"})
+        self.assertEqual((r["ok"], r["zustand"], r["kandidat"]["betrag"]), (True, "ok", 12999))
+        self.assertEqual(vorhaben.eins(self.vid)["verlauf"], [])
+        self.assertEqual(abruf.quellen()["quellen"][0]["status"], "ok")
+
+    def test_quelle_abschalten(self):
+        self.seiten["https://shop.example/p/kopfhoerer-x1"] = seite("jsonld-einfach.html")
+        abruf.quelle_schalten({"host": "shop.example", "aus": True})
+        self.assertFalse(abruf.schritt())
+        abruf.quelle_schalten({"host": "shop.example", "aus": False})
+        self.assertTrue(abruf.schritt())
+
+    def test_migration_alter_datei(self):
+        alt = os.path.join(_TMP, "alt.db")
+        con = db.connect(alt)
+        con.execute("CREATE TABLE link (id INTEGER PRIMARY KEY, vorhaben INTEGER, url TEXT, schluessel TEXT, shop TEXT, titel TEXT, angelegt TEXT)")
+        con.execute("INSERT INTO link VALUES (1, 1, 'https://www.shop.example/a', 'k', 'Shop', '', 'x')")
+        con.close()
+        db.migrate(alt)
+        con = db.connect(alt)
+        self.assertEqual(con.execute("SELECT host FROM link").fetchone()[0], "shop.example")
+        con.close()

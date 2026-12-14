@@ -70,10 +70,11 @@ def bewertung(prices, ziel=None, heute=None):
     for p in _latest_per_shop(prices):
         alter = (heute - datetime.date.fromisoformat(p["am"])).days
         aktuell.append({**p, "gesamt": p["betrag"] + (p["versand"] or 0), "versand_offen": p["versand"] is None,
-                        "alter": alter, "veraltet": alter > VERALTET_TAGE})
-    aktuell.sort(key=lambda p: (p["versand_offen"], p["gesamt"], p["shop"].casefold()))
-    # Bester Preis: der günstigste mit bekanntem Versand. Nur wenn kein Versand bekannt ist, der günstigste ohne (≈)
-    bester = aktuell[0] if aktuell else None
+                        "alter": alter, "veraltet": alter > VERALTET_TAGE, "nicht_lieferbar": p.get("lieferbar") == 0})
+    aktuell.sort(key=lambda p: (p["nicht_lieferbar"], p["versand_offen"], p["gesamt"], p["shop"].casefold()))
+    # Bester Preis: der günstigste lieferbare mit bekanntem Versand. Nur wenn kein Versand bekannt ist, der günstigste
+    # ohne (≈). Ein Shop, der „nicht lieferbar“ meldet, zählt nicht.
+    bester = aktuell[0] if aktuell and not aktuell[0]["nicht_lieferbar"] else None
     tief = min((p["betrag"] + (p["versand"] or 0) for p in prices), default=None)
     out = {"aktuell": aktuell, "bester": bester, "tief": tief, "ziel_erreicht": None, "abstand": None}
     if bester and ziel is not None:
@@ -96,8 +97,13 @@ def alle():
             v["links"], v["_preise"] = [], []
         for r in con.execute("SELECT id, vorhaben, url, shop, titel FROM link ORDER BY id"):
             by_id[r["vorhaben"]]["links"].append(_row(r))
-        for r in con.execute("SELECT id, vorhaben, shop, betrag, versand, url, am FROM preis"):
+        for r in con.execute("SELECT id, vorhaben, shop, betrag, versand, url, am, quelle, lieferbar FROM preis"):
             by_id[r["vorhaben"]]["_preise"].append(_row(r))
+        for v in items:
+            v["vorschlaege"] = 0
+        for r in con.execute("SELECT l.vorhaben, count(*) FROM pruefung p JOIN link l ON l.id = p.link "
+                             "WHERE p.zustand = 'pruefen' AND p.betrag IS NOT NULL GROUP BY l.vorhaben"):
+            by_id[r[0]]["vorschlaege"] = r[1]
     finally:
         con.close()
     heute = _today()
@@ -116,10 +122,20 @@ def eins(vid):
         if not r:
             raise LookupError("Vorhaben nicht gefunden")
         v = _row(r)
-        v["links"] = [_row(x) for x in con.execute("SELECT * FROM link WHERE vorhaben = ? ORDER BY id", (vid,))]
+        v["links"] = [_row(x) for x in con.execute(
+            "SELECT l.*, p.versuch AS p_versuch, p.erfolg AS p_erfolg, p.zustand AS p_zustand, p.grund AS p_grund, "
+            "p.betrag AS p_betrag, p.versand AS p_versand, p.methode AS p_methode, p.art AS p_art, p.faellig AS p_faellig, "
+            "p.verfuegbar AS p_verfuegbar, q.aus AS q_aus, q.ruhe_bis AS q_ruhe_bis "
+            "FROM link l LEFT JOIN pruefung p ON p.link = l.id LEFT JOIN quelle q ON q.host = l.host "
+            "WHERE l.vorhaben = ? ORDER BY l.id", (vid,))]
         verlauf = [_row(x) for x in con.execute("SELECT * FROM preis WHERE vorhaben = ? ORDER BY am DESC, id DESC", (vid,))]
+        v["gleiche_ean"] = [_row(x) for x in con.execute(
+            "SELECT id, titel FROM vorhaben WHERE ean = ? AND ean != '' AND id != ?", (v["ean"], vid))]
     finally:
         con.close()
+    jetzt = db.now()
+    for l in v["links"]:
+        l["q_ruht"] = bool(l["q_aus"]) or bool(l["q_ruhe_bis"] and l["q_ruhe_bis"] > jetzt)
     b = bewertung(verlauf, v["ziel"])
     v.update(verlauf=verlauf, preise=b["aktuell"], bester=b["bester"], tief=b["tief"], ziel_erreicht=b["ziel_erreicht"], abstand=b["abstand"])
     return v
@@ -180,8 +196,8 @@ def _felder(body, alt=None):
 
 def _add_link(con, vid, url, titel=""):
     pretty, key = links.clean(url)
-    cur = con.execute("INSERT OR IGNORE INTO link (vorhaben, url, schluessel, shop, titel, angelegt) VALUES (?,?,?,?,?,?)",
-                      (vid, pretty, key, links.shop(pretty), (titel or "")[:300], db.now()))
+    cur = con.execute("INSERT OR IGNORE INTO link (vorhaben, url, schluessel, shop, titel, angelegt, host) VALUES (?,?,?,?,?,?,?)",
+                      (vid, pretty, key, links.shop(pretty), (titel or "")[:300], db.now(), links.hauptdomain(pretty)))
     return cur.rowcount == 1
 
 
