@@ -158,6 +158,7 @@ COLUMNS = (
     ("quelle", "versand_frei", "INTEGER"),                 # Versandregel: frei ab diesem Preis (0.5.2)
     ("preis", "versand_regel", "INTEGER NOT NULL DEFAULT 0"),   # 1: Versand stammt aus der Regel des Shops (0.5.2)
     ("preis", "haendler", "TEXT NOT NULL DEFAULT ''"),     # Anbieter hinter dem Preis einer Vergleichsseite (0.5.2)
+    ("meldung", "ziel", "INTEGER"),                        # Zielpreis beim Melden: Wird er strenger, zählt das Ziel neu (0.7.2)
     ("pruefung", "angebote", "TEXT NOT NULL DEFAULT ''"),  # Angebotsliste der Vergleichsseite als JSON, bestes zuerst (0.5.2)
 )
 

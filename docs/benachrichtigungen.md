@@ -93,9 +93,12 @@ ntfy im selben Docker-Netz, geht als Adresse auch `http://ntfy:8080`.
 
 | Nachricht | Wann |
 |---|---|
-| Zielpreis erreicht | höchstens alle 30 Minuten, mehrere Treffer zusammen. Dasselbe Vorhaben erst wieder, wenn der Preis noch weiter fällt oder zwischendurch über dem Ziel lag. Nur Preise des automatischen Abrufs |
-| Wochenübersicht | einmal je Woche, wenn unter *Zu prüfen* etwas wartet |
-| Störung | wenn der Speicher fast voll ist oder die Sicherung fehlt, einmal je Störung |
+| Zielpreis erreicht | bester Preis inklusive Versand höchstens so hoch wie das Ziel, nur Preise des automatischen Abrufs. Dasselbe Vorhaben erst wieder, wenn der Preis um weitere 5 % fällt oder zwischendurch mehr als 3 % über dem Ziel lag. Höchstens alle 30 Minuten, mehrere Treffer zusammen |
+| Wochenübersicht | samstags ab 9 Uhr, wenn unter *Zu prüfen* seit der letzten Übersicht etwas dazugekommen ist. Neues im Eingang zählt erst nach 7 Tagen |
+| Sicherung | die letzte ist älter als drei Tage |
+| Speicher | weniger als 1 GB frei; wieder in Ordnung ab 2 GB. Teilen sich mehrere Tools die Platte, reicht der Haken in einem davon |
+| Preisabruf | seit zwei Tagen keiner, obwohl Links fällig sind und der Shop nicht ruht |
+| Shop | lieferte in den letzten 30 Tagen Preise, seit 7 Tagen aber keinen mehr, bei mindestens drei Versuchen |
 
-Jede Art lässt sich einzeln abschalten. Nachts von 22 bis 8 Uhr bleibt es still, abschaltbar. Kommt eine Nachricht nicht an, steht der Grund in den Einstellungen, und die nächste Runde versucht
+Jede Störung kommt einmal und erst wieder, wenn sie zwischendurch behoben war. Jede Art lässt sich einzeln abschalten. Nachts von 22 bis 8 Uhr bleibt es still, abschaltbar. Kommt eine Nachricht nicht an, steht der Grund in den Einstellungen, und die nächste Runde versucht
 es wieder. Das Token liegt in der Datenbank und damit auch in deinen Sicherungen; es darf nur senden, nicht lesen.
