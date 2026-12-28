@@ -7,7 +7,7 @@ function route() {
   const m = h.match(/^v\/(\d+)$/);
   S.view = m ? "detail" : VIEWS.some(([k]) => k === h) ? h : "liste";
   S.arg = m ? +m[1] : null;
-  preisEdit = null;
+  preisEdit = kaufEdit = null;
   schliessen();
   if (m) gesehen(S.arg);
   zeichnen();
@@ -32,6 +32,12 @@ async function gesehen(id) {
     v.pruefen = v.pruefen.filter((g) => g !== "lange");
     navZeichnen();
   } catch (e) { fehler("Ansehen")(e); }
+}
+
+async function alternativeAendern(body, pfad = "/api/alternative/speichern") {
+  try { const r = await api(pfad, body); await laden(); hinweis("Geändert", "ok", 3500, r.zurueck); }
+  catch (e) { fehler("Alternative")(e); }
+  detailZeichnen(S.arg);
 }
 
 function filterSetzen(werte) {
@@ -127,8 +133,19 @@ document.addEventListener("click", async (e) => {
     if (!confirm("Dieses Vorhaben mit allen Links und Preisen löschen?")) return;
     try { const r = await api("/api/vorhaben/loeschen", {id}); await laden(); hinweis("Gelöscht", "ok", 3500, r.zurueck); location.hash = "#liste"; } catch (err) { fehler("Löschen")(err); }
   }
-  else if (act === "linkweg" || act === "preisweg") {
-    try { const r = await api(act === "linkweg" ? "/api/link/weg" : "/api/preis/weg", {id}); await laden(); hinweis(act === "linkweg" ? "Link entfernt" : "Preis gelöscht", "ok", 3500, r.zurueck); detailZeichnen(S.arg); } catch (err) { fehler("Entfernen")(err); }
+  else if (act === "kaufedit" || act === "kaufeditweg") {
+    kaufEdit = act === "kaufedit" ? id : null;
+    await detailZeichnen(S.arg);
+    const f = $('form[data-form="kauf"]');
+    if (kaufEdit && f) { f.scrollIntoView({block: "center"}); f.betrag.focus(); f.betrag.select(); }
+  }
+  else if (act === "altname") {
+    const name = prompt("Name der Alternative:", b.dataset.name);
+    if (name && name.trim() && name !== b.dataset.name) alternativeAendern({id, name});
+  }
+  else if (act === "linkweg" || act === "preisweg" || act === "altweg" || act === "kaufweg") {
+    const [pfad, text] = {linkweg: ["link", "Link entfernt"], preisweg: ["preis", "Preis gelöscht"], altweg: ["alternative", "Alternative mit Links und Preisen gelöscht"], kaufweg: ["kauf", "Kauf gelöscht"]}[act];
+    try { const r = await api(`/api/${pfad}/weg`, {id}); await laden(); hinweis(text, "ok", 3500, r.zurueck); detailZeichnen(S.arg); } catch (err) { fehler("Entfernen")(err); }
   }
   else if (act === "vorschau") { vorschau(); }
   else if (act === "uebernehmen") { uebernehmen(); }
@@ -199,6 +216,10 @@ document.addEventListener("change", (e) => {
     bulkZeichnen(S.view);
   } else if (t.dataset.bulk) {
     if (t.value) sammel(t.dataset.bulk, t.dataset.bulk === "prio" ? +t.value : t.value === "-" ? null : t.value);
+  } else if (t.dataset.altzaehlt) {
+    alternativeAendern({id: +t.dataset.altzaehlt, zaehlt: t.checked});
+  } else if (t.dataset.linkalt) {
+    alternativeAendern({id: +t.dataset.linkalt, alternative: +t.value || null}, "/api/link/alternative");
   } else if (t.matches("[data-pruef]")) {
     api("/api/einstellung/pruefen", {tage: +t.value}).then(laden).then(zeichnen).catch(fehler("Frist"));
   } else if (t.matches("[data-einall]")) {
@@ -232,6 +253,10 @@ document.addEventListener("submit", async (e) => {
     } catch (err) { fehler("Notieren")(err); }
   } else if (form.dataset.form === "preis") {
     preisEintragen(form);
+  } else if (form.dataset.form === "kauf") {
+    kaufEintragen(form);
+  } else if (form.dataset.form === "alternative") {
+    try { await api("/api/alternative/speichern", {vorhaben: S.arg, name: form.name.value, url: form.url.value}); await laden(); hinweis("Alternative hinzugefügt"); detailZeichnen(S.arg); } catch (err) { fehler("Alternative")(err); }
   } else if (form.dataset.form === "abruftest") {
     abrufTest(form);
   } else if (form.dataset.form === "link") {

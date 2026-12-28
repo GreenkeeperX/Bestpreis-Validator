@@ -27,6 +27,8 @@ in Commits und Pull Requests.
   Shops bleiben die heutigen, sonst gälte ein altes Passwort wieder oder ein ruhender Shop würde zu früh abgerufen.
 - **28.12.2026: Der Preiswecker bleibt an, bis er abgehakt ist.** Danach meldet er sich erst wieder, wenn der Preis noch
   weiter fällt oder zwischendurch über dem Ziel lag, sonst käme derselbe Hinweis nach jedem Abruf.
+- **28.12.2026: Ein Teilkauf bleibt ein Teilkauf.** Der Status „Gekauft“ schließt ein Vorhaben ab, ohne die fehlende Menge
+  als gekauft einzutragen. Nur wenn es noch gar keinen Kauf gibt, entsteht einer über die ganze Menge.
 - **Gestrichen (02.12.2026):** eigene Skala für Kaufabsicht (Priorität und Status reichen), Recherchestatus,
   Monatsbudget, Wunsch-/Sofortkauf-/Höchstpreis, Netzdiagramme, getrennte Datenpakete (eine Sicherung reicht),
   Dateirechte- und Strukturprüfungen, Importjournal mit Wiederaufnahme, Seitenweise Anzeige, Messungen bis
@@ -56,15 +58,15 @@ Offen:
 
 Seit 0.5.0: Preiswecker in der Oberfläche, Preis bei Aufnahme, Tief der letzten 90 Tage, Verlaufslinie, Kaufmonat und
 Schätzpreis.
+Seit 0.5.1: Alternativen mit eigenen Links und Preisen, mehrere Käufe mit Restmenge und Cashback.
 
 Offen:
 - Benachrichtigung des Preisweckers nach außen (optional; der Dienst ist noch zu wählen).
-- Alternativen je Vorhaben mit eigenen Preisen; das Vorhaben zählt einmal.
-- Mehrere Käufe je Vorhaben, Restmenge, Cashback als Betrag.
 
 ## Ideen
 
-Heruntergeladene Sicherung in der Oberfläche hochladen und einspielen, Gespeicherte Ansichten und Spaltenwahl, Garantieende am Kauf, Händlersuche per EAN (Google Shopping, Idealo,
+Mehrere vorhandene Vorhaben zu Alternativen eines Vorhabens zusammenfassen, heruntergeladene Sicherung in der Oberfläche
+hochladen und einspielen, gespeicherte Ansichten und Spaltenwahl, Garantieende am Kauf, Händlersuche per EAN (Google Shopping, Idealo,
 Geizhals), mydealz-Hinweise zu eigenen Vorhaben, Cashback- und Gutscheinhinweise am Preis (Cashback-Portale, PAYBACK,
 Mitarbeitervorteile), Kriterienliste für die Recherche, Produktbild und technische Daten aus dem Abruf, App-Symbol
 und Teilen-Ziel am Handy.

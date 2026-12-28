@@ -224,7 +224,8 @@ def quellen():
             "SELECT q.*, (SELECT count(*) FROM link l WHERE l.host = q.host) AS links FROM quelle q ORDER BY q.host")]
         warte = con.execute(
             "SELECT count(*) FROM link l JOIN vorhaben v ON v.id = l.vorhaben LEFT JOIN pruefung p ON p.link = l.id "
-            f"WHERE v.status IN ('eingang','aktiv','spaeter') AND (p.faellig IS NULL OR p.faellig <= ?)", (_iso(_jetzt()),)).fetchone()[0]
+            "LEFT JOIN alternative a ON a.id = l.alternative "
+            f"WHERE v.status IN ('eingang','aktiv','spaeter') AND coalesce(a.zaehlt, 1) = 1 AND (p.faellig IS NULL OR p.faellig <= ?)", (_iso(_jetzt()),)).fetchone()[0]
     finally:
         con.close()
     for q in rows:
@@ -282,7 +283,8 @@ def _naechster(con, abstand):
     jetzt = _jetzt()
     zeilen = con.execute(
         "SELECT l.id, l.url, l.host FROM link l JOIN vorhaben v ON v.id = l.vorhaben LEFT JOIN pruefung p ON p.link = l.id "
-        "WHERE v.status IN ('eingang','aktiv','spaeter') AND (p.faellig IS NULL OR p.faellig <= ?) "
+        "LEFT JOIN alternative a ON a.id = l.alternative "
+        "WHERE v.status IN ('eingang','aktiv','spaeter') AND coalesce(a.zaehlt, 1) = 1 AND (p.faellig IS NULL OR p.faellig <= ?) "
         "ORDER BY coalesce(p.faellig, '') LIMIT 500", (_iso(jetzt),)).fetchall()
     grenze = _iso(jetzt - datetime.timedelta(seconds=abstand))
     quellen_ = {r["host"]: dict(r) for r in con.execute("SELECT * FROM quelle")}
@@ -343,7 +345,7 @@ def link_pruefen(lid):
             _preis_eintragen(con, l, kandidat, werte.get("verfuegbar"), _today())
         if fehler is not None and fehler.art == "fehler":
             werte["faellig"] = _iso(jetzt + datetime.timedelta(hours=6))
-        if ergebnis and ergebnis["ean"] and not l["v_ean"]:
+        if ergebnis and ergebnis["ean"] and not l["v_ean"] and l["alternative"] is None:   # sonst wäre es die EAN einer Alternative
             con.execute("UPDATE vorhaben SET ean = ? WHERE id = ? AND ean = ''", (ergebnis["ean"], l["vorhaben"]))
         if not con.execute("SELECT 1 FROM pruefung WHERE link = ?", (lid,)).fetchone():
             con.execute("INSERT INTO pruefung (link) VALUES (?)", (lid,))
@@ -367,10 +369,10 @@ def _preis_eintragen(con, l, kandidat, verfuegbar, heute):
         con.execute("UPDATE preis SET betrag = ?, versand = ?, lieferbar = ?, methode = ?, notiz = ? WHERE id = ?",
                     (kandidat["betrag"], kandidat["versand"], verfuegbar, kandidat["methode"], notiz, r[0]))
     else:
-        con.execute("INSERT INTO preis (vorhaben, shop, betrag, versand, url, notiz, am, angelegt, quelle, lieferbar, methode, zustand) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        con.execute("INSERT INTO preis (vorhaben, shop, betrag, versand, url, notiz, am, angelegt, quelle, lieferbar, methode, zustand, alternative) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,(SELECT alternative FROM link WHERE id = ?))",
                     (l["vorhaben"], l["shop"], kandidat["betrag"], kandidat["versand"], l["url"], notiz, heute, db.now(),
-                     "abruf", verfuegbar, kandidat["methode"], l["zustand"]))
+                     "abruf", verfuegbar, kandidat["methode"], l["zustand"], l["id"]))
 
 
 def vorschlag(body):
@@ -401,7 +403,8 @@ def jetzt_pruefen(body):
     vid = _id(body, "vorhaben")
 
     def run(con):
-        ids = [r[0] for r in con.execute("SELECT id FROM link WHERE vorhaben = ?", (vid,))]
+        ids = [r[0] for r in con.execute("SELECT l.id FROM link l LEFT JOIN alternative a ON a.id = l.alternative "
+                                         "WHERE l.vorhaben = ? AND coalesce(a.zaehlt, 1) = 1", (vid,))]
         for lid in ids:
             if not con.execute("SELECT 1 FROM pruefung WHERE link = ?", (lid,)).fetchone():
                 con.execute("INSERT INTO pruefung (link) VALUES (?)", (lid,))

@@ -24,7 +24,12 @@ die Excel-Liste. Läuft als kleiner Container im Heimnetz (Portainer), ohne Kont
    und nicht, solange der Versand unbekannt ist.
 6. **Planen.** Ein **Kaufmonat** sagt, wann du kaufen willst; die Liste lässt sich danach sortieren und gruppieren. Ist er
    vorbei, steht das Vorhaben unter *Zu prüfen*. Der **Schätzpreis** zählt in der Summe, solange kein Preis da ist.
-7. **Kaufen.** Status *Gekauft* mit bezahltem Preis; das Vorhaben wandert ins Archiv.
+7. **Alternativen.** Kommen mehrere Produkte oder Varianten infrage, bekommt jede in den Einzelheiten eigene Links und
+   Preise. Das Vorhaben zählt einmal, mit dem besten Preis aller Alternativen. Ohne den Haken *zählt* ist eine Alternative
+   ausgeschieden: ihre Preise bleiben sichtbar im Verlauf, zählen aber nicht und werden nicht mehr abgerufen.
+8. **Kaufen.** Unter *Käufe* Menge, bezahlten Gesamtbetrag und Cashback eintragen, auch in mehreren Käufen. Die Liste zeigt,
+   wie viel noch fehlt, und die Summe rechnet nur damit. Ist die ganze Menge gekauft, wandert das Vorhaben ins Archiv.
+   Der Status *Gekauft* schließt es sofort ab; gibt es noch keinen Kauf, entsteht einer ohne Betrag.
 
 Vorhaben können neben der Kategorie mehrere **Tags** tragen (etwa „Umzug“). Die Liste filtert nach Tag, Kategorie,
 Priorität, Herkunft und *Ziel erreicht*. Nach jeder Änderung und jedem Löschen steht einige Sekunden **Rückgängig** im
@@ -87,6 +92,8 @@ Dann hilft „Als Datei sichern“ und eine Meldung mit der Datei.
 | Bei Aufnahme | bester Preis am ersten Tag, für den es einen Preis gibt |
 | Tief der letzten 90 Tage | niedrigster erfasster Preis in dieser Zeit, nach den Regeln des besten Preises |
 | Verlaufslinie | bester Preis im Lauf der Zeit; ein Preis gilt, bis im selben Shop ein neuer erfasst ist |
+| Alternative | ein Produkt, das für das Vorhaben infrage kommt |
+| Kosten | bezahlter Betrag abzüglich Cashback |
 | Zielpreis | ab diesem Gesamtpreis inklusive Versand würdest du kaufen |
 | Wiedervorlage | Tag, an dem das Vorhaben als fällig erscheint |
 
@@ -179,7 +186,7 @@ Vorhaben gibt) und vor jedem Update der Datenbank entsteht eine Kopie unter `bac
 Unter *Einstellungen* lassen sich Sicherungen herunterladen und alle Daten als CSV (für Excel) oder JSON exportieren.
 
 Wiederherstellen: unter *Einstellungen → Sicherung* neben der gewünschten Datei. Der jetzige Stand wird vorher gesichert.
-Zurückgesetzt werden Vorhaben, Links und Preise; Passwort, angemeldete Geräte und Ruhezeiten der Shops bleiben. Eine
+Zurückgesetzt werden Vorhaben, Links, Preise und Käufe; Passwort, angemeldete Geräte und Ruhezeiten der Shops bleiben. Eine
 beschädigte Datei wird abgelehnt, ohne etwas zu ändern.
 
 Eine heruntergeladene Sicherung einspielen (etwa auf einem neuen Server): die Datei in den Ordner `backups/` im Volume

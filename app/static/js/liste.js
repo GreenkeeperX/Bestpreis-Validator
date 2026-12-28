@@ -16,7 +16,7 @@ const SORT_KEYS = {
   abstand: (v) => v.abstand,
   wieder: (v) => v.wieder,
   geaendert: (v) => v.geaendert,
-  bezahlt: (v) => v.bezahlt,
+  bezahlt: kosten,
   gekauft_am: (v) => v.gekauft_am,
 };
 
@@ -53,7 +53,7 @@ function filtered(view, st) {
     if (st.tag && !v.tags.includes(st.tag)) return false;
     if (st.her && (v.herkunft || "—") !== st.her) return false;
     if (st.zielok && view !== "archiv" && !v.ziel_erreicht) return false;
-    if (q && ![v.titel, v.notiz, v.kategorie, v.tags.map((t) => "#" + t).join(" "), ...v.links.map((l) => l.url + " " + l.shop)].join(" ").toLocaleLowerCase("de").includes(q)) return false;
+    if (q && ![v.titel, v.notiz, v.kategorie, ...v.alternativen.map((a) => a.name), v.tags.map((t) => "#" + t).join(" "), ...v.links.map((l) => l.url + " " + l.shop)].join(" ").toLocaleLowerCase("de").includes(q)) return false;
     return true;
   });
 }
@@ -73,7 +73,7 @@ function sorted(list, st) {
 function columns(view) {
   const th = (k, name, cls = "", t = "") => [k, name, cls, t];
   const cols = [th("prio", "", "", "Priorität"), th("titel", "Vorhaben"), th("status", "Status", "hide-s")];
-  if (view === "archiv") return cols.concat([th("bezahlt", "Bezahlt", "r"), th("gekauft_am", "Datum", "r hide-s"), th("kategorie", "Kategorie", "hide-s")]);
+  if (view === "archiv") return cols.concat([th("bezahlt", "Bezahlt", "r", "Alle Käufe zusammen, abzüglich Cashback"), th("gekauft_am", "Datum", "r hide-s"), th("kategorie", "Kategorie", "hide-s")]);
   return cols.concat([th("preis", "Bester Preis", "r", "Jüngster Preis je Shop, davon der günstigste inkl. Versand"),
     th("verlauf", "Verlauf", "r hide-m", `Bester Preis der letzten ${S.stand.tief_tage} Tage und Änderung seit der Aufnahme`),
     th("ziel", "Ziel", "r", "Dein Zielpreis; darunter der Abstand des besten Preises"),
@@ -87,7 +87,8 @@ function rowHtml(v, view) {
     + (v.links.length > 4 ? `<span class="sub">+${v.links.length - 4}</span>` : "");
   const chips = [v.klingelt ? `<span class="chip go" data-tip="${esc(PRUEFGRUND.ziel[1])}">🔔 Ziel erreicht</span>` : "",
     v.faellig ? `<span class="chip w" data-tip="Wiedervorlage ${esc(day(v.wieder))} erreicht">fällig</span>` : "",
-    v.menge > 1 ? `<span class="chip">${v.menge}×</span>` : "",
+    v.gekauft && !OFFEN.includes(v.status) && v.rest ? `<span class="chip">${v.gekauft} von ${v.menge}</span>` : v.gekauft && OFFEN.includes(v.status) ? `<span class="chip" data-tip="${v.gekauft} von ${v.menge} gekauft">noch ${v.rest} von ${v.menge}</span>` : v.menge > 1 ? `<span class="chip">${v.menge}×</span>` : "",
+    v.alternativen.length ? `<span class="chip" data-tip="${esc(v.alternativen.map((a) => a.name + (a.zaehlt ? "" : " (ausgeschieden)")).join("\n"))}">${v.alternativen.length} ${v.alternativen.length === 1 ? "Alternative" : "Alternativen"}</span>` : "",
     v.vorschlaege ? `<span class="chip w" data-tip="Der automatische Abruf hat einen Preis gefunden, der nicht eindeutig war: in den Einzelheiten übernehmen oder verwerfen">Vorschlag</span>` : "",
     view === "eingang" && v.pruefen.includes("lange") ? `<span class="chip w" data-tip="${esc(PRUEFGRUND.lange[1])}">lange nicht angesehen</span>` : "",
     tagChips(v.tags)].join(" ");
@@ -113,7 +114,7 @@ function rowHtml(v, view) {
     `<td class="hide-s">${statusChip(v.status)}</td>`,
   ];
   if (view === "archiv") {
-    cells.push(`<td class="r">${v.bezahlt != null ? `<span class="money">${eur(v.bezahlt)}</span>` : `<span class="unk">–</span>`}</td>`,
+    cells.push(`<td class="r">${v.bezahlt != null ? `<span class="money">${eur(kosten(v))}</span>` : `<span class="unk">–</span>`}${v.cashback ? `<div class="sub">nach ${eur(v.cashback)} Cashback</div>` : ""}${v.betrag_offen && v.kaeufe.length > 1 ? `<div class="sub">+ ${v.betrag_offen} ohne Betrag</div>` : ""}</td>`,
       `<td class="r hide-s nowrap">${esc(day(v.gekauft_am || v.geaendert.slice(0, 10)))}</td>`, `<td class="hide-s">${esc(v.kategorie)}</td>`);
   } else {
     cells.push(`<td class="r">${preisZelle(v)}</td>`, `<td class="r hide-m nowrap">${kleineLinie(v)}<div class="sub">${seitText(v)}</div></td>`, `<td class="r">${zielZelle(v)}</td>`,
@@ -137,7 +138,7 @@ function summe(list) {
   let known = 0, unknown = 0;
   for (const v of list) {
     const p = v.bester ? v.bester.gesamt : v.schaetz ?? v.ziel;
-    if (p == null) unknown++; else known += p * v.menge;
+    if (p == null) unknown++; else known += p * v.rest;
   }
   return {known, unknown};
 }
@@ -147,7 +148,7 @@ function weckerHtml() {
   const l = S.stand.vorhaben.filter((v) => v.klingelt).sort((a, b) => a.prio - b.prio || COLL.compare(a.titel, b.titel));
   if (!l.length) return "";
   return `<div class="banner ok wecker"><b>🔔 Zielpreis erreicht</b><ul>${l.slice(0, 5).map((v) => `<li><a href="#v/${v.id}">${esc(v.titel)}</a>
-      <span>${eur(v.bester.gesamt)} bei ${esc(v.bester.shop)}${zustandChip(v.bester.zustand)} · Ziel ${eur(v.ziel)}</span>
+      <span>${eur(v.bester.gesamt)} bei ${esc(v.bester.shop)}${altName(v, v.bester) ? ` (${esc(altName(v, v.bester))})` : ""}${zustandChip(v.bester.zustand)} · Ziel ${eur(v.ziel)}</span>
       <button class="small" data-act="wecker" data-id="${v.id}" data-tip="${esc(WECKER_TIP)}">Gesehen</button></li>`).join("")}</ul>
     ${l.length > 5 ? `<a href="#eingang" data-act="zuziel">alle ${l.length} ansehen</a>` : ""}</div>`;
 }
@@ -155,11 +156,12 @@ function weckerHtml() {
 function summeHtml(list, view) {
   if (view === "archiv") {
     const paid = list.filter((v) => v.status === "gekauft" && v.bezahlt != null);
-    return `<p class="sum">${list.length} Einträge · bezahlt bekannt: <b>${eur(paid.reduce((s, v) => s + v.bezahlt, 0))}</b> (${paid.length} von ${list.filter((v) => v.status === "gekauft").length} Käufen)</p>`;
+    const cb = paid.reduce((s, v) => s + (v.cashback || 0), 0);
+    return `<p class="sum">${list.length} Einträge · bezahlt bekannt: <b>${eur(paid.reduce((s, v) => s + kosten(v), 0))}</b>${cb ? ` nach ${eur(cb)} Cashback` : ""} (${paid.length} von ${list.filter((v) => v.status === "gekauft").length} gekauften Vorhaben)</p>`;
   }
   if (view === "eingang") return `<p class="sum">${list.length} Vorhaben zu prüfen</p>`;
   const {known, unknown} = summe(list.filter((v) => v.status === "aktiv"));
-  return `<p class="sum" data-tip="Aktive Vorhaben: bester Preis, sonst Schätzpreis, sonst Zielpreis, mal Menge. Zurückgestellte zählen nicht.">${list.length} Einträge · Summe aktiv: <b>${eur(known)}</b>${unknown ? ` <span class="unk">+ ${unknown} ohne Preis</span>` : ""}</p>`;
+  return `<p class="sum" data-tip="Aktive Vorhaben: bester Preis, sonst Schätzpreis, sonst Zielpreis, mal Menge, die noch fehlt. Zurückgestellte zählen nicht.">${list.length} Einträge · Summe aktiv: <b>${eur(known)}</b>${unknown ? ` <span class="unk">+ ${unknown} ohne Preis</span>` : ""}</p>`;
 }
 
 function listeZeichnen(view) {
