@@ -45,7 +45,7 @@ in Commits und Pull Requests.
   Adressen im Heimnetz umleitet. E-Mail und ntfy.sh entfallen, weil Inhalte über fremde Server gingen; Web Push, weil Python die
   Verschlüsselung nicht mitbringt. Der Versand (`app/ntfy.py`) soll auch in die Schwesterprojekte; ein ntfy-Server reicht für alle.
 - **28.12.2026: Schwellen gegen Meldungsflut.** Ein erreichtes Ziel meldet sich erst nach weiteren 5 % oder nach mehr als 3 % über dem Ziel
-  erneut; Störungen erst, wenn sie nicht von selbst vergehen. Einzelne Fehlschläge und ruhende Shops bleiben in der Oberfläche.
+  erneut, ein Preissturz (nur ohne Zielpreis) nach 30 Tagen oder weiteren 5 %; Störungen erst, wenn sie nicht von selbst vergehen. Einzelne Fehlschläge und ruhende Shops bleiben in der Oberfläche.
 - **Gestrichen (02.12.2026):** eigene Skala für Kaufabsicht (Priorität und Status reichen), Recherchestatus,
   Monatsbudget, Wunsch-/Sofortkauf-/Höchstpreis, Netzdiagramme, getrennte Datenpakete (eine Sicherung reicht),
   Dateirechte- und Strukturprüfungen, Importjournal mit Wiederaufnahme, Seitenweise Anzeige, Messungen bis

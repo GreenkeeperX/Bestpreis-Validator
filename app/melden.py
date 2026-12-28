@@ -4,12 +4,16 @@
 - Zielpreis: alle Treffer des automatischen Abrufs seit der letzten Runde in einer Nachricht. Was schon gemeldet ist, kommt erst wieder, wenn
   der Preis um weitere NOCHMAL Prozent fällt oder zwischendurch mehr als LUFT Prozent über dem Ziel lag; sonst meldet jede Schwankung um
   ein paar Cent. Von Hand eingetragene Preise melden sich nicht: Wer sie einträgt, kennt sie.
+- Preissturz, nur ohne Zielpreis (sonst entscheidet das Ziel): mindestens STURZ Prozent und STURZ_CENT unter dem üblichen Preis, dem mittleren
+  der letzten 30 Tage, und zugleich der tiefste seit 90 Tagen. Erst ab STURZ_KENNT Tagen Verlauf im selben Shop, sonst wäre jeder neue,
+  günstigere Link ein Sturz. Erneut nach STURZ_RUHE Tagen oder weiteren NOCHMAL Prozent.
 - Wochenübersicht: samstags ab 9 Uhr, nur wenn seit der letzten etwas dazugekommen ist. Neues im Eingang zählt erst nach EINGANG_TAGE.
 - Störungen (`betrieb.stoerungen`): jede einmal, bis sie behoben ist und wiederkommt.
 - Was nicht ankommt, gilt nicht als gemeldet und geht in der nächsten Runde wieder hinaus.
 - Gäste bekommen keine Nachrichten; alles hier liest nur die Datei des Betreibers."""
 import datetime
 import json
+import statistics
 import threading
 import traceback
 
@@ -19,10 +23,11 @@ RUNDE = 1800                          # Sekunden zwischen zwei Runden; so sammel
 NACHT = (22, 8)                       # Uhrzeiten, dazwischen bleibt es still
 ZEILEN = 10                           # so viele Treffer nennt eine Nachricht einzeln
 NOCHMAL, LUFT = 5, 3                  # Prozent
+STURZ, STURZ_CENT, STURZ_KENNT, STURZ_RUHE = 15, 500, 21, 30
 EINGANG_TAGE = 7
 WOCHE_AB = datetime.timedelta(days=5, hours=9)      # Samstag 9 Uhr, gerechnet ab Montag 0 Uhr
 STOERUNGEN = ("sicherung", "speicher", "abruf", "shop")
-ARTEN = ("ziel", "woche", *STOERUNGEN)
+ARTEN = ("ziel", "sturz", "woche", *STOERUNGEN)
 SCHALTER = {"an": False, **dict.fromkeys(ARTEN, True), "inhalt": True, "nacht": True}
 _lock = threading.Lock()
 
@@ -116,6 +121,11 @@ def _wieder_scharf(v, m):
     return v["bester"]["gesamt"] * 100 > v["ziel"] * (100 if strenger else 100 + LUFT)
 
 
+def _liste(zeilen):
+    zeilen = list(zeilen)
+    return "\n".join(zeilen[:ZEILEN] + ([f"und {len(zeilen) - ZEILEN} weitere"] if len(zeilen) > ZEILEN else []))
+
+
 def _zielpreise(s):
     alle = {v["id"]: v for v in vorhaben.alle()}
     con = db.connect()
@@ -133,14 +143,62 @@ def _zielpreise(s):
         return
     n = len(treffer)
     if s["inhalt"]:
-        zeilen = [f"{v['titel'][:80]}: {geld.text(v['bester']['gesamt'])} bei {v['bester']['shop']} (Ziel {geld.text(v['ziel'])})" for v in treffer[:ZEILEN]]
-        text = "\n".join(zeilen + ([f"und {n - ZEILEN} weitere"] if n > ZEILEN else []))
+        text = _liste(f"{v['titel'][:80]}: {geld.text(v['bester']['gesamt'])} bei {v['bester']['shop']} (Ziel {geld.text(v['ziel'])})" for v in treffer)
     else:
         text = "Ein Vorhaben hat seinen Zielpreis erreicht." if n == 1 else f"{n} Vorhaben haben ihren Zielpreis erreicht."
     _senden(s, "Zielpreis erreicht", text, f"#v/{treffer[0]['id']}" if n == 1 else "#liste", prio=4, zeichen=("bell",))
     # Nur, was es noch gibt: Während des Versands kann ein Vorhaben gelöscht worden sein
     vorhaben._write(lambda con: con.executemany("INSERT OR REPLACE INTO meldung (vorhaben, gesamt, ziel) SELECT id, ?, ? FROM vorhaben WHERE id = ?",
                                                [(v["bester"]["gesamt"], v["ziel"], v["id"]) for v in treffer]))
+
+
+def ueblich(v, heute):
+    """Der übliche Preis, wenn der beste gerade ein Preissturz ist, sonst None. v: Zeile aus vorhaben.alle()."""
+    b = v["bester"]
+    if (v["ziel"] is not None or v["status"] not in vorhaben.OFFEN or not b or b["quelle"] != "abruf" or b["veraltet"] or b["versand_offen"]
+            or b["zustand"] != "neu"):
+        return None
+    davor = list(v["linie"])                            # Punkte je Änderung, höchstens 90 Tage zurück
+    while davor and davor[-1]["gesamt"] == b["gesamt"]:
+        davor.pop()
+    tag = lambda n: (heute - datetime.timedelta(days=n)).isoformat()
+    if not davor or davor[0]["am"] > tag(STURZ_KENNT) or min(p["gesamt"] for p in davor) <= b["gesamt"]:
+        return None
+    je_tag = [next((p["gesamt"] for p in reversed(v["linie"]) if p["am"] <= tag(n)), None) for n in range(1, 31)]
+    mitte = round(statistics.median(x for x in je_tag if x is not None))
+    return mitte if b["gesamt"] * 100 <= mitte * (100 - STURZ) and mitte - b["gesamt"] >= STURZ_CENT else None
+
+
+def _sturz(s, jetzt):
+    heute = jetzt.date()
+    treffer = [(v, u) for v in vorhaben.alle() if (u := ueblich(v, heute))]
+    if not treffer:
+        return
+    con = db.connect()
+    try:
+        gemeldet = {r["vorhaben"]: r for r in con.execute("SELECT * FROM sturz")}
+        frist, kennt = ((heute - datetime.timedelta(days=n)).isoformat() for n in (STURZ_RUHE, STURZ_KENNT))
+
+        def neu(v):
+            m, b = gemeldet.get(v["id"]), v["bester"]
+            if m and m["am"] > frist and b["gesamt"] * 100 > m["gesamt"] * (100 - NOCHMAL):
+                return False
+            return con.execute("SELECT 1 FROM preis WHERE vorhaben = ? AND shop = ? COLLATE NOCASE AND alternative IS ? AND am <= ? LIMIT 1",
+                               (v["id"], b["shop"], b["alternative"], kennt)).fetchone() is not None
+        treffer = [(v, u) for v, u in treffer if neu(v)]
+    finally:
+        con.close()
+    if not treffer:
+        return
+    n = len(treffer)
+    if s["inhalt"]:
+        text = _liste(f"{v['titel'][:80]}: {geld.text(v['bester']['gesamt'])} bei {v['bester']['shop']}, sonst um {geld.text(u)} "
+                      f"(−{(u - v['bester']['gesamt']) * 100 // u} %)" for v, u in treffer)
+    else:
+        text = "Bei einem Vorhaben ist der Preis deutlich gefallen." if n == 1 else f"Bei {n} Vorhaben ist der Preis deutlich gefallen."
+    _senden(s, "Preissturz", text, f"#v/{treffer[0][0]['id']}" if n == 1 else "#liste", zeichen=("chart_with_downwards_trend",))
+    vorhaben._write(lambda con: con.executemany("INSERT OR REPLACE INTO sturz (vorhaben, gesamt, am) SELECT id, ?, ? FROM vorhaben WHERE id = ?",
+                                               [(v["bester"]["gesamt"], heute.isoformat(), v["id"]) for v, _ in treffer]))
 
 
 WARTET = (("ziel", "Zielpreis erreicht, noch nicht gesehen"), ("faellig", "Wiedervorlage fällig"), ("monat", "Kaufmonat vorbei"),
@@ -185,6 +243,8 @@ def runde(jetzt=None):
             return
         try:
             _zielpreise(s)
+            if s["sturz"]:
+                _sturz(s, jetzt)
             if s["woche"]:
                 _woche(s, jetzt)
             _stoerung(s)

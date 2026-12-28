@@ -1766,6 +1766,49 @@ class MeldenTest(unittest.TestCase):
         vorhaben.speichern({"id": vid, "ziel": 12000})                           # großzügiger: den Preis kennt der User schon
         self.assertEqual(self.runde(), [])
 
+    def sturz(self, *preise, **mehr):
+        """Vorhaben ohne Ziel mit abgerufenen Preisen: (vor wie vielen Tagen, Betrag)."""
+        vid = vorhaben.speichern({"titel": "Lampe", "status": "aktiv", **mehr})["id"]
+        for tage, betrag, *shop in preise:
+            self.am(vid, tage, betrag, *shop)
+        return vid
+
+    def am(self, vid, tage, betrag, shop="Shop"):
+        tag = (datetime.date.today() - datetime.timedelta(days=tage)).isoformat()
+        vorhaben.preis_neu({"vorhaben": vid, "shop": shop, "betrag": betrag, "versand": 0, "am": tag})
+        con = db.connect()
+        con.execute("UPDATE preis SET quelle = 'abruf'")
+        con.close()
+
+    def heute(self, tage=0):
+        return self.runde(datetime.datetime.combine(datetime.date.today() + datetime.timedelta(days=tage), datetime.time(12)))
+
+    def test_preissturz(self):
+        vid = self.sturz((60, 10000), (10, 10200), (0, 8000))
+        self.assertEqual(self.heute(), [("Preissturz", "Lampe: 80,00 € bei Shop, sonst um 100,00 € (−20 %)", f"http://kauf.example/#v/{vid}")])
+        self.assertEqual(self.heute(), [])
+        self.am(vid, 0, 7700)
+        self.assertEqual(self.heute(), [])
+        self.am(vid, 0, 7600)                                                    # weitere 5 %
+        self.assertEqual(len(self.heute()), 1)
+        melden.einstellen({"sturz": False})
+        self.sturz((60, 10000), (0, 8000))
+        self.assertEqual(self.heute(), [])
+
+    def test_kein_preissturz(self):
+        for grund, preise, mehr in (
+                ("nur 14 %", [(60, 10000), (0, 8600)], {}),
+                ("unter 5 €", [(60, 2000), (0, 1501)], {}),
+                ("war schon so tief", [(80, 8000), (70, 10000), (0, 8000)], {}),
+                ("Verlauf zu kurz", [(20, 10000), (0, 8000)], {}),
+                ("neuer Shop", [(60, 10000), (0, 8000, "Anderer")], {}),
+                ("hat ein Ziel", [(60, 10000), (0, 8000)], {"ziel": 7000}),
+                ("gilt schon lange", [(60, 10000), (20, 8000)], {}),
+                ("nicht offen", [(60, 10000), (0, 8000)], {"status": "verworfen"})):
+            vid = self.sturz(*preise, **mehr)
+            self.assertEqual(self.heute(), [], grund)
+            vorhaben.loeschen({"id": vid})
+
     def test_woche(self):
         def alt(vid):
             con = db.connect()

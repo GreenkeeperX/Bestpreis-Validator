@@ -135,6 +135,11 @@ SCHEMA = (
     """CREATE TABLE IF NOT EXISTS meldung (
         vorhaben INTEGER PRIMARY KEY REFERENCES vorhaben(id) ON DELETE CASCADE,
         gesamt INTEGER NOT NULL)""",
+    # Gemeldete Preisstürze von Vorhaben ohne Zielpreis (0.7.3)
+    """CREATE TABLE IF NOT EXISTS sturz (
+        vorhaben INTEGER PRIMARY KEY REFERENCES vorhaben(id) ON DELETE CASCADE,
+        gesamt INTEGER NOT NULL,
+        am TEXT NOT NULL)""",
 )
 # Spalten, die später dazukommen: (Tabelle, Spalte, Typ). Alte Dateien bekommen sie beim Start
 COLUMNS = (

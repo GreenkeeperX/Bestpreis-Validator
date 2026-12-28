@@ -94,6 +94,7 @@ ntfy im selben Docker-Netz, geht als Adresse auch `http://ntfy:8080`.
 | Nachricht | Wann |
 |---|---|
 | Zielpreis erreicht | bester Preis inklusive Versand höchstens so hoch wie das Ziel, nur Preise des automatischen Abrufs. Dasselbe Vorhaben erst wieder, wenn der Preis um weitere 5 % fällt oder zwischendurch mehr als 3 % über dem Ziel lag. Höchstens alle 30 Minuten, mehrere Treffer zusammen |
+| Preissturz | nur Vorhaben ohne Zielpreis: mindestens 15 % und 5 € unter dem üblichen Preis (dem mittleren der letzten 30 Tage) und der tiefste seit 90 Tagen. Erst, wenn der Shop seit drei Wochen bekannt ist. Dasselbe Vorhaben erst nach 30 Tagen wieder oder wenn der Preis um weitere 5 % fällt |
 | Wochenübersicht | samstags ab 9 Uhr, wenn unter *Zu prüfen* seit der letzten Übersicht etwas dazugekommen ist. Neues im Eingang zählt erst nach 7 Tagen |
 | Sicherung | die letzte ist älter als drei Tage |
 | Speicher | weniger als 1 GB frei; wieder in Ordnung ab 2 GB. Teilen sich mehrere Tools die Platte, reicht der Haken in einem davon |
