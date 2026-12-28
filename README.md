@@ -47,9 +47,10 @@ für diesen Link. Automatische Preise tragen ein ⟳, höchstens einer je Link u
 - Streichpreise, UVP und Mitgliederpreise zählen nicht. Weicht ein Preis um mehr als das Dreifache vom letzten ab,
   wird er ein Vorschlag.
 - Meldet die Seite „nicht lieferbar“ (schema.org), zählt der Shop nicht als bester Preis.
-- Bei **Geizhals** (Seiten einzelner Artikel) zählt das günstigste Neuware-Angebot inklusive Versand, mit dem Namen des
-  Händlers. Der Versand gilt für die günstigste Zahlungsart ohne Vorkasse-Rabatt; Angaben wie „ab 2,99 €“ gelten als
-  unbekannt. Alle Angebote stehen aufklappbar beim Link. Seiten mit mehreren Varianten ergeben nur einen Vorschlag.
+- Bei **Geizhals** und **Idealo** (Seiten einzelner Artikel) zählt das günstigste Neuware-Angebot inklusive Versand, mit dem Namen des
+  Händlers. Bei Geizhals gilt der Versand für die günstigste Zahlungsart ohne Vorkasse-Rabatt; Angaben wie „ab 2,99 €“
+  gelten als unbekannt. Idealo zeigt auf der Seite nur die ersten rund 20 Angebote; weiter hinten wird nicht gesucht. Die
+  gelesenen Angebote stehen aufklappbar beim Link. Seiten mit mehreren Varianten ergeben höchstens einen Vorschlag.
 - Bei anderen Vergleichsseiten wird der „ab“-Preis eingetragen, der Versand bleibt unbekannt.
 - Nennt ein Shop den Versand nicht, hilft eine **Versandregel** (*Einstellungen → Automatischer Abruf*, ✎): Pauschale und
   „frei ab“. Sie gilt auch für „Seite lesen“ und gleich für den jüngsten automatischen Preis; solche Beträge tragen ein *.

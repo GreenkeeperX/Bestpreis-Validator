@@ -1,9 +1,11 @@
 """Version und Neuigkeiten. Jede Version bekommt eine neue Nummer und einen Eintrag oben in NEUIGKEITEN."""
 
-VERSION = "0.5.2"
+VERSION = "0.5.3"
 
 # (Version, Datum, Text): die Oberfläche zeigt die Einträge seit dem letzten Besuch unter „Was ist neu?“
 NEUIGKEITEN = [
+    ("0.5.3", "2026-12-28", "Idealo: wie bei Geizhals zählt jetzt das günstigste Angebot inklusive Versand, mit Name des Händlers. "
+                            "Sammelseiten mit mehreren Farben oder Größen ergeben höchstens einen Vorschlag."),
     ("0.5.2", "2026-12-28", "Geizhals: aus der Angebotsliste zählt jetzt das günstigste Angebot mit Versand, mit Name des Händlers; alle "
                             "Angebote stehen beim Link. Versandregel je Shop (Pauschale, frei ab), wenn eine Seite den Versand nicht "
                             "nennt. Verbindungstest für mehrere Adressen, Trefferquote je Shop und ein Protokoll zum Kopieren. "

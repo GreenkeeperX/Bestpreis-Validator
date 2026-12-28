@@ -698,6 +698,39 @@ class GeizhalsTest(unittest.TestCase):
         self.assertEqual(vorhaben.eins(vid)["bester"]["haendler"], "")
 
 
+class IdealoTest(unittest.TestCase):
+    URL = "https://www.idealo.de/preisvergleich/OffersOfProduct/123456789_-lampe-l7.html"
+
+    def test_angebotsliste(self):
+        e = lesen.lesen(seite("idealo.html"), self.URL)
+        self.assertEqual([(a["shop"], a["betrag"], a["versand"], a["lieferbar"]) for a in e["angebote"]],
+                         [("Marktplatz (Lampenhaus)", 8000, 0, True), ("laden-nord.example", 7900, 699, True),
+                          ("laden-west.example", 108000, 4399, True), ("laden-ost.example", 8100, None, None),
+                          ("laden-weg.example", 7000, 0, False)])              # nicht lieferbar zuletzt, Gebrauchtes fehlt
+        z, k, _ = lesen.entscheiden(e)
+        self.assertEqual((z, k["methode"], k["haendler"], k["betrag"], k["versand"]), ("ok", "vergleich", "Marktplatz (Lampenhaus)", 8000, 0))
+        self.assertEqual((e["ean"], e["verfuegbar"]), ("4011111111118", True))
+
+    def test_sammelseite_mit_varianten(self):
+        def blob(html, start):
+            i = html.index(start) + len(start)
+            return html[i:html.index("</script>", i)]
+        html = seite("idealo.html")
+        alt = blob(html, '<script type="application/ld+json">')
+        gruppe = json.loads(alt)
+        gruppe["hasVariant"].append({**gruppe["hasVariant"][0], "name": "Lampe L7 blau", "url": self.URL.replace("123456789", "123456790")})
+        e = lesen.lesen(html.replace(alt, json.dumps(gruppe)), self.URL)
+        z, _, grund = lesen.entscheiden(e)
+        self.assertIn(z, ("pruefen", "nichts"))
+        self.assertIn("Varianten", grund)
+        self.assertEqual((e["angebote"], e["ean"]), ([], ""))
+
+    def test_artikelnummer(self):
+        self.assertEqual(lesen.artikelnummer(self.URL), "123456789")
+        self.assertIsNone(lesen.artikelnummer("https://idealo.example/OffersOfProduct/1_-x.html"))
+        self.assertFalse(abruf._anderes_produkt(self.URL, self.URL.replace("lampe-l7", "lampe-l7-neu")))
+
+
 class VersandregelTest(unittest.TestCase):
     URL = "https://shop.example/p/kabel"
 
