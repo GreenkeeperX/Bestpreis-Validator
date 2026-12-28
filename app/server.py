@@ -1,5 +1,6 @@
 """Kleiner Webserver: liefert die Oberfläche und eine JSON-Schnittstelle. Aufbau wie im Pokédex und VR-Navigator."""
 import csv
+import gzip
 import hashlib
 import http.cookies
 import io
@@ -8,6 +9,7 @@ import json
 import os
 import re
 import signal
+import sqlite3
 import sys
 import threading
 import time
@@ -15,7 +17,7 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import abruf, anmeldung, db, geld, importe, sources, vorhaben
+from . import abruf, anmeldung, betrieb, db, geld, importe, konten, sources, vorhaben
 
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 LOCAL_SUFFIXES = (".home.arpa", ".local", ".lan", ".internal", ".localhost")
@@ -112,26 +114,62 @@ def export_csv():
     return ("﻿" + out.getvalue()).encode("utf-8")      # BOM: Excel erkennt sonst die Umlaute nicht
 
 
-def _tag(rel):
-    with open(os.path.join(STATIC, rel), "rb") as f:
-        return hashlib.sha256(f.read()).hexdigest()[:10]
+_dateien = {}
+_dateien_lock = threading.Lock()
+
+
+def static_file(rel):
+    """Eine Datei der Oberfläche: (roh, gepackt, Prüfsumme). Gelesen und gepackt nur einmal, solange sie sich nicht ändert."""
+    path = os.path.join(STATIC, rel)
+    st = os.stat(path)
+    key = (st.st_mtime_ns, st.st_size)
+    hit = _dateien.get(rel)
+    if hit and hit[0] == key:
+        return hit[1]
+    with _dateien_lock:
+        with open(path, "rb") as f:
+            roh = f.read()
+        out = roh, gzip.compress(roh, compresslevel=9), hashlib.sha256(roh).hexdigest()[:10]
+        _dateien[rel] = (key, out)
+        return out
 
 
 def index_page():
     """index.html mit der Prüfsumme jeder Datei in der Adresse: nach einem Update nimmt der Browser nie alte Dateien."""
-    with open(os.path.join(STATIC, "index.html"), encoding="utf-8") as f:
-        page = f.read()
-    page = re.sub(r'(src|href)="((?:js/[a-z-]+\.js)|style\.css|icon\.svg)"', lambda m: f'{m.group(1)}="{m.group(2)}?v={_tag(m.group(2))}"', page)
+    page = static_file("index.html")[0].decode("utf-8")
+    page = re.sub(r'(src|href)="((?:js/[a-z-]+\.js)|style\.css|icon\.svg)"', lambda m: f'{m.group(1)}="{m.group(2)}?v={static_file(m.group(2))[2]}"', page)
     return page.encode("utf-8")
 
 
 def _backup_loop():
     while True:
         try:
-            db.daily_backup()
+            konten.aufraeumen()
         except Exception:
             traceback.print_exc()
+        for kid in [None] + konten.aktive():
+            try:
+                with db.konto(kid):
+                    db.daily_backup()
+            except Exception:
+                traceback.print_exc()
         time.sleep(3600)
+
+
+PACKEN_AB = 1_400                    # Bytes: darunter passt die Antwort in ein Paket, Packen spart dann nichts
+ANSICHT = "kz_ansicht"               # Cookie der Gast-Ansicht: Der Betreiber sieht die Seite wie ein Gast
+
+# Gast-Modus: Jeder Weg unter /api/ gehört in genau eine Klasse (Test KontenTest). Was hier nicht steht, ist für Gäste gesperrt.
+# KONTO: ein Gast mit eigenem Konto, immer nur in dessen Datei. BETREIBER: nur mit Passwort.
+KONTO_LESEN = frozenset("/api/" + w for w in "stand sicherungen quellen export.csv export.json".split())
+BETREIBER_LESEN = frozenset("/api/" + w for w in "abruf/protokoll betrieb konten".split())
+KONTO_POST = frozenset("/api/" + w for w in (
+    "vorhaben/speichern vorhaben/schnell vorhaben/loeschen vorhaben/sammel vorhaben/gesehen vorhaben/wecker link/neu link/weg link/alternative "
+    "alternative/speichern alternative/weg kauf/speichern kauf/weg preis/neu preis/aendern preis/weg zurueck einstellung/pruefen "
+    "sicherung/wiederherstellen sicherung/jetzt einlesen/vorschau einlesen/uebernehmen abruf/jetzt abruf/vorschlag quelle quelle/versand").split())
+BETREIBER_POST = frozenset("/api/" + w for w in "abruf/test konten konten/einstellen".split())
+KONTO_MUSTER = re.compile(r"/api/(vorhaben/\d{1,9}|sicherung/[\w.-]+\.db)")
+KONTO_RUMPF = 2_000_000
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -139,10 +177,12 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     timeout = 60
     disable_nagle_algorithm = True
+    _cookies = ()                    # Set-Cookie der laufenden Antwort
 
     GET = {
-        "/api/stand": stand,
-        "/api/sicherungen": lambda: {"sicherungen": db.backups(), "keep": db.BACKUP_KEEP},
+        "/api/sicherungen": lambda: {"sicherungen": db.backups(), "keep": db.behalten()},
+        "/api/betrieb": betrieb.status,
+        "/api/konten": konten.uebersicht,
         "/api/quellen": abruf.quellen,
         "/api/abruf/protokoll": abruf.protokoll,
     }
@@ -169,6 +209,8 @@ class Handler(BaseHTTPRequestHandler):
         "/api/einlesen/vorschau": importe.vorschau,
         "/api/einlesen/uebernehmen": importe.uebernehmen,
         "/api/sicherung/jetzt": lambda b: {"name": os.path.basename(db.backup("manuell"))},
+        "/api/konten": konten.verwalten,
+        "/api/konten/einstellen": konten.einstellen,
         "/api/abruf/jetzt": abruf.jetzt_pruefen,
         "/api/abruf/test": abruf.test,
         "/api/abruf/vorschlag": abruf.vorschlag,
@@ -180,13 +222,29 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
+    def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None, etag=False, gz=None):
+        """etag: Kennung aus dem Inhalt; wer genau diesen Stand schon hat (If-None-Match), bekommt 304 ohne Inhalt.
+        gz: der Inhalt schon gepackt (Dateien der Oberfläche)."""
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        extra = dict(extra or {})
+        if etag:
+            extra["ETag"] = '"' + hashlib.sha256(body).hexdigest()[:20] + '"'
+            if extra["ETag"] in [x.strip().removeprefix("W/") for x in (self.headers.get("If-None-Match") or "").split(",")]:
+                code, body = 304, b""
+        packbar = code != 304 and len(body) > PACKEN_AB and ctype.startswith(("text/", "application/json", "image/svg"))
+        if packbar:
+            extra["Vary"] = "Accept-Encoding"
+            if "gzip" in (self.headers.get("Accept-Encoding") or ""):
+                body = gz or gzip.compress(body, compresslevel=5)
+                extra["Content-Encoding"] = "gzip"
         self.send_response(code)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", (extra or {}).pop("Cache-Control", "no-store"))
+        if code != 304:
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", extra.pop("Cache-Control", "no-store"))
+        for c in self._cookies:
+            self.send_header("Set-Cookie", c)
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -194,7 +252,7 @@ class Handler(BaseHTTPRequestHandler):
                                                     "script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
         if self.close_connection:
             self.send_header("Connection", "close")
-        for k, v in (extra or {}).items():
+        for k, v in extra.items():
             self.send_header(k, v)
         self.end_headers()
         if self.command != "HEAD":
@@ -229,54 +287,98 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("JSON-Objekt erwartet")
         return body
 
-    # ------------------------------------------------------------------ Anmeldung
+    # ------------------------------------------------------------------ Wer fragt?
 
-    OFFEN = ("/healthz", "/api/anmeldung")     # ohne Sitzung erreichbar; Oberfläche und Dateien enthalten keine Daten
+    ANMELDE_POST = ("/api/anmeldung", "/api/anmeldung/einrichten", "/api/anmeldung/aendern", "/api/anmeldung/abmelden", "/api/konto", "/api/ansicht")
 
-    def _token(self):
+    def _keks(self, name):
         try:
             c = http.cookies.SimpleCookie(self.headers.get("Cookie") or "")
         except http.cookies.CookieError:
             return None
-        return c[anmeldung.COOKIE].value if anmeldung.COOKIE in c else None
+        return c[name].value if name in c else None
 
-    def _gesperrt(self, path):
-        """True und 401 gesendet, wenn eine Schnittstelle ohne gültige Sitzung aufgerufen wird."""
-        if not anmeldung.aktiv() or not path.startswith("/api/") or path in self.OFFEN:
-            return False
-        if anmeldung.pruefen(self._token()):
-            return False
-        self.close_connection = self.command == "POST"
-        self._send(401, {"error": "Bitte anmelden", "anmeldung": True})
-        return True
-
-    def _cookie(self, token):
+    def _setze(self, name, wert, tage=None):
+        """Cookie mit der Antwort setzen; leerer Wert löscht ihn, ohne tage gilt er bis zum Schließen des Browsers."""
+        alter = "; Max-Age=0" if not wert else f"; Max-Age={tage * 86400}" if tage else ""
         secure = "; Secure" if (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" else ""
-        if token:
-            return f"{anmeldung.COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={anmeldung.DAUER_TAGE * 86400}{secure}"
-        return f"{anmeldung.COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0{secure}"
+        self._cookies = [*self._cookies, f"{name}={wert or ''}; Path=/; HttpOnly; SameSite=Strict{alter}{secure}"]
+
+    def _wer(self):
+        """Bestimmt für diese Anfrage: betreiber (angemeldet oder Anmeldung abgeschaltet), probe (Betreiber in der Gast-Ansicht), gast
+        (Gast-Modus an und nicht angemeldet) und konto (das eigene Konto des Gasts). Die Seite „/“ und ihre Dateien brauchen es nicht."""
+        self.betreiber = self.gast = self.probe = False
+        self.konto = None
+        if not anmeldung.aktiv():
+            self.betreiber = True
+            return
+        if anmeldung.pruefen(self._keks(anmeldung.COOKIE)):
+            self.probe = self._keks(ANSICHT) == "gast" and konten.an()
+            self.betreiber = not self.probe
+        self.gast = self.probe or (not self.betreiber and konten.an())
+        if self.gast:
+            self.konto, heute_neu = konten.finde(self._keks(konten.COOKIE))
+            if heute_neu:                                   # der erste Besuch eines Tages verlängert
+                self._setze(konten.COOKIE, self._keks(konten.COOKIE), konten.DAUER_TAGE)
+
+    def _darf(self, path):
+        """Betreiber alles, ein Gast mit Konto nur die Wege der Klasse KONTO, sonst niemand etwas. False: 401 oder 403 ist gesendet."""
+        if self.betreiber:
+            return True
+        if self.konto and (path in (KONTO_POST if self.command == "POST" else KONTO_LESEN)
+                           or self.command != "POST" and KONTO_MUSTER.fullmatch(path)):
+            return True
+        self.close_connection = self.command == "POST"
+        if self.konto:
+            self._send(403, {"error": "Das geht nur für den Betreiber"})
+        else:
+            self._send(401, {"error": "Bitte anmelden", "anmeldung": True})
+        return False
+
+    def _wer_bin_ich(self):
+        """Für die Oberfläche vor dem ersten Laden. Ein Gast erfährt hier nur sein eigenes Konto."""
+        return {"aktiv": anmeldung.aktiv(), "eingerichtet": anmeldung.eingerichtet(), "angemeldet": self.betreiber, "gast": self.gast,
+                "probe": self.probe, "konto": konten.sicht(self.konto) if self.konto else None, "frei": self.gast and konten.frei()}
 
     def _anmeldung_post(self, path):
         body = self._body(10_000)
         adresse = echte_adresse(self.client_address[0], self.headers.get("X-Forwarded-For"))
         geraet = self.headers.get("User-Agent") or ""
+        token = self._keks(anmeldung.COOKIE)
+        antwort = {"ok": True}
         try:
-            if path == "/api/anmeldung/einrichten":
-                token = anmeldung.einrichten(body.get("passwort"), geraet)
-            elif path == "/api/anmeldung":
-                token = anmeldung.anmelden(body.get("passwort"), adresse, geraet)
+            if path == "/api/konto":
+                if not self.gast:
+                    return self._send(403, {"error": "Du bist als Betreiber angemeldet; Konten sind für Gäste"} if self.betreiber else
+                                      {"error": "Der Gast-Modus ist aus"})
+                antwort, kennung = konten.anfrage(body, self.konto, adresse, geraet)
+                if kennung is not None:
+                    self._setze(konten.COOKIE, kennung, konten.DAUER_TAGE)
+            elif path == "/api/ansicht":
+                if not (self.betreiber and anmeldung.aktiv() or self.probe):
+                    return self._send(401, {"error": "Bitte anmelden", "anmeldung": True})
+                an = body.get("an") is True
+                if an and not konten.an():
+                    raise ValueError("Der Gast-Modus ist aus")
+                self._setze(ANSICHT, "gast" if an else "")
             elif path == "/api/anmeldung/aendern":
-                if not anmeldung.pruefen(self._token()):
+                if not self.betreiber or not anmeldung.pruefen(token):
                     return self._send(401, {"error": "Bitte anmelden", "anmeldung": True})
-                token = anmeldung.aendern(body.get("alt"), body.get("neu"), adresse, geraet)
-            else:                                          # /api/anmeldung/abmelden
-                if body.get("alle") and not anmeldung.pruefen(self._token()):
+                self._setze(anmeldung.COOKIE, anmeldung.aendern(body.get("alt"), body.get("neu"), adresse, geraet), anmeldung.DAUER_TAGE)
+            elif path == "/api/anmeldung/abmelden":
+                if body.get("alle") and not anmeldung.pruefen(token):
                     return self._send(401, {"error": "Bitte anmelden", "anmeldung": True})
-                anmeldung.abmelden(self._token(), alle=bool(body.get("alle")))
-                token = None
+                anmeldung.abmelden(token, alle=bool(body.get("alle")))
+                self._setze(anmeldung.COOKIE, "")
+                self._setze(ANSICHT, "")
+            else:
+                neu = anmeldung.einrichten(body.get("passwort"), geraet) if path.endswith("/einrichten") else \
+                    anmeldung.anmelden(body.get("passwort"), adresse, geraet)
+                self._setze(anmeldung.COOKIE, neu, anmeldung.DAUER_TAGE)
+                self._setze(ANSICHT, "")
         except PermissionError as e:
             return self._send(403, {"error": str(e)})
-        self._send(200, {"ok": True}, extra={"Set-Cookie": self._cookie(token)})
+        self._send(200, antwort)
 
     def do_HEAD(self):
         self.do_GET()
@@ -284,6 +386,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         split = urllib.parse.urlsplit(self.path)
         path = split.path
+        self._cookies = ()               # die Verbindung bleibt offen: nichts von der vorigen Anfrage
         if self._foreign():
             return
         try:
@@ -291,35 +394,19 @@ class Handler(BaseHTTPRequestHandler):
                 ok = os.access(db.DATA_DIR, os.W_OK)
                 self._send(200 if ok else 503, {"ok": ok, "version": sources.VERSION})
             elif path in ("/", "/index.html"):
-                self._send(200, index_page(), TYPES[".html"], {"Cache-Control": "no-cache"})
+                self._send(200, index_page(), TYPES[".html"], {"Cache-Control": "no-cache"}, etag=True)
             elif re.fullmatch(r"/(style\.css|icon\.svg|js/[a-z-]+\.js)", path) and os.path.isfile(os.path.join(STATIC, path[1:])):
-                with open(os.path.join(STATIC, path[1:]), "rb") as f:
-                    immutable = "v=" in split.query
-                    self._send(200, f.read(), TYPES[os.path.splitext(path)[1]],
-                               {"Cache-Control": "public, max-age=31536000, immutable" if immutable else "no-cache"})
-            elif self._gesperrt(path):
-                return
-            elif m := re.fullmatch(r"/api/vorhaben/(\d{1,9})", path):
-                self._send(200, vorhaben.eins(int(m.group(1))))
-            elif path == "/api/export.csv":
-                self._send(200, export_csv(), "text/csv; charset=utf-8",
-                           {"Content-Disposition": 'attachment; filename="kaufzentrale.csv"'})
-            elif path == "/api/export.json":
-                data = json.dumps({"version": sources.VERSION, "vorhaben": [vorhaben.eins(v["id"]) for v in vorhaben.alle()]},
-                                  ensure_ascii=False, indent=1).encode("utf-8")
-                self._send(200, data, "application/json; charset=utf-8",
-                           {"Content-Disposition": 'attachment; filename="kaufzentrale.json"'})
-            elif m := re.fullmatch(r"/api/sicherung/([\w.-]+\.db)", path):
-                name = m.group(1)
-                if name not in {b["name"] for b in db.backups()}:
-                    return self._send(404, {"error": "Sicherung nicht gefunden"})
-                with open(os.path.join(db.backup_dir(), name), "rb") as f:
-                    self._send(200, f.read(), "application/vnd.sqlite3", {"Content-Disposition": f'attachment; filename="{name}"'})
-            elif path == "/api/anmeldung":
-                self._send(200, {"aktiv": anmeldung.aktiv(), "eingerichtet": anmeldung.eingerichtet(),
-                                 "angemeldet": not anmeldung.aktiv() or anmeldung.pruefen(self._token())})
-            elif path in self.GET:
-                self._send(200, self.GET[path]())
+                roh, gz, tag = static_file(path[1:])
+                immutable = urllib.parse.parse_qs(split.query).get("v") == [tag]
+                self._send(200, roh, TYPES[os.path.splitext(path)[1]],
+                           {"Cache-Control": "public, max-age=31536000, immutable" if immutable else "no-cache"}, etag=not immutable, gz=gz)
+            elif path.startswith("/api/"):
+                self._wer()
+                if path == "/api/anmeldung":
+                    self._send(200, self._wer_bin_ich())
+                elif self._darf(path):
+                    with db.konto(self.konto and self.konto["id"]):
+                        self._lesen(path)
             else:
                 self._send(404, {"error": "nicht gefunden"})
         except LookupError as e:
@@ -327,15 +414,43 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             self._fail(path, e)
 
+    def _lesen(self, path):
+        """Lesewege; welche Datei gilt, hat do_GET schon gewählt."""
+        if path == "/api/stand":
+            self._send(200, {**stand(), "betreiber": self.betreiber, "gast_an": self.betreiber and konten.an(), "probe": self.probe,
+                             "konto": konten.sicht(self.konto) if self.konto else None}, etag=True)
+        elif m := re.fullmatch(r"/api/vorhaben/(\d{1,9})", path):
+            self._send(200, vorhaben.eins(int(m.group(1))))
+        elif path == "/api/export.csv":
+            self._send(200, export_csv(), "text/csv; charset=utf-8",
+                       {"Content-Disposition": 'attachment; filename="kaufzentrale.csv"'})
+        elif path == "/api/export.json":
+            data = json.dumps({"version": sources.VERSION, "vorhaben": [vorhaben.eins(v["id"]) for v in vorhaben.alle()]},
+                              ensure_ascii=False, indent=1).encode("utf-8")
+            self._send(200, data, "application/json; charset=utf-8",
+                       {"Content-Disposition": 'attachment; filename="kaufzentrale.json"'})
+        elif m := re.fullmatch(r"/api/sicherung/([\w.-]+\.db)", path):
+            name = m.group(1)
+            if name not in {b["name"] for b in db.backups()}:
+                return self._send(404, {"error": "Sicherung nicht gefunden"})
+            with open(os.path.join(db.backup_dir(), name), "rb") as f:
+                self._send(200, f.read(), "application/vnd.sqlite3", {"Content-Disposition": f'attachment; filename="{name}"'})
+        elif path in self.GET:
+            self._send(200, self.GET[path]())
+        else:
+            self._send(404, {"error": "nicht gefunden"})
+
     def do_POST(self):
+        self._cookies = ()
         path = urllib.parse.urlsplit(self.path).path
         if self._foreign():
             return
-        if path in ("/api/anmeldung", "/api/anmeldung/einrichten", "/api/anmeldung/aendern", "/api/anmeldung/abmelden"):
+        if path in self.ANMELDE_POST:
             if self._cross_site():
                 self.close_connection = True
                 return self._send(403, {"error": "Anfrage von fremder Seite"})
             try:
+                self._wer()
                 return self._anmeldung_post(path)
             except ValueError as e:
                 self.close_connection = True
@@ -343,18 +458,28 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._fail(path, e)
         fn = self.POST.get(path)
-        if fn and not self._cross_site() and self._gesperrt(path):
-            return
         if not fn or self._cross_site():
             self.close_connection = True          # Rumpf ungelesen: die Verbindung nicht weiter nutzen
             return self._send(404 if not fn else 403, {"error": "nicht gefunden" if not fn else "Anfrage von fremder Seite"})
         try:
-            self._send(200, fn(self._body(self.BODY_MAX.get(path, 200_000))))
+            self._wer()
+            if not self._darf(path):
+                return
+            limit = self.BODY_MAX.get(path, 200_000)
+            body = self._body(limit if self.betreiber else min(limit, KONTO_RUMPF))
+            with db.konto(self.konto and self.konto["id"]):
+                out = fn(body)
+            self._send(200, out)
         except LookupError as e:
             self._send(404, {"error": str(e)})
         except ValueError as e:
             self.close_connection = True
             self._send(400, {"error": str(e)})
+        except sqlite3.OperationalError as e:
+            if not (self.konto and "full" in str(e)):
+                return self._fail(path, e)
+            self.close_connection = True
+            self._send(400, {"error": f"Dein Konto ist voll (höchstens {db.KONTO_MAX >> 20} MB)"})
         except Exception as e:
             self._fail(path, e)
 
@@ -369,6 +494,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     db.migrate()
     anmeldung.zuruecksetzen_beim_start()
+    konten.beim_start()
     port = int(os.environ.get("PORT", "8790"))
     srv = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     srv.daemon_threads = True

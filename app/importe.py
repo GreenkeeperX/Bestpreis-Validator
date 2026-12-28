@@ -349,7 +349,8 @@ def uebernehmen(body):
                     ergebnis["neu"] += 1
                 vorhaben.wecker_abgleichen(con)
             except BaseException:
-                con.execute("ROLLBACK")
+                if con.in_transaction:          # bei voller Platte hat SQLite schon selbst zurückgerollt
+                    con.execute("ROLLBACK")
                 raise
             con.execute("COMMIT")
         finally:

@@ -29,6 +29,17 @@ ein Preis gilt, bis der nächste kommt. Die Werte stehen als Tabelle im „Verla
 - Bei gleichem Wert entscheidet der Titel, dann die Nummer: die Reihenfolge springt nicht.
 - Filter, Sortierung und zugeklappte Gruppen merkt sich der Browser je Ansicht.
 
+## Kopfzeile, Einstellungen und Filter
+
+Wie in den Schwesterprojekten:
+- Kopfzeile: Version (öffnet „Was ist neu?“, hervorgehoben bis gelesen), Auge, „Gast“ oder Name des Kontos, „?“ (Farben und
+  Zeichen), hell und dunkel; überall 10 px Abstand.
+- Einstellungen: Status, Automatischer Abruf, Sicherung, Anmeldung, Gast-Modus. Jede Karte nennt auch zugeklappt ihren Zustand als
+  Marke: `.badge` mit `ok` (grün), `warn` (violett), `bad` (rot) oder `still` (grau). Der Browser merkt sich, was offen ist.
+- Der Knopf „Filter“ zählt aktive Filter; sie bleiben auch zugeklappt als Marke sichtbar. Am Handy ist er anfangs zu.
+- Symbole für alle auf und alle zu sind grau, wenn sie nichts ändern würden.
+- Schriftgrößen: 23, 17, 15, 14, 13, 12, 11 und 9 px, keine Zwischenstufen.
+
 ## Tooltips und Hover-Karten
 
 - `data-tip="…"` an einem Element zeigt einen kurzen Hinweis: mit der Maus nach 250 ms, mit der Tastatur beim Fokus,

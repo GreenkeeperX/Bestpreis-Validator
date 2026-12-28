@@ -27,7 +27,7 @@ function alternativenKarte(v) {
     <td class="r hide-s">${a.tief90 ? eur(a.tief90.gesamt) : `<span class="unk">–</span>`}</td>
     <td class="r"><label class="hint nowrap" data-tip="Ohne Haken ist die Alternative ausgeschieden: ihre Preise zählen nicht und werden nicht mehr abgerufen"><input type="checkbox" data-altzaehlt="${a.id}"${a.zaehlt ? " checked" : ""}> zählt</label></td>
     <td class="r"><button class="x" data-act="altweg" data-id="${a.id}" data-name="${esc(a.name)}" data-tip="Alternative mit ihren Links und Preisen löschen" aria-label="Löschen">×</button></td></tr>`).join("");
-  return `<div class="card"><h3 style="margin-top:0">Alternativen</h3>
+  return `<div class="card"><h3>Alternativen</h3>
     ${rows ? `<div class="scroll"><table><thead><tr><th>Produkt</th><th class="r">Bester Preis</th><th class="r hide-s">Tief ${S.stand.tief_tage} Tage</th><th></th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="hint">Das Vorhaben zählt einmal, mit dem besten Preis aller Alternativen, die zählen.</p>` : `<p class="hint">Mehrere Produkte oder Varianten kommen infrage? Jede bekommt hier eigene Links und Preise; das Vorhaben zählt trotzdem einmal.</p>`}
     <form data-form="alternative" class="row" style="margin-top:8px"><input name="name" required maxlength="120" placeholder="Name, z. B. Modell oder Farbe"><input name="url" class="grow" placeholder="https://… (auf Wunsch gleich mit Link)"><button>Alternative hinzufügen</button></form></div>`;
@@ -145,7 +145,7 @@ async function detailZeichnen(id) {
 
     ${alternativenKarte(v)}
 
-    <div class="card"><h3 style="margin-top:0">Links</h3>
+    <div class="card"><h3>Links</h3>
       ${v.links.length ? `<ul class="links">${v.links.map((l) => `<li><span class="shop">${esc(l.shop)}</span><a class="u" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" data-tip="${esc(l.url)}">${esc(l.titel || l.url)}</a>${v.alternativen.length ? `<select class="klein" data-linkalt="${l.id}" aria-label="Gehört zu" data-tip="Zu welcher Alternative die Seite gehört; ihre Preise gehen mit">${altOptionen(v, l.alternative)}</select>` : ""}<button class="x" data-act="linkweg" data-id="${l.id}" data-tip="Link entfernen">×</button><div class="sub abruf">${abrufZeile(l)}${angeboteListe(l)}</div></li>`).join("")}</ul>` : `<p class="hint">Noch kein Link.</p>`}
       <form data-form="link" class="row" style="margin-top:8px"><input name="url" class="grow" placeholder="https://… (Shop, Preisvergleich, Test)" required><button>Link hinzufügen</button></form>
       <p class="hint" style="margin-top:8px">Suchen bei: ${suchLinks(SUCHE, v.titel, "der Titel")}${v.ean ? `<br>Nach EAN ${esc(v.ean)}: ${suchLinks(SUCHE_EAN, v.ean, "die EAN")}` : ""}</p>
@@ -153,7 +153,7 @@ async function detailZeichnen(id) {
 
     ${kaeufeKarte(v)}
 
-    <div class="card"><h3 style="margin-top:0">Angaben</h3>
+    <div class="card"><h3>Angaben</h3>
       <form data-form="angaben" class="form">
         <label class="wide">Titel<input name="titel" value="${esc(v.titel)}" required maxlength="300"></label>
         <label>Status<select name="status">${Object.entries(S.stand.status).map(([k, n]) => `<option value="${k}"${k === v.status ? " selected" : ""}>${n}</option>`).join("")}</select></label>

@@ -277,6 +277,7 @@ def pruef_tage():
 
 
 def eins(vid):
+    from . import abruf
     con = db.connect()
     try:
         r = con.execute("SELECT * FROM vorhaben WHERE id = ?", (vid,)).fetchone()
@@ -286,8 +287,8 @@ def eins(vid):
         v["links"] = [_row(x) for x in con.execute(
             "SELECT l.*, p.versuch AS p_versuch, p.erfolg AS p_erfolg, p.zustand AS p_zustand, p.grund AS p_grund, "
             "p.betrag AS p_betrag, p.versand AS p_versand, p.methode AS p_methode, p.art AS p_art, p.faellig AS p_faellig, "
-            "p.verfuegbar AS p_verfuegbar, p.angebote AS p_angebote, q.aus AS q_aus, q.ruhe_bis AS q_ruhe_bis "
-            "FROM link l LEFT JOIN pruefung p ON p.link = l.id LEFT JOIN quelle q ON q.host = l.host "
+            "p.verfuegbar AS p_verfuegbar, p.angebote AS p_angebote "
+            "FROM link l LEFT JOIN pruefung p ON p.link = l.id "
             "WHERE l.vorhaben = ? ORDER BY l.id", (vid,))]
         verlauf = [_row(x) for x in con.execute("SELECT * FROM preis WHERE vorhaben = ? ORDER BY am DESC, id DESC", (vid,))]
         v["alternativen"] = [_row(x) for x in con.execute("SELECT id, name, zaehlt FROM alternative WHERE vorhaben = ? ORDER BY id", (vid,))]
@@ -296,9 +297,11 @@ def eins(vid):
             "SELECT id, titel FROM vorhaben WHERE ean = ? AND ean != '' AND id != ?", (v["ean"], vid))]
     finally:
         con.close()
-    jetzt = db.now()
+    jetzt, quellen = db.now(), abruf.quellenstand()
     for l in v["links"]:
         l["p_angebote"] = json.loads(l["p_angebote"] or "[]")
+        q = quellen.get(l["host"], {})
+        l["q_aus"], l["q_ruhe_bis"] = q.get("aus", 0), q.get("ruhe_bis")
         l["q_ruht"] = bool(l["q_aus"]) or bool(l["q_ruhe_bis"] and l["q_ruhe_bis"] > jetzt)
     aus = {a["id"] for a in v["alternativen"] if not a["zaehlt"]}
     b = bewertung([p for p in verlauf if p["alternative"] not in aus], v["ziel"])
@@ -330,7 +333,8 @@ def _write(fn):
                 out = fn(con)
                 wecker_abgleichen(con)
             except BaseException:
-                con.execute("ROLLBACK")
+                if con.in_transaction:          # bei voller Platte hat SQLite schon selbst zurückgerollt
+                    con.execute("ROLLBACK")
                 raise
             con.execute("COMMIT")
             return out

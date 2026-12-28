@@ -29,6 +29,15 @@ const PRUEFGRUND = {
   lange: ["Lange nicht angesehen", "Seit der eingestellten Frist weder geöffnet noch geändert"],
 };
 const WECKER_TIP = "Meldet sich erst wieder, wenn der Preis noch weiter fällt oder zwischendurch über dem Ziel lag";
+/* Filter zum Zuklappen wie in den Schwesterprojekten: am Handy zu, am PC offen, eine abweichende Wahl merkt sich der Browser. Was
+   gerade wirkt, bleibt als Marke sichtbar; die Zahl am Knopf zählt mit */
+const SCHMAL = "(max-width:760px)";
+const REGLER = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h11M2.5 11.5h11"/><circle cx="10.5" cy="4.5" r="1.8" fill="var(--card)"/><circle cx="5.5" cy="11.5" r="1.8" fill="var(--card)"/></svg>`;
+const filterOffen = () => local.get("filter", null) ?? !matchMedia(SCHMAL).matches;
+function filterUmschalten() {
+  const auf = !filterOffen();
+  local.set("filter", auf === !matchMedia(SCHMAL).matches ? null : auf);
+}
 const FILTER_LEER = {q: "", prio: 0, kat: "", tag: "", her: "", zielok: false};
 
 function listState(view) {
@@ -180,7 +189,10 @@ function listeZeichnen(view) {
   const nZiel = filtered(view, {...st, zielok: true}).length;
   const gefiltert = Object.keys(FILTER_LEER).some((k) => st[k]);
   const faellig = S.stand.vorhaben.filter((v) => v.faellig).length;
-  let body;
+  const offen = filterOffen();
+  const wirkt = [st.prio && ["prio", `Priorität ${["", "hoch", "mittel", "niedrig"][st.prio]}`], st.kat && ["kat", st.kat === "—" ? "ohne Kategorie" : st.kat], st.tag && ["tag", "#" + st.tag],
+    st.her && ["her", st.her === "—" ? "von Hand" : st.her], st.zielok && view !== "archiv" && ["zielok", "Ziel erreicht"]].filter(Boolean);
+  let body, klappbar = false;
   if (!list.length) {
     body = `<p class="hint">${gefiltert ? "Nichts passt zu den Filtern." : view === "eingang" ? "Nichts zu prüfen." : S.stand.vorhaben.length && view === "liste" ? "Hier steht gerade nichts." : view === "archiv" ? "Noch nichts gekauft oder verworfen." : "Noch keine Vorhaben. Oben eintippen oder einen Link einfügen, oder unter „Einlesen“ eine Liste übernehmen."}</p>`;
   } else if (st.gruppen) {
@@ -191,8 +203,8 @@ function listeZeichnen(view) {
     list.forEach((v) => { const k = v[st.gruppen] || "—"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(v); });
     const zu = new Set(local.get("zu." + view, []));
     body = [...groups.keys()].sort((a, b) => (a === "—") - (b === "—") || COLL.compare(a, b)).map((k) =>
-      `<details class="grp" data-grp="${esc(k)}"${zu.has(k) ? "" : " open"}><summary><b>${esc(name(k))}</b><span class="muted">${groups.get(k).length}${geld(groups.get(k))}</span></summary>${tableHtml(groups.get(k), view, st)}</details>`).join("")
-      + (groups.size > 1 ? `<p class="hint"><button class="link" data-act="alleauf">alle aufklappen</button> · <button class="link" data-act="allezu">alle zuklappen</button></p>` : "");
+      `<details class="grp" data-grp="${esc(k)}"${zu.has(k) ? "" : " open"}><summary><b>${esc(name(k))}</b><span class="muted">${groups.get(k).length}${geld(groups.get(k))}</span></summary>${tableHtml(groups.get(k), view, st)}</details>`).join("");
+    klappbar = groups.size > 1;
   } else {
     body = tableHtml(list, view, st);
   }
@@ -203,19 +215,24 @@ function listeZeichnen(view) {
     <div class="filters">
       <input type="search" data-f="q" placeholder="Suchen …" value="${esc(st.q)}" aria-label="Suchen">
       ${subs.length ? `<span class="seg">${subs.map(([k, n]) => `<button data-act="sub" data-v="${k}" class="${st.sub === k ? "on" : ""}">${n}</button>`).join("")}</span>` : ""}
+      <button class="gfbtn" data-act="filterauf" aria-expanded="${offen}" aria-controls="gfold">${REGLER}Filter${wirkt.length ? ` <span class="cnt">${wirkt.length}</span>` : ""}</button>
+      <select data-f="gruppen" aria-label="Gruppieren">${[["", "Keine Gruppen"], ["kategorie", "Nach Kategorie"], ...(view === "archiv" ? [] : [["kaufmonat", "Nach Kaufmonat"]])].map(([k, n]) => `<option value="${k}"${st.gruppen === k ? " selected" : ""}>${n}</option>`).join("")}</select>
+      ${klappbar ? foldIcons() : ""}
+    </div>
+    <div class="filters" id="gfold"${offen ? "" : " hidden"}>
       <select data-f="prio" aria-label="Priorität"><option value="0">jede Priorität</option>${[1, 2, 3].map((p) => `<option value="${p}"${st.prio === p ? " selected" : ""}>${["", "hoch", "mittel", "niedrig"][p]}</option>`).join("")}</select>
       <select data-f="kat" aria-label="Kategorie"><option value="">jede Kategorie</option>${kats.map((k) => `<option${st.kat === k ? " selected" : ""}>${esc(k)}</option>`).join("")}</select>
       ${tags.length ? `<select data-f="tag" aria-label="Tag"><option value="">jeder Tag</option>${tags.map((t) => `<option value="${esc(t)}"${st.tag === t ? " selected" : ""}>#${esc(t)}</option>`).join("")}</select>` : ""}
       ${her.length > 1 ? `<select data-f="her" aria-label="Herkunft"><option value="">jede Herkunft</option>${her.map((h) => `<option value="${esc(h)}"${st.her === h ? " selected" : ""}>${esc(h === "—" ? "von Hand" : h)}</option>`).join("")}</select>` : ""}
       ${view !== "archiv" ? `<label class="hint" data-tip="Bester Preis mit bekanntem Versand liegt beim oder unter dem Zielpreis"><input type="checkbox" data-f="zielok"${st.zielok ? " checked" : ""}> Ziel erreicht (${nZiel})</label>` : ""}
-      <select data-f="gruppen" aria-label="Gruppieren">${[["", "Keine Gruppen"], ["kategorie", "Nach Kategorie"], ...(view === "archiv" ? [] : [["kaufmonat", "Nach Kaufmonat"]])].map(([k, n]) => `<option value="${k}"${st.gruppen === k ? " selected" : ""}>${n}</option>`).join("")}</select>
-      ${gefiltert ? `<button class="link hint" data-act="filterweg">Filter zurücksetzen</button>` : ""}
       ${view === "eingang" ? `<label class="hint">lange nicht angesehen: <select data-pruef aria-label="Frist">${[...new Set([0, 14, 30, 60, 90, 180, S.stand.pruef_tage])].sort((a, b) => a - b).map((t) => `<option value="${t}"${t === S.stand.pruef_tage ? " selected" : ""}>${t ? `ab ${t} Tagen` : "aus"}</option>`).join("")}</select></label>` : ""}
     </div>
+    ${gefiltert ? `<div class="filters">${wirkt.map(([k, t]) => `<button class="chip" data-act="filtereins" data-k="${k}" data-tip="Diesen Filter entfernen">${esc(t)} ✕</button>`).join("")}<button class="link hint" data-act="filterweg">alle Filter zurücksetzen</button></div>` : ""}
     ${summeHtml(list, view)}
     <div id="tbl">${body}</div>
     <div id="bulk"></div>`;
   bulkZeichnen(view);
+  foldSync();
 }
 
 function bulkZeichnen(view) {

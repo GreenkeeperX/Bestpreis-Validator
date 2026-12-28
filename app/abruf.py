@@ -18,6 +18,7 @@ import os
 import random
 import re
 import socket
+import sqlite3
 import threading
 import time
 import urllib.error
@@ -42,7 +43,7 @@ _PRUEFSEITE_KLEIN = re.compile(r"(?i)(captcha|are you a robot|are you human|unus
 PROBE_TAGE = 30                    # so lange zählt ein Abruf für die Trefferquote
 PROTOKOLL_TESTS = 40               # so viele Verbindungstests stehen im Protokoll
 _wecker = threading.Event()
-_zustand = {"laeuft": None, "seit": None}
+_zustand = {"laeuft": None, "seit": None, "reihe": 0}
 
 
 def einstellungen():
@@ -181,6 +182,36 @@ HOLEN = holen          # Tests ersetzen das durch eine Funktion ohne Netz
 
 
 # ------------------------------------------------------------------ Quellen
+# Abstand, Ruhezeit und Fehler eines Shops gelten für den ganzen Server und stehen in der Datei des Betreibers: Für den Shop kommen auch
+# die Abrufe der Konten von derselben Stelle. Versandregel und „abgeschaltet“ hat jedes Konto für sich; schaltet der Betreiber einen Shop
+# ab, gilt das für alle.
+
+KONTO_LINKS = 100                  # so viele Links je Konto ruft der Server ab
+
+
+def _haupt(fn):
+    """fn(con) als Änderung in der Datei des Betreibers."""
+    from .vorhaben import _write
+    with db.haupt():
+        return _write(fn)
+
+
+def quellenstand():
+    """{Shop: Zeile} mit dem gemeinsamen Zustand; im Konto zählt auch das eigene „abgeschaltet“."""
+    def zeilen():
+        con = db.connect()
+        try:
+            return {r["host"]: dict(r) for r in con.execute("SELECT * FROM quelle")}
+        finally:
+            con.close()
+    with db.haupt():
+        stand = zeilen()
+    if db.im_konto():
+        for host, q in zeilen().items():
+            if q["aus"]:
+                stand.setdefault(host, {"host": host, "ruhe_bis": None, "versuch": None})["aus"] = 1
+    return stand
+
 
 def _quelle(con, host):
     r = con.execute("SELECT * FROM quelle WHERE host = ?", (host,)).fetchone()
@@ -223,8 +254,11 @@ def quellen():
     s = einstellungen()
     con = db.connect()
     try:
+        # Ohne eigenen Link nur Shops, die getestet, geregelt oder abgeschaltet sind: Die übrigen kommen aus Konten und gehen hier niemanden an
         rows = [dict(r) for r in con.execute(
             "SELECT q.*, (SELECT count(*) FROM link l WHERE l.host = q.host) AS links FROM quelle q ORDER BY q.host")]
+        geprobt = {r[0] for r in con.execute("SELECT DISTINCT host FROM probe")}
+        rows = [q for q in rows if q["links"] or q["aus"] or q["versand"] is not None or q["versand_frei"] is not None or q["host"] in geprobt]
         warte = con.execute(
             "SELECT count(*) FROM link l JOIN vorhaben v ON v.id = l.vorhaben LEFT JOIN pruefung p ON p.link = l.id "
             "LEFT JOIN alternative a ON a.id = l.alternative "
@@ -239,12 +273,20 @@ def quellen():
     finally:
         con.close()
     rows.sort(key=lambda q: q["host"])
+    if db.im_konto():               # nur, ob der Shop gerade ruht; wann und wie oft andere ihn abrufen, steht hier nicht
+        stand, jetzt = quellenstand(), _iso(_jetzt())
+        with db.haupt():
+            haupt_aus = {h for h, q in quellenstand().items() if q.get("aus")}
+        for q in rows:
+            bis = stand.get(q["host"], {}).get("ruhe_bis")
+            q.update(ruhe_bis=bis if bis and bis > jetzt else None, fest=q["host"] in haupt_aus, versuch=None, erfolg=None, status="", grund="")
+            q["aus"] = int(bool(q["aus"]) or q["fest"])
     for q in rows:
         q["ruht"] = ruht(q)
         q["quote"] = quoten.get(q["host"])
         q["vergleich"] = links.vergleichsseite(q["host"])
     return {"an": s["an"], "stunden": s["stunden"], "abstand": s["abstand"], "faellig": warte,
-            "tests": tests, "probe_tage": PROBE_TAGE, "laeuft": _zustand["laeuft"], "kennung": USER_AGENT, "quellen": rows}
+            "tests": tests, "probe_tage": PROBE_TAGE, "laeuft": None if db.im_konto() else _zustand["laeuft"], "max_links": KONTO_LINKS if db.im_konto() else None, "kennung": USER_AGENT, "quellen": rows}
 
 
 def quelle_schalten(body):
@@ -363,7 +405,6 @@ def test(body):
     „warten“, nach wie vielen Sekunden der Test wieder darf."""
     url = links.clean(str(body.get("url") or ""))[0]
     host = links.hauptdomain(url)
-    from .vorhaben import _write
     abstand = einstellungen()["abstand"]
 
     def anmelden(con):
@@ -374,7 +415,7 @@ def test(body):
         if not ruht(q) and not warten:
             con.execute("UPDATE quelle SET versuch = ? WHERE host = ?", (_iso(_jetzt()), host))
         return q, warten
-    q, warten = _write(anmelden)
+    q, warten = _haupt(anmelden)
     if ruht(q):
         return {"url": url, "host": host, "ok": False, "fehler": f"Quelle {ruht(q)}; der Test wartet wie der Abruf."}
     if warten:
@@ -389,7 +430,7 @@ def test(body):
             _quelle_merken(con, host, e)
             _probe_merken(con, host, "test", "gesperrt" if e.art == "gesperrt" else "fehler", str(e), ms=ms, einzel={"url": url})
         if e.art != "adresse":
-            _write(gescheitert)
+            _haupt(gescheitert)
         return {"url": url, "host": host, "ok": False, "fehler": str(e), "art": e.art, "ms": ms}
     ms = round((time.monotonic() - start) * 1000)
     ergebnis, zustand, kandidat, grund = _bewerten(ende, html)
@@ -399,7 +440,7 @@ def test(body):
         _probe_merken(con, host, "test", zustand, grund, kandidat["methode"] if kandidat else "", ms,
                       {"url": url, "ende": ende if ende != url else "", "kb": round(len(html) / 1024), "titel": ergebnis["titel"][:120],
                        **{k: ergebnis[k] for k in ("ean", "verfuegbar", "kandidaten", "hinweise", "spuren")}})
-    _write(merken)
+    _haupt(merken)
     return {"url": url, "host": host, "ok": True, "ende": ende, "ms": ms,
             "bytes": len(html), "ergebnis": ergebnis, "zustand": zustand, "kandidat": kandidat, "grund": grund}
 
@@ -411,9 +452,10 @@ def _naechster(con, abstand):
         "SELECT l.id, l.url, l.host FROM link l JOIN vorhaben v ON v.id = l.vorhaben LEFT JOIN pruefung p ON p.link = l.id "
         "LEFT JOIN alternative a ON a.id = l.alternative "
         "WHERE v.status IN ('eingang','aktiv','spaeter') AND coalesce(a.zaehlt, 1) = 1 AND (p.faellig IS NULL OR p.faellig <= ?) "
+        + (f"AND l.id IN (SELECT id FROM link ORDER BY id LIMIT {KONTO_LINKS}) " if db.im_konto() else "") +
         "ORDER BY coalesce(p.faellig, '') LIMIT 500", (_iso(jetzt),)).fetchall()
     grenze = _iso(jetzt - datetime.timedelta(seconds=abstand))
-    quellen_ = {r["host"]: dict(r) for r in con.execute("SELECT * FROM quelle")}
+    quellen_ = quellenstand()
     for z in zeilen:
         q = quellen_.get(z["host"]) or {}
         if ruht(q, jetzt) or (q.get("versuch") and q["versuch"] > grenze):
@@ -459,9 +501,6 @@ def link_pruefen(lid):
         # Während des Abrufs gelöscht oder eine Sicherung zurückgespielt? Dann gehört das Ergebnis zu nichts mehr
         if not con.execute("SELECT 1 FROM link WHERE id = ? AND vorhaben = ? AND schluessel = ?", (lid, l["vorhaben"], l["schluessel"])).fetchone():
             return
-        if fehler is None or fehler.art != "adresse":
-            _quelle_merken(con, l["host"], fehler)
-            _probe_merken(con, l["host"], "abruf", zustand, grund, kandidat["methode"] if kandidat else "", ms)
         werte = {"versuch": _iso(jetzt), "zustand": zustand, "grund": grund, "faellig": naechste,
                  "betrag": None, "versand": None, "methode": "", "art": "", "angebote": ""}
         if ergebnis:
@@ -480,6 +519,19 @@ def link_pruefen(lid):
         if not con.execute("SELECT 1 FROM pruefung WHERE link = ?", (lid,)).fetchone():
             con.execute("INSERT INTO pruefung (link) VALUES (?)", (lid,))
         con.execute(f"UPDATE pruefung SET {', '.join(k + ' = ?' for k in werte)} WHERE link = ?", (*werte.values(), lid))
+    if fehler is None or fehler.art != "adresse":
+        fuer_konto = bool(db.im_konto())
+
+        def shop_merken(con):
+            if fuer_konto and (fehler is None or fehler.art != "gesperrt"):
+                # Kaputte Adressen eines Gasts sollen den Shop nicht für alle ruhen lassen; Abstand und Sperren gelten gemeinsam
+                _quelle(con, l["host"])
+                con.execute("UPDATE quelle SET versuch = ?, abrufe = abrufe + 1 WHERE host = ?", (_iso(_jetzt()), l["host"]))
+                return
+            _quelle_merken(con, l["host"], fehler)
+            if not fuer_konto:          # die Trefferquote zeigt nur die eigenen Abrufe
+                _probe_merken(con, l["host"], "abruf", zustand, grund, kandidat["methode"] if kandidat else "", ms)
+        _haupt(shop_merken)             # auch wenn der Link inzwischen weg ist: Der Shop wurde ja abgerufen
     _write(speichern)
     return {"zustand": zustand, "grund": grund, "kandidat": kandidat}
 
@@ -557,21 +609,35 @@ def jetzt_pruefen(body):
 # ------------------------------------------------------------------ Warteschlange
 
 def schritt():
-    """Einen fälligen Link prüfen. True, wenn etwas zu tun war."""
+    """Einen fälligen Link prüfen, erst die des Betreibers, dann reihum die der Konten. True, wenn etwas zu tun war."""
+    from . import konten
     s = einstellungen()
-    con = db.connect()
-    try:
-        z = _naechster(con, s["abstand"])
-    finally:
-        con.close()
-    if not z:
-        return False
-    _zustand.update(laeuft=z["url"], seit=_iso(_jetzt()))
-    try:
-        link_pruefen(z["id"])
-    finally:
-        _zustand.update(laeuft=None, seit=None)
-    return True
+    aktive = konten.aktive()
+    n = _zustand["reihe"] % len(aktive) if aktive else 0
+    for kid in [None] + aktive[n:] + aktive[:n]:
+        with db.konto(kid):
+            try:
+                con = db.connect()
+                try:
+                    z = _naechster(con, s["abstand"])
+                finally:
+                    con.close()
+            except sqlite3.Error as e:
+                if kid is None:
+                    raise
+                print(f"Abruf: Konto {kid} übersprungen: {e}", flush=True)      # ein kaputtes Konto hält die anderen nicht auf
+                continue
+            if not z:
+                continue
+            if kid:
+                _zustand["reihe"] = aktive.index(kid) + 1
+            _zustand.update(laeuft=z["url"] if kid is None else "Konto", seit=_iso(_jetzt()))
+            try:
+                link_pruefen(z["id"])
+            finally:
+                _zustand.update(laeuft=None, seit=None)
+            return True
+    return False
 
 
 def schleife(stop):

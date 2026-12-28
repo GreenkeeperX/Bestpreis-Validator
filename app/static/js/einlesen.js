@@ -104,7 +104,7 @@ const bookmarklet = () => "javascript:" + encodeURIComponent(`(${seiteLesen.toSt
 function einlesenZeichnen() {
   const v = EIN.vorschau;
   $("#main").innerHTML = `
-    <div class="card"><h3 style="margin-top:0">Liste einlesen</h3>
+    <div class="card"><h3>Liste einlesen</h3>
       <p class="hint">Eine Adresse oder ein Vorhaben je Zeile, eine Tabelle (CSV oder aus Excel kopiert, Spalten wie Titel, Link, Preis, Zielpreis, Kategorie, Tags, Notiz), ein Lesezeichen-Export des Browsers (HTML) oder eine .xlsx-Datei. Neue Vorhaben landen im Eingang.</p>
       <textarea id="eintext" placeholder="https://www.amazon.de/dp/B0…&#10;Neuer Staubsauger&#10;Titel;Link;Preis&#10;…">${esc(EIN.text || "")}</textarea>
       <div class="drop" id="drop" style="margin-top:8px">${EIN.datei ? `Datei: <b>${esc(EIN.datei.name)}</b> <button class="x" data-act="dateiweg">×</button>` : `Datei hierher ziehen oder <label class="link" style="cursor:pointer;text-decoration:underline">auswählen<input type="file" id="einfile" accept=".csv,.tsv,.txt,.html,.htm,.xlsx,.json" hidden></label>`}</div>
@@ -112,7 +112,7 @@ function einlesenZeichnen() {
         <button class="primary" data-act="vorschau">Vorschau</button></div>
     </div>
     ${v ? vorschauHtml(v) : ""}
-    <div class="card"><h3 style="margin-top:0">Lesezeichen „Seite lesen“</h3>
+    <div class="card"><h3>Lesezeichen „Seite lesen“</h3>
       <p class="hint">Läuft in deinem Browser auf der fremden Seite, also mit deiner Anmeldung und ohne dass dieser Server die Seite abruft. Es liest:</p>
       <ul class="hint"><li>deine <b>Amazon-Wunschliste</b> (lädt alle Einträge, mit Preis),</li><li>Produktlisten bei <b>Geizhals</b> und <b>Idealo</b> (etwa deine Wunschliste oder Merkliste, mit ab-Preis),</li><li>eine einzelne <b>Produktseite</b> eines Shops: Titel und Preis aus den strukturierten Daten der Seite, wenn sie welche hat.</li></ul>
       <p class="hint">Erneut lesen frischt die Preise auf: bekannte Adressen bekommen nur einen neuen Preis, kein zweites Vorhaben.</p>
@@ -138,7 +138,7 @@ function vorschauHtml(v) {
       <td class="hide-s">${esc(z.kategorie || "")}</td></tr>`;
   }).join("");
   const n = v.zahl;
-  return `<div class="card"><h3 style="margin-top:0">Vorschau <span class="hint">(${esc(v.art)})</span></h3>
+  return `<div class="card"><h3>Vorschau <span class="hint">(${esc(v.art)})</span></h3>
     <p class="hint">${n.neu} neu · ${n.preis} mit neuem Preis · ${n.vorhanden} schon da · ${n.doppelt} doppelt · ${n.fehler} mit Fehler</p>
     <div class="scroll"><table><thead><tr><th class="cb"><input type="checkbox" data-einall checked aria-label="Alle"></th><th></th><th>Titel</th><th>Link</th><th class="r">Preis</th><th class="hide-s">Kategorie</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="row" style="margin-top:10px"><label class="hint" data-tip="Steht bei jedem neuen Vorhaben; in der Liste kannst du danach filtern">Herkunft <input id="einher" value="${esc(v.herkunft)}" maxlength="120"></label><button class="primary" data-act="uebernehmen">Markierte übernehmen</button><button data-act="vorschauweg">Verwerfen</button></div></div>`;

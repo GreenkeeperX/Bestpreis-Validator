@@ -1,9 +1,14 @@
 """Version und Neuigkeiten. Jede Version bekommt eine neue Nummer und einen Eintrag oben in NEUIGKEITEN."""
 
-VERSION = "0.5.3"
+VERSION = "0.6.0"
 
 # (Version, Datum, Text): die Oberfläche zeigt die Einträge seit dem letzten Besuch unter „Was ist neu?“
 NEUIGKEITEN = [
+    ("0.6.0", "2026-12-28", "Gast-Modus: Wer die Seite ohne dein Passwort öffnet, sieht nichts von dir und kann ein eigenes Konto mit eigenen "
+                            "Vorhaben und Einstellungen führen; weitere Geräte kommen per Code oder QR-Code dazu. Abschalten und verwalten "
+                            "unter Einstellungen. Neu sind dort auch die Statuskarte und die feste Reihenfolge. Filter lassen sich "
+                            "zuklappen, aktive Filter einzeln entfernen. Farben und Neuigkeiten stehen in der Kopfzeile. Die Liste lädt nur "
+                            "noch, wenn sich etwas geändert hat."),
     ("0.5.3", "2026-12-28", "Idealo: wie bei Geizhals zählt jetzt das günstigste Angebot inklusive Versand, mit Name des Händlers. "
                             "Sammelseiten mit mehreren Farben oder Größen ergeben höchstens einen Vorschlag."),
     ("0.5.2", "2026-12-28", "Geizhals: aus der Angebotsliste zählt jetzt das günstigste Angebot mit Versand, mit Name des Händlers; alle "

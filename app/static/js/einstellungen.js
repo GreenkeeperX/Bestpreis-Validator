@@ -1,30 +1,58 @@
 "use strict";
-/* Reiter Einstellungen: Sicherung und Export, Legende, Neuigkeiten */
+/* Reiter Einstellungen: Status, automatischer Abruf, Sicherung und Export; dazu Legende und Neuigkeiten für die Fenster der Kopfzeile */
+// Zustand als farbige Marke hinter einer Überschrift: ok, warn, bad, still
+const marke = (art, text) => `<span class="badge ${art}">${text}</span>`;
+/* Karte zum Klappen. Auch zugeklappt nennt sie das Wichtigste; gemerkt wird, was du auf- oder zuklappst (toggle in start.js) */
+const karte = (k, titel, info, inhalt, auf = false) => `<details class="card grp karte" data-keep="${k}"${local.get("karte." + k, auf) ? " open" : ""}><summary><b>${titel}</b> <span class="muted">${info}</span></summary>${inhalt}</details>`;
+
+/* Reihenfolge wie in den Schwesterprojekten: Status, Abruf, Sicherung, Anmeldung, Gast-Modus. Ein Gast sieht nur, was zu seinem Konto gehört */
 async function einstellungenZeichnen() {
-  let sich = {sicherungen: [], keep: 14}, anm = {aktiv: false}, qu = null;
-  try { [sich, anm, qu] = await Promise.all([api("/api/sicherungen"), api("/api/anmeldung"), api("/api/quellen")]); } catch (e) { fehler("Einstellungen")(e); }
-  if (S.view !== "einstellungen") return;
+  const chef = S.stand.betreiber;
+  let sich, anm, qu, be, ga;
+  try {
+    [sich, qu, anm, be, ga] = await Promise.all([api("/api/sicherungen"), api("/api/quellen"), ...(chef ? [api("/api/anmeldung"), api("/api/betrieb"), api("/api/konten")] : [])]);
+  } catch (e) {
+    fehler("Einstellungen")(e);
+    if (!e.anmeldung && S.view === "einstellungen") $("#main").innerHTML = `<p class="banner err">Einstellungen nicht geladen: ${esc(e.message)}</p>`;
+    return;
+  }
+  if (S.view !== "einstellungen" || !S.stand) return;
+  $("#main").innerHTML = chef ? statusKarte(be) + quellenKarte(qu) + sicherungKarte(sich) + (anm.aktiv ? anmeldungKarte() : "") + gastKarte(ga)
+    : meinKontoKarte(S.stand.konto) + quellenKarte(qu) + sicherungKarte(sich);
+}
+
+const mehrzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
+function statusKarte(b) {
+  const zeile = (l, v) => `<tr><td>${l}</td><td>${v}</td></tr>`;
+  const info = [b.probleme.length && marke("bad", mehrzahl(b.probleme.length, "Problem", "Probleme")), b.hinweise.length && marke("warn", mehrzahl(b.hinweise.length, "Hinweis", "Hinweise"))].filter(Boolean).join(" ") || marke("ok", "alles in Ordnung");
+  const platz = `${bytes(b.belegt)} belegt${b.frei != null ? `, ${bytes(b.frei)} frei` : ""}`;
+  return karte("status", "Status", `${info} ${[...b.probleme, ...b.hinweise, platz].map(esc).join(" · ")}`, `<table class="schmal kv"><tbody>
+    ${zeile("Version", esc(b.version))}
+    ${zeile("Automatischer Abruf", b.abruf ? `an, ${mehrzahl(b.faellig, "Link", "Links")} fällig` : "aus")}
+    ${zeile("Letzter Abruf", b.letzter_abruf ? esc(seit(b.letzter_abruf)) : `<span class="unk">noch keiner</span>`)}
+    ${zeile("Letzte Sicherung", b.sicherung ? `${esc(day(b.sicherung))}, ${esc(b.sicherung.slice(11, 16))} <span class="muted">(${b.sicherungen} vorhanden)</span>` : `<span class="unk">noch keine</span>`)}
+    ${zeile("Datenbank", `${bytes(b.datenbank)}, ${b.vorhaben} Vorhaben`)}
+    ${zeile("Speicherplatz", `${platz}${b.platz ? ` von ${bytes(b.platz)}` : ""}`)}
+    ${b.arbeitsspeicher ? zeile("Arbeitsspeicher", bytes(b.arbeitsspeicher)) : ""}</tbody></table>`);
+}
+
+function sicherungKarte(sich) {
   const last = sich.sicherungen[0];
   const ageDays = last ? Math.floor((Date.now() - new Date(last.name.replace(/^kaufzentrale-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2}).*/, "$1-$2-$3T$4:$5:$6"))) / 864e5) : null;
-  $("#main").innerHTML = `
-    ${qu ? quellenKarte(qu) : ""}
-    <details class="card grp" open data-keep="sich"><summary><b>Sicherung</b> <span class="${last && ageDays <= 2 ? "goal-ok" : "old"}">${last ? `letzte ${ago(ageDays)}` : "noch keine"}</span></summary>
-      <p class="hint">Einmal am Tag (wenn es Vorhaben gibt) und vor jedem Update der Datenbank entsteht eine Kopie im Datenordner unter <code>backups/</code>; die letzten ${sich.keep} bleiben. Eine Kopie auf einem anderen Gerät ersetzt das nicht: ab und zu herunterladen.</p>
+  return karte("sich", "Sicherung", last ? marke(ageDays <= 2 ? "ok" : "warn", `letzte ${ago(ageDays)}`) : marke("still", "noch keine"), `
+      <p class="hint">Einmal am Tag (wenn es Vorhaben gibt) und vor jedem Update der Datenbank entsteht eine Kopie auf dem Server; die letzten ${sich.keep} bleiben. Eine Kopie auf einem anderen Gerät ersetzt das nicht: ab und zu herunterladen.</p>
       <div class="row"><button data-act="sichern">Jetzt sichern</button><a class="btn" href="/api/export.csv" data-tip="Alle Vorhaben als Tabelle (für Excel, Semikolon getrennt)">Export CSV</a><a class="btn" href="/api/export.json" data-tip="Alle Vorhaben mit Links und allen Preisen">Export JSON</a></div>
-      ${sich.sicherungen.length ? `<table style="margin-top:8px"><tbody>${sich.sicherungen.map((b) => `<tr><td><a href="/api/sicherung/${esc(b.name)}">${esc(b.name)}</a></td><td class="r">${(b.bytes / 1024).toFixed(0)} KB</td><td class="r"><button class="small" data-act="restore" data-name="${esc(b.name)}" data-tip="Alle Daten auf diesen Stand setzen; der jetzige wird vorher gesichert">Wiederherstellen</button></td></tr>`).join("")}</tbody></table>` : ""}
-      <p class="hint">Wiederherstellen setzt alle Vorhaben, Links und Preise zurück. Der jetzige Stand wird vorher gesichert; Passwort, angemeldete Geräte und Ruhezeiten der Shops bleiben. Eine heruntergeladene Datei einspielen: siehe README.</p>
-    </details>
-    ${anm.aktiv ? anmeldungKarte() : ""}
-    <details class="card grp" open><summary><b>Farben und Zeichen</b></summary>${legendeHtml()}</details>
-    <details class="card grp"><summary><b>Was ist neu?</b> <span class="muted">Version ${esc(S.stand.version)}</span></summary>
-      <ul>${S.stand.neuigkeiten.map(([ver, d, t]) => `<li><b>${esc(ver)}</b> <span class="muted">${esc(day(d))}</span>: ${esc(t)}</li>`).join("")}</ul></details>`;
+      ${sich.sicherungen.length ? `<div class="scroll"><table class="schmal"><tbody>${sich.sicherungen.map((b) => `<tr><td><a href="/api/sicherung/${esc(b.name)}">${esc(b.name)}</a></td><td class="r">${bytes(b.bytes)}</td><td class="r"><button class="small" data-act="restore" data-name="${esc(b.name)}" data-tip="Alle Daten auf diesen Stand setzen; der jetzige wird vorher gesichert">Wiederherstellen</button></td></tr>`).join("")}</tbody></table></div>` : ""}
+      <p class="hint">Wiederherstellen setzt alle Vorhaben, Links und Preise zurück. Der jetzige Stand wird vorher gesichert.${S.stand.betreiber ? " Passwort, angemeldete Geräte, Konten der Gäste und Ruhezeiten der Shops bleiben. Eine heruntergeladene Datei einspielen: siehe README." : ""}</p>`, S.stand.betreiber);
 }
+
+const neuHtml = () => S.stand.neuigkeiten.map(([ver, d, t]) => `<p><b>${esc(ver)}</b> <span class="muted">${esc(day(d))}</span><br>${esc(t)}</p>`).join("");
 
 function legendeHtml() {
   return `<dl class="legend">
     <dt><span class="best">★ 129,99 €</span></dt><dd>Bester Preis: jüngster Preis je Shop, davon der günstigste mit bekanntem Versand, nur Neuware. Gold gibt es nur dafür.</dd>
     <dt><span>≈ 129,99 €</span></dt><dd>Versand unbekannt: Gesamtpreis ist unsicher.</dd>
-    <dt><span class="old">129,99 €</span></dt><dd>Violett: älter als ${S.stand.veraltet_tage} Tage, prüfen. Auch: Eingang, fällige Wiedervorlage, lange nicht angesehen.</dd>
+    <dt><span class="old">129,99 €</span></dt><dd>Violett: älter als ${S.stand ? S.stand.veraltet_tage : 30} Tage, prüfen. Auch: Eingang, fällige Wiedervorlage, lange nicht angesehen.</dd>
     <dt><span class="goal-ok">✓ erreicht</span></dt><dd>Grün: bester Preis liegt beim oder unter deinem Zielpreis.</dd>
     <dt><span class="chip go">🔔 Ziel erreicht</span></dt><dd>Preiswecker: meldet sich, bis du ihn abhakst; danach erst wieder, wenn der Preis noch weiter fällt oder zwischendurch über dem Ziel lag.</dd>
     <dt><span class="deal">−12 %</span> <span class="over">+5 %</span></dt><dd>Bester Preis gegenüber dem Preis bei Aufnahme: blau günstiger, rot teurer.</dd>
@@ -39,25 +67,25 @@ function legendeHtml() {
 
 /* Automatischer Abruf: Zustand je Shop, Trefferquote, Versandregel und Verbindungstest (wie im eShopKompass) */
 function quellenKarte(qu) {
+  const chef = S.stand.betreiber, ruhen = qu.quellen.filter((q) => q.ruht && !q.aus).length;
   const zeit = (iso) => iso ? `<span data-tip="${esc(new Date(iso).toLocaleString("de-DE"))}">${esc(seit(iso))}</span>` : `<span class="unk">–</span>`;
   const status = (q) => q.aus ? `<span class="unk">abgeschaltet</span>`
     : q.ruht ? `<span class="old" data-tip="${esc(q.grund)}">ruht ${esc(seit(q.ruhe_bis).replace(/^in /, "noch "))}</span>`
     : q.status === "ok" ? `<span class="goal-ok">✓ ok</span>`
-    : q.status ? `<span class="over" data-tip="${esc(q.grund)}">${q.status === "gesperrt" ? "gesperrt" : "Fehler"}</span>` : `<span class="unk">neu</span>`;
+    : q.status ? `<span class="over" data-tip="${esc(q.grund)}">${q.status === "gesperrt" ? "gesperrt" : "Fehler"}</span>` : `<span class="unk">${chef ? "neu" : "bereit"}</span>`;
   const quote = (q) => q ? `<span data-tip="${esc(`Letzte ${qu.probe_tage} Tage, Abrufe und Tests:\n${[[q.ok, "eindeutig"], [q.pruefen, "Vorschlag"], [q.nichts, "ohne Preis"], [q.gesperrt, "gesperrt"], [q.fehler, "Fehler"]].filter(([n]) => n).map(([n, t]) => `${n} ${t}`).join(", ")}`)}">${Math.round(q.ok / q.alle * 100)} % <span class="muted">von ${q.alle}</span></span>` : `<span class="unk">–</span>`;
-  const rows = qu.quellen.map((q) => `<tr><td><b>${esc(q.host)}</b></td><td>${status(q)}</td><td class="r">${quote(q.quote)}</td><td class="r hide-s">${zeit(q.erfolg)}</td>
-    <td class="r hide-s">${zeit(q.versuch)}</td><td class="r hide-s">${q.links}</td><td class="nowrap">${q.vergleich ? `<span class="muted" data-tip="Jeder Händler hat eigenen Versand; er kommt aus der Angebotsliste">je Händler</span>` : `${regelText(q) || `<span class="unk">–</span>`} <button class="x" data-act="versandedit" data-host="${esc(q.host)}" data-tip="Versandregel: Pauschale und „frei ab“, wenn die Seite den Versand nicht nennt" aria-label="Versandregel für ${esc(q.host)} bearbeiten">✎</button>`}</td><td class="sub hide-s">${esc(q.grund)}</td>
-    <td><button class="small" data-act="quelleaus" data-host="${esc(q.host)}" data-v="${q.aus ? 0 : 1}" data-tip="${q.aus ? "Wieder automatisch abrufen" : "Diesen Shop nie automatisch abrufen (etwa wenn er Abrufe ablehnt); das Lesezeichen geht weiter"}">${q.aus ? "einschalten" : "abschalten"}</button></td></tr>`).join("");
-  return `<details class="card grp" open data-keep="quellen"><summary><b>Automatischer Abruf</b> ${qu.an ? `<span class="goal-ok">an</span>` : `<span class="unk">aus</span>`}
-      <span class="muted">${qu.faellig} ${qu.faellig === 1 ? "Link" : "Links"} fällig${qu.laeuft ? " · ruft gerade ab" : ""}</span></summary>
-    <p class="hint">Jeder Link offener Vorhaben wird etwa alle ${qu.stunden} Stunden abgerufen, beim selben Shop mit mindestens ${qu.abstand} Sekunden Abstand. Lehnt ein Shop ab (403, 429 oder eine Prüfseite), ruht er 24 Stunden; nach wiederholten Fehlern 1, 6 oder 24 Stunden. Die Kaufzentrale meldet sich ehrlich als <code>${esc(qu.kennung)}</code> und umgeht keine Sperre. Für gesperrte Shops bleibt das Lesezeichen „Seite lesen“.${qu.an ? "" : " Abgeschaltet über <code>ABRUF=aus</code>."}</p>
-    <form data-form="abruftest" class="row"><textarea name="url" class="grow" rows="2" required aria-label="Adressen für den Verbindungstest" placeholder="Verbindungstest: Adressen von Produktseiten, eine je Zeile"></textarea><button>Testen</button></form>
+  const rows = qu.quellen.map((q) => `<tr><td><b>${esc(q.host)}</b></td><td>${status(q)}</td>${chef ? `<td class="r">${quote(q.quote)}</td><td class="r hide-s">${zeit(q.erfolg)}</td>
+    <td class="r hide-s">${zeit(q.versuch)}</td>` : ""}<td class="r hide-s">${q.links}</td><td class="nowrap">${q.vergleich ? `<span class="muted" data-tip="Jeder Händler hat eigenen Versand; er kommt aus der Angebotsliste">je Händler</span>` : `${regelText(q) || `<span class="unk">–</span>`} <button class="x" data-act="versandedit" data-host="${esc(q.host)}" data-tip="Versandregel: Pauschale und „frei ab“, wenn die Seite den Versand nicht nennt" aria-label="Versandregel für ${esc(q.host)} bearbeiten">✎</button>`}</td><td class="sub hide-s">${esc(q.grund)}</td>
+    <td>${q.fest ? "" : `<button class="small" data-act="quelleaus" data-host="${esc(q.host)}" data-v="${q.aus ? 0 : 1}" data-tip="${q.aus ? "Wieder automatisch abrufen" : "Diesen Shop nie automatisch abrufen (etwa wenn er Abrufe ablehnt); das Lesezeichen geht weiter"}">${q.aus ? "einschalten" : "abschalten"}</button>`}</td></tr>`).join("");
+  return karte("quellen", "Automatischer Abruf", `${qu.an ? marke("ok", "an") : marke("still", "aus")}${ruhen ? ` ${marke("warn", ruhen === 1 ? "1 Shop ruht" : `${ruhen} Shops ruhen`)}` : ""}
+      ${qu.faellig} ${qu.faellig === 1 ? "Link" : "Links"} fällig${qu.laeuft ? " · ruft gerade ab" : ""}`, `
+    <p class="hint">Jeder Link offener Vorhaben wird etwa alle ${qu.stunden} Stunden abgerufen, beim selben Shop mit mindestens ${qu.abstand} Sekunden Abstand. Lehnt ein Shop ab (403, 429 oder eine Prüfseite), ruht er 24 Stunden; nach wiederholten Fehlern 1, 6 oder 24 Stunden. Die Kaufzentrale meldet sich ehrlich als <code>${esc(qu.kennung)}</code> und umgeht keine Sperre. Für gesperrte Shops bleibt das Lesezeichen „Seite lesen“.${qu.an ? "" : " Abgeschaltet über <code>ABRUF=aus</code>."}${qu.max_links ? ` In einem Gastkonto ruft der Server die ersten ${qu.max_links} Links ab.` : ""}</p>
+    ${chef ? `    <form data-form="abruftest" class="row"><textarea name="url" class="grow" rows="2" required aria-label="Adressen für den Verbindungstest" placeholder="Verbindungstest: Adressen von Produktseiten, eine je Zeile"></textarea><button>Testen</button></form>
     <div id="abruftest"></div>
-    <div class="row" id="protokollzeile" style="margin-top:8px"><button data-act="protokoll" class="small">Protokoll kopieren</button><span class="hint">Trefferquote je Shop und die letzten Verbindungstests als Text (${qu.tests} ${qu.tests === 1 ? "Test" : "Tests"}). Enthält die getesteten Adressen, aber keine Vorhaben.</span></div>
+    <div class="row" id="protokollzeile" style="margin-top:8px"><button data-act="protokoll" class="small">Protokoll kopieren</button><span class="hint">Trefferquote je Shop und die letzten Verbindungstests als Text (${qu.tests} ${qu.tests === 1 ? "Test" : "Tests"}). Enthält die getesteten Adressen, aber keine Vorhaben.</span></div>` : ""}
     <div id="protokoll"></div>
-    <div id="quellen">${rows ? `<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Shop</th><th>Status</th><th class="r">Trefferquote</th><th class="r hide-s">Letzter Erfolg</th><th class="r hide-s">Letzter Versuch</th><th class="r hide-s">Links</th><th>Versand</th><th class="hide-s">Grund</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${qu.quellen.filter((q) => q.host === versandEdit).map(regelForm).join("")}`
-      : `<p class="hint">Noch kein Shop abgerufen.</p>`}</div>
-  </details>`;
+    <div id="quellen">${rows ? `<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Shop</th><th>Status</th>${chef ? `<th class="r">Trefferquote</th><th class="r hide-s">Letzter Erfolg</th><th class="r hide-s">Letzter Versuch</th>` : ""}<th class="r hide-s">Links</th><th>Versand</th><th class="hide-s">Grund</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${qu.quellen.filter((q) => q.host === versandEdit).map(regelForm).join("")}`
+      : `<p class="hint">Noch kein Shop abgerufen.</p>`}</div>`, chef);
 }
 
 /* Verbindungstest: eine oder mehrere Adressen nacheinander, mit dem Abstand je Shop, den der Server vorgibt */

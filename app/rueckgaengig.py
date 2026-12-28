@@ -7,8 +7,10 @@ import collections
 import secrets
 import threading
 
+from . import db
+
 MERKEN = 30
-_eintraege = collections.OrderedDict()       # Marke -> (Änderungen, gelöschte Zeilen, neue Zeilen)
+_eintraege = collections.OrderedDict()       # (Datei, Marke) -> (Änderungen, gelöschte Zeilen, neue Zeilen); jedes Konto für sich
 _lock = threading.Lock()
 
 
@@ -18,25 +20,27 @@ def merken(aendern=(), geloescht=None, neu=()):
         return None
     marke = secrets.token_urlsafe(12)
     with _lock:
-        _eintraege[marke] = (list(aendern), geloescht or {}, list(neu))
-        while len(_eintraege) > MERKEN:
-            _eintraege.popitem(last=False)
+        _eintraege[db.path(), marke] = (list(aendern), geloescht or {}, list(neu))
+        eigene = [k for k in _eintraege if k[0] == db.path()]
+        for k in eigene[:-MERKEN]:
+            del _eintraege[k]
     return marke
 
 
 def holen(marke):
     with _lock:
-        if marke not in _eintraege:
+        if (db.path(), marke) not in _eintraege:
             raise LookupError("Lässt sich nicht mehr zurücknehmen")
-        return _eintraege[marke]
+        return _eintraege[db.path(), marke]
 
 
 def vergessen(marke=None):
     with _lock:
         if marke is None:
-            _eintraege.clear()
+            for k in [k for k in _eintraege if k[0] == db.path()]:
+                del _eintraege[k]
         else:
-            _eintraege.pop(marke, None)
+            _eintraege.pop((db.path(), marke), None)
 
 
 def unterschied(tabelle, vorher, nachher):
