@@ -41,6 +41,9 @@ in Commits und Pull Requests.
   weil die Shops alle Abrufe derselben Adresse zurechnen. Vorläufig, bis die Nutzung anderes nahelegt.
 - **28.12.2026: Keine gemeinsame Geräteliste mit den Schwesterprojekten.** Sonst käme ein dort freigeschaltetes Gerät ohne
   Passwort an die Kaufvorhaben.
+- **28.12.2026: Benachrichtigungen nur über einen eigenen ntfy-Server im Heimnetz.** Unterwegs erreicht ihn das Handy per VPN, das nur
+  Adressen im Heimnetz umleitet. E-Mail und ntfy.sh entfallen, weil Inhalte über fremde Server gingen; Web Push, weil Python die
+  Verschlüsselung nicht mitbringt. Der Versand (`app/ntfy.py`) soll auch in die Schwesterprojekte; ein ntfy-Server reicht für alle.
 - **Gestrichen (02.12.2026):** eigene Skala für Kaufabsicht (Priorität und Status reichen), Recherchestatus,
   Monatsbudget, Wunsch-/Sofortkauf-/Höchstpreis, Netzdiagramme, getrennte Datenpakete (eine Sicherung reicht),
   Dateirechte- und Strukturprüfungen, Importjournal mit Wiederaufnahme, Seitenweise Anzeige, Messungen bis
@@ -71,8 +74,7 @@ Seit 0.5.0: Preiswecker in der Oberfläche, Preis bei Aufnahme, Tief der letzten
 Schätzpreis.
 Seit 0.5.1: Alternativen mit eigenen Links und Preisen, mehrere Käufe mit Restmenge und Cashback.
 
-Offen:
-- Benachrichtigung des Preisweckers nach außen (optional; der Dienst ist noch zu wählen).
+Seit 0.7.0: Benachrichtigungen über einen eigenen ntfy-Server.
 
 ## Ideen
 

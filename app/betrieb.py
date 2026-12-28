@@ -1,5 +1,6 @@
 """Statuskarte der Einstellungen (wie in den Schwesterprojekten): läuft alles, oder braucht etwas Aufmerksamkeit? Nur für den Betreiber."""
 import datetime
+import json
 import os
 import re
 import shutil
@@ -30,6 +31,8 @@ def gesamt(v, jetzt=None):
             schlecht.append("letzte Sicherung älter als drei Tage")
     if v["ruhen"]:
         hinweise.append("1 Shop ruht" if v["ruhen"] == 1 else f"{v['ruhen']} Shops ruhen")
+    if v.get("stumm"):
+        hinweise.append("letzte Benachrichtigung kam nicht an")
     return schlecht, hinweise
 
 
@@ -37,6 +40,7 @@ def status():
     con = db.connect()
     try:
         n = con.execute("SELECT count(*) FROM vorhaben").fetchone()[0]
+        melde = dict(tuple(r) for r in con.execute("SELECT schluessel, wert FROM einstellung WHERE schluessel IN ('melde_an', 'melde_letzte')"))
     finally:
         con.close()
     try:
@@ -51,5 +55,6 @@ def status():
          "sicherungen": len(sich), "abruf": q["an"], "faellig": q["faellig"],
          "letzter_abruf": max((x["versuch"] for x in q["quellen"] if x["versuch"]), default=None),
          "ruhen": sum(1 for x in q["quellen"] if x["ruht"] and not x["aus"])}
+    v["stumm"] = melde.get("melde_an") == "1" and bool(json.loads(melde.get("melde_letzte") or "{}").get("fehler"))
     v["probleme"], v["hinweise"] = gesamt(v)
     return v

@@ -1,9 +1,12 @@
 """Version und Neuigkeiten. Jede Version bekommt eine neue Nummer und einen Eintrag oben in NEUIGKEITEN."""
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 
 # (Version, Datum, Text): die Oberfläche zeigt die Einträge seit dem letzten Besuch unter „Was ist neu?“
 NEUIGKEITEN = [
+    ("0.7.0", "2026-12-28", "Benachrichtigungen aufs Handy über einen eigenen ntfy-Server: erreichte Zielpreise, Wochenübersicht und Störungen, "
+                            "nachts still. Einzurichten unter Einstellungen, anfangs aus. Datum und Uhrzeit im Container folgen jetzt der "
+                            "deutschen Zeit."),
     ("0.6.0", "2026-12-28", "Gast-Modus: Wer die Seite ohne dein Passwort öffnet, sieht nichts von dir und kann ein eigenes Konto mit eigenen "
                             "Vorhaben und Einstellungen führen; weitere Geräte kommen per Code oder QR-Code dazu. Abschalten und verwalten "
                             "unter Einstellungen. Neu sind dort auch die Statuskarte und die feste Reihenfolge. Filter lassen sich "

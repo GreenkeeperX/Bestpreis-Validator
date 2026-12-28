@@ -17,7 +17,7 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import abruf, anmeldung, betrieb, db, geld, importe, konten, sources, vorhaben
+from . import abruf, anmeldung, betrieb, db, geld, importe, konten, melden, sources, vorhaben
 
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 LOCAL_SUFFIXES = (".home.arpa", ".local", ".lan", ".internal", ".localhost")
@@ -162,12 +162,12 @@ ANSICHT = "kz_ansicht"               # Cookie der Gast-Ansicht: Der Betreiber si
 # Gast-Modus: Jeder Weg unter /api/ gehört in genau eine Klasse (Test KontenTest). Was hier nicht steht, ist für Gäste gesperrt.
 # KONTO: ein Gast mit eigenem Konto, immer nur in dessen Datei. BETREIBER: nur mit Passwort.
 KONTO_LESEN = frozenset("/api/" + w for w in "stand sicherungen quellen export.csv export.json".split())
-BETREIBER_LESEN = frozenset("/api/" + w for w in "abruf/protokoll betrieb konten".split())
+BETREIBER_LESEN = frozenset("/api/" + w for w in "abruf/protokoll betrieb konten melden".split())
 KONTO_POST = frozenset("/api/" + w for w in (
     "vorhaben/speichern vorhaben/schnell vorhaben/loeschen vorhaben/sammel vorhaben/gesehen vorhaben/wecker link/neu link/weg link/alternative "
     "alternative/speichern alternative/weg kauf/speichern kauf/weg preis/neu preis/aendern preis/weg zurueck einstellung/pruefen "
     "sicherung/wiederherstellen sicherung/jetzt einlesen/vorschau einlesen/uebernehmen abruf/jetzt abruf/vorschlag quelle quelle/versand").split())
-BETREIBER_POST = frozenset("/api/" + w for w in "abruf/test konten konten/einstellen".split())
+BETREIBER_POST = frozenset("/api/" + w for w in "abruf/test konten konten/einstellen melden/einstellen melden/test".split())
 KONTO_MUSTER = re.compile(r"/api/(vorhaben/\d{1,9}|sicherung/[\w.-]+\.db)")
 KONTO_RUMPF = 2_000_000
 
@@ -183,6 +183,7 @@ class Handler(BaseHTTPRequestHandler):
         "/api/sicherungen": lambda: {"sicherungen": db.backups(), "keep": db.behalten()},
         "/api/betrieb": betrieb.status,
         "/api/konten": konten.uebersicht,
+        "/api/melden": melden.zeigen,
         "/api/quellen": abruf.quellen,
         "/api/abruf/protokoll": abruf.protokoll,
     }
@@ -211,6 +212,8 @@ class Handler(BaseHTTPRequestHandler):
         "/api/sicherung/jetzt": lambda b: {"name": os.path.basename(db.backup("manuell"))},
         "/api/konten": konten.verwalten,
         "/api/konten/einstellen": konten.einstellen,
+        "/api/melden/einstellen": melden.einstellen,
+        "/api/melden/test": melden.test,
         "/api/abruf/jetzt": abruf.jetzt_pruefen,
         "/api/abruf/test": abruf.test,
         "/api/abruf/vorschlag": abruf.vorschlag,
@@ -501,6 +504,7 @@ def main():
     threading.Thread(target=_backup_loop, daemon=True, name="sicherung").start()
     halt = threading.Event()
     threading.Thread(target=abruf.schleife, args=(halt,), daemon=True, name="abruf").start()
+    threading.Thread(target=melden.schleife, args=(halt,), daemon=True, name="melden").start()
     # docker stop schickt SIGTERM; als Prozess 1 im Container gäbe es sonst keine Reaktion und nach 10 s SIGKILL.
     # Laufende Anfragen sind kurze SQLite-Transaktionen; abgebrochene rollt SQLite beim nächsten Start zurück.
     stop = lambda *_: (halt.set(), threading.Thread(target=srv.shutdown, daemon=True).start())

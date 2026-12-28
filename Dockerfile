@@ -7,6 +7,8 @@ RUN addgroup -g 10001 app && adduser -D -H -u 10001 -G app app \
 WORKDIR /srv
 COPY app ./app
 ENV DATA_DIR=/data PORT=8790 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+# Deutsche Zeit mit Sommerzeit für Datum, Sicherungen und die Nachtruhe; als Regel, weil Alpine keine Zeitzonendaten mitbringt
+ENV TZ=CET-1CEST,M3.5.0,M10.5.0/3
 VOLUME /data
 EXPOSE 8790
 USER 10001:10001
