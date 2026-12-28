@@ -10,7 +10,9 @@ const SORT_KEYS = {
   status: (v) => STATUS_ORDER[v.status],
   kategorie: (v) => v.kategorie || null,
   preis: (v) => v.bester ? v.bester.gesamt : null,
+  verlauf: (v) => seitAufnahme(v),
   ziel: (v) => v.ziel,
+  kaufmonat: (v) => v.kaufmonat,
   abstand: (v) => v.abstand,
   wieder: (v) => v.wieder,
   geaendert: (v) => v.geaendert,
@@ -20,18 +22,22 @@ const SORT_KEYS = {
 
 const PRUEFGRUND = {
   eingang: ["Eingang", "Neu, noch nicht gesichtet"],
+  ziel: ["Ziel erreicht", "Preiswecker: der beste Preis liegt beim oder unter dem Zielpreis"],
   faellig: ["Fällig", "Wiedervorlage erreicht"],
   vorschlag: ["Vorschlag", "Der Abruf hat einen Preis gefunden, der nicht eindeutig war"],
+  monat: ["Kaufmonat vorbei", "Der geplante Kaufmonat liegt zurück: kaufen oder neu planen"],
   lange: ["Lange nicht angesehen", "Seit der eingestellten Frist weder geöffnet noch geändert"],
 };
+const WECKER_TIP = "Meldet sich erst wieder, wenn der Preis noch weiter fällt oder zwischendurch über dem Ziel lag";
 const FILTER_LEER = {q: "", prio: 0, kat: "", tag: "", her: "", zielok: false};
 
 function listState(view) {
   const def = {...FILTER_LEER, sort: view === "archiv" ? "gekauft_am" : "prio", dir: view === "archiv" ? -1 : 1,
-               gruppen: false, sub: view === "archiv" ? "alle" : view === "liste" ? "aktiv" : "alle"};
+               gruppen: "", sub: view === "archiv" ? "alle" : view === "liste" ? "aktiv" : "alle"};
   S.ls = S.ls || {};
   S.ls[view] = S.ls[view] || Object.assign(def, local.get("ls." + view, {}), {q: ""});
   S.ls[view].sub = S.ls[view].sub || "alle";
+  if (typeof S.ls[view].gruppen === "boolean") S.ls[view].gruppen = S.ls[view].gruppen ? "kategorie" : "";      // bis 0.4: nur nach Kategorie
   return S.ls[view];
 }
 const saveState = (view) => { const {q, ...rest} = S.ls[view]; local.set("ls." + view, rest); };
@@ -69,7 +75,9 @@ function columns(view) {
   const cols = [th("prio", "", "", "Priorität"), th("titel", "Vorhaben"), th("status", "Status", "hide-s")];
   if (view === "archiv") return cols.concat([th("bezahlt", "Bezahlt", "r"), th("gekauft_am", "Datum", "r hide-s"), th("kategorie", "Kategorie", "hide-s")]);
   return cols.concat([th("preis", "Bester Preis", "r", "Jüngster Preis je Shop, davon der günstigste inkl. Versand"),
+    th("verlauf", "Verlauf", "r hide-m", `Bester Preis der letzten ${S.stand.tief_tage} Tage und Änderung seit der Aufnahme`),
     th("ziel", "Ziel", "r", "Dein Zielpreis; darunter der Abstand des besten Preises"),
+    th("kaufmonat", "Geplant", "r hide-m", "Kaufmonat, den du dir vorgenommen hast"),
     th("wieder", "Wiedervorlage", "r hide-s", "An diesem Tag erscheint das Vorhaben unter „fällig“"),
     th("kategorie", "Kategorie", "hide-s")]);
 }
@@ -77,7 +85,8 @@ function columns(view) {
 function rowHtml(v, view) {
   const shops = v.links.slice(0, 4).map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" data-tip="${esc(l.url)}">${esc(l.shop || "Link")}</a>`).join("")
     + (v.links.length > 4 ? `<span class="sub">+${v.links.length - 4}</span>` : "");
-  const chips = [v.faellig ? `<span class="chip w" data-tip="Wiedervorlage ${esc(day(v.wieder))} erreicht">fällig</span>` : "",
+  const chips = [v.klingelt ? `<span class="chip go" data-tip="${esc(PRUEFGRUND.ziel[1])}">🔔 Ziel erreicht</span>` : "",
+    v.faellig ? `<span class="chip w" data-tip="Wiedervorlage ${esc(day(v.wieder))} erreicht">fällig</span>` : "",
     v.menge > 1 ? `<span class="chip">${v.menge}×</span>` : "",
     v.vorschlaege ? `<span class="chip w" data-tip="Der automatische Abruf hat einen Preis gefunden, der nicht eindeutig war: in den Einzelheiten übernehmen oder verwerfen">Vorschlag</span>` : "",
     view === "eingang" && v.pruefen.includes("lange") ? `<span class="chip w" data-tip="${esc(PRUEFGRUND.lange[1])}">lange nicht angesehen</span>` : "",
@@ -87,7 +96,11 @@ function rowHtml(v, view) {
       <button class="small" data-act="setstatus" data-id="${v.id}" data-v="aktiv" data-tip="Übernehmen: willst du kaufen">✓ Aktiv</button>
       <button class="small" data-act="setstatus" data-id="${v.id}" data-v="spaeter" data-tip="Zurückstellen">Später</button>
       <button class="small" data-act="setstatus" data-id="${v.id}" data-v="verworfen" data-tip="Willst du nicht; ins Archiv">Verwerfen</button></div>`
-    : grund.length ? `<div class="row" style="margin-top:4px">${grund.includes("faellig") ? `
+    : grund.length ? `<div class="row" style="margin-top:4px">${grund.includes("ziel") ? `
+      <button class="small" data-act="wecker" data-id="${v.id}" data-tip="${esc(WECKER_TIP)}">✓ Gesehen</button>` : ""}${grund.includes("monat") ? `
+      <button class="small" data-act="kaufmonat" data-id="${v.id}" data-v="${monatPlus(0)}">${esc(monat(monatPlus(0)))}</button>
+      <button class="small" data-act="kaufmonat" data-id="${v.id}" data-v="${monatPlus(1)}">${esc(monat(monatPlus(1)))}</button>
+      <button class="small" data-act="kaufmonat" data-id="${v.id}" data-v="" data-tip="Kaufmonat löschen">Ohne Monat</button>` : ""}${grund.includes("faellig") ? `
       <button class="small" data-act="wieder" data-id="${v.id}" data-v="" data-tip="Wiedervorlage löschen">✓ Erledigt</button>
       <button class="small" data-act="wieder" data-id="${v.id}" data-v="30" data-tip="Wiedervorlage in 30 Tagen">In 30 Tagen</button>` : ""}${grund.includes("lange") ? `
       <button class="small" data-act="gesehen" data-id="${v.id}" data-tip="Passt noch so; die Frist beginnt neu">✓ Passt noch</button>
@@ -103,7 +116,8 @@ function rowHtml(v, view) {
     cells.push(`<td class="r">${v.bezahlt != null ? `<span class="money">${eur(v.bezahlt)}</span>` : `<span class="unk">–</span>`}</td>`,
       `<td class="r hide-s nowrap">${esc(day(v.gekauft_am || v.geaendert.slice(0, 10)))}</td>`, `<td class="hide-s">${esc(v.kategorie)}</td>`);
   } else {
-    cells.push(`<td class="r">${preisZelle(v)}</td>`, `<td class="r">${zielZelle(v)}</td>`,
+    cells.push(`<td class="r">${preisZelle(v)}</td>`, `<td class="r hide-m nowrap">${kleineLinie(v)}<div class="sub">${seitText(v)}</div></td>`, `<td class="r">${zielZelle(v)}</td>`,
+      `<td class="r hide-m nowrap">${v.kaufmonat ? `<span class="${v.kaufmonat < monatPlus(0) ? "old" : ""}">${esc(monat(v.kaufmonat, "short"))}</span>` : `<span class="unk">–</span>`}</td>`,
       `<td class="r hide-s nowrap">${v.wieder ? `<span class="${v.faellig ? "old" : ""}">${esc(day(v.wieder))}</span>` : `<span class="unk">–</span>`}</td>`,
       `<td class="hide-s">${esc(v.kategorie)}</td>`);
   }
@@ -119,19 +133,33 @@ function tableHtml(list, view, st) {
     <tbody>${list.map((v) => rowHtml(v, view)).join("")}</tbody></table></div>`;
 }
 
+function summe(list) {
+  let known = 0, unknown = 0;
+  for (const v of list) {
+    const p = v.bester ? v.bester.gesamt : v.schaetz ?? v.ziel;
+    if (p == null) unknown++; else known += p * v.menge;
+  }
+  return {known, unknown};
+}
+
+/* Preiswecker oben in der Liste: höchstens fünf, der Rest steht unter „Zu prüfen“ */
+function weckerHtml() {
+  const l = S.stand.vorhaben.filter((v) => v.klingelt).sort((a, b) => a.prio - b.prio || COLL.compare(a.titel, b.titel));
+  if (!l.length) return "";
+  return `<div class="banner ok wecker"><b>🔔 Zielpreis erreicht</b><ul>${l.slice(0, 5).map((v) => `<li><a href="#v/${v.id}">${esc(v.titel)}</a>
+      <span>${eur(v.bester.gesamt)} bei ${esc(v.bester.shop)}${zustandChip(v.bester.zustand)} · Ziel ${eur(v.ziel)}</span>
+      <button class="small" data-act="wecker" data-id="${v.id}" data-tip="${esc(WECKER_TIP)}">Gesehen</button></li>`).join("")}</ul>
+    ${l.length > 5 ? `<a href="#eingang" data-act="zuziel">alle ${l.length} ansehen</a>` : ""}</div>`;
+}
+
 function summeHtml(list, view) {
   if (view === "archiv") {
     const paid = list.filter((v) => v.status === "gekauft" && v.bezahlt != null);
     return `<p class="sum">${list.length} Einträge · bezahlt bekannt: <b>${eur(paid.reduce((s, v) => s + v.bezahlt, 0))}</b> (${paid.length} von ${list.filter((v) => v.status === "gekauft").length} Käufen)</p>`;
   }
   if (view === "eingang") return `<p class="sum">${list.length} Vorhaben zu prüfen</p>`;
-  const act = list.filter((v) => v.status === "aktiv");
-  let known = 0, unknown = 0;
-  for (const v of act) {
-    const p = v.bester ? v.bester.gesamt : v.ziel;
-    if (p == null) unknown++; else known += p * v.menge;
-  }
-  return `<p class="sum" data-tip="Aktive Vorhaben: bester Preis, sonst Zielpreis, mal Menge. Zurückgestellte zählen nicht.">${list.length} Einträge · Summe aktiv: <b>${eur(known)}</b>${unknown ? ` <span class="unk">+ ${unknown} ohne Preis</span>` : ""}</p>`;
+  const {known, unknown} = summe(list.filter((v) => v.status === "aktiv"));
+  return `<p class="sum" data-tip="Aktive Vorhaben: bester Preis, sonst Schätzpreis, sonst Zielpreis, mal Menge. Zurückgestellte zählen nicht.">${list.length} Einträge · Summe aktiv: <b>${eur(known)}</b>${unknown ? ` <span class="unk">+ ${unknown} ohne Preis</span>` : ""}</p>`;
 }
 
 function listeZeichnen(view) {
@@ -155,16 +183,20 @@ function listeZeichnen(view) {
     body = `<p class="hint">${gefiltert ? "Nichts passt zu den Filtern." : view === "eingang" ? "Nichts zu prüfen." : S.stand.vorhaben.length && view === "liste" ? "Hier steht gerade nichts." : view === "archiv" ? "Noch nichts gekauft oder verworfen." : "Noch keine Vorhaben. Oben eintippen oder einen Link einfügen, oder unter „Einlesen“ eine Liste übernehmen."}</p>`;
   } else if (st.gruppen) {
     const groups = new Map();
-    list.forEach((v) => { const k = v.kategorie || "—"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(v); });
+    const nachMonat = st.gruppen === "kaufmonat";
+    const name = (k) => k === "—" ? (nachMonat ? "Ohne Kaufmonat" : "Ohne Kategorie") : nachMonat ? monat(k) : k;
+    const geld = (l) => { const {known, unknown} = summe(l); return nachMonat ? ` · ${eur(known)}${unknown ? ` + ${unknown} ohne Preis` : ""}` : ""; };
+    list.forEach((v) => { const k = v[st.gruppen] || "—"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(v); });
     const zu = new Set(local.get("zu." + view, []));
     body = [...groups.keys()].sort((a, b) => (a === "—") - (b === "—") || COLL.compare(a, b)).map((k) =>
-      `<details class="grp" data-grp="${esc(k)}"${zu.has(k) ? "" : " open"}><summary><b>${esc(k === "—" ? "Ohne Kategorie" : k)}</b><span class="muted">${groups.get(k).length}</span></summary>${tableHtml(groups.get(k), view, st)}</details>`).join("")
+      `<details class="grp" data-grp="${esc(k)}"${zu.has(k) ? "" : " open"}><summary><b>${esc(name(k))}</b><span class="muted">${groups.get(k).length}${geld(groups.get(k))}</span></summary>${tableHtml(groups.get(k), view, st)}</details>`).join("")
       + (groups.size > 1 ? `<p class="hint"><button class="link" data-act="alleauf">alle aufklappen</button> · <button class="link" data-act="allezu">alle zuklappen</button></p>` : "");
   } else {
     body = tableHtml(list, view, st);
   }
   $("#main").innerHTML = `
     ${view !== "archiv" ? `<form class="quick" data-form="schnell"><input name="text" placeholder="Neues Vorhaben oder Link einfügen und Enter …" aria-label="Neues Vorhaben" autocomplete="off"><button class="primary">Notieren</button></form>` : ""}
+    ${view === "liste" ? weckerHtml() : ""}
     ${view === "liste" && faellig ? `<p class="banner">${faellig} Vorhaben ${faellig === 1 ? "ist" : "sind"} zur Wiedervorlage fällig: <a href="#eingang" data-act="zufaellig">ansehen</a></p>` : ""}
     <div class="filters">
       <input type="search" data-f="q" placeholder="Suchen …" value="${esc(st.q)}" aria-label="Suchen">
@@ -174,7 +206,7 @@ function listeZeichnen(view) {
       ${tags.length ? `<select data-f="tag" aria-label="Tag"><option value="">jeder Tag</option>${tags.map((t) => `<option value="${esc(t)}"${st.tag === t ? " selected" : ""}>#${esc(t)}</option>`).join("")}</select>` : ""}
       ${her.length > 1 ? `<select data-f="her" aria-label="Herkunft"><option value="">jede Herkunft</option>${her.map((h) => `<option value="${esc(h)}"${st.her === h ? " selected" : ""}>${esc(h === "—" ? "von Hand" : h)}</option>`).join("")}</select>` : ""}
       ${view !== "archiv" ? `<label class="hint" data-tip="Bester Preis mit bekanntem Versand liegt beim oder unter dem Zielpreis"><input type="checkbox" data-f="zielok"${st.zielok ? " checked" : ""}> Ziel erreicht (${nZiel})</label>` : ""}
-      <label class="hint"><input type="checkbox" data-f="gruppen"${st.gruppen ? " checked" : ""}> nach Kategorie</label>
+      <select data-f="gruppen" aria-label="Gruppieren">${[["", "Keine Gruppen"], ["kategorie", "Nach Kategorie"], ...(view === "archiv" ? [] : [["kaufmonat", "Nach Kaufmonat"]])].map(([k, n]) => `<option value="${k}"${st.gruppen === k ? " selected" : ""}>${n}</option>`).join("")}</select>
       ${gefiltert ? `<button class="link hint" data-act="filterweg">Filter zurücksetzen</button>` : ""}
       ${view === "eingang" ? `<label class="hint">lange nicht angesehen: <select data-pruef aria-label="Frist">${[...new Set([0, 14, 30, 60, 90, 180, S.stand.pruef_tage])].sort((a, b) => a - b).map((t) => `<option value="${t}"${t === S.stand.pruef_tage ? " selected" : ""}>${t ? `ab ${t} Tagen` : "aus"}</option>`).join("")}</select></label>` : ""}
     </div>
@@ -192,6 +224,7 @@ function bulkZeichnen(view) {
   box.innerHTML = `<div class="bulk"><b>${ids.length} ausgewählt</b>
     <select data-bulk="status"><option value="">Status setzen …</option>${Object.entries(S.stand.status).map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select>
     <select data-bulk="prio"><option value="">Priorität …</option><option value="1">hoch</option><option value="2">mittel</option><option value="3">niedrig</option></select>
+    <select data-bulk="kaufmonat"><option value="">Kaufmonat …</option><option value="-">ohne</option>${monatOptionen().map((m) => `<option value="${m}">${esc(monat(m))}</option>`).join("")}</select>
     <input data-bulk-kat list="katlist" placeholder="Kategorie …" size="14"><datalist id="katlist">${S.stand.kategorien.map((k) => `<option value="${esc(k)}">`).join("")}</datalist>
     <button class="small" data-act="bulkkat">setzen</button>
     <input data-bulk-tag list="taglist" placeholder="Tag …" aria-label="Tag" size="12"><datalist id="taglist">${[...new Set(S.stand.vorhaben.flatMap((v) => v.tags))].map((t) => `<option value="${esc(t)}">`).join("")}</datalist>

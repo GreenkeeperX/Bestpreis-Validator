@@ -8,6 +8,27 @@ const SUCHE = [
   ["Google Shopping", (q) => `https://www.google.com/search?tbm=shop&q=${q}`],
 ];
 
+/* Verlauf des besten Preises, groß: Stufen über die ganze Zeit, Zielpreis gestrichelt. Die Werte stehen auch im „Verlauf“ darunter */
+function grosseLinie(v) {
+  if (v.linie.length < 2) return "";
+  const werte = v.linie.map((p) => p.gesamt), mitZiel = v.ziel != null && v.ziel > Math.min(...werte) * 0.6 && v.ziel < Math.max(...werte) * 1.4;
+  const s = stufen(v.linie, v.linie[0].am, today(), mitZiel ? [v.ziel] : []);
+  const text = `Bester Preis von ${day(v.linie[0].am)} bis heute, zwischen ${eur(Math.min(...werte))} und ${eur(Math.max(...werte))}`;
+  return `<div class="verlauf"><div class="achse"><span>${eur(s.hi)}</span><span>${eur(s.lo)}</span></div>
+    <div class="flaeche" role="img" aria-label="${esc(text)}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      ${mitZiel ? `<line class="ziel" x1="0" x2="100" y1="${s.y(v.ziel)}" y2="${s.y(v.ziel)}"/>` : ""}<path d="${s.pfad}"/></svg>
+      ${mitZiel ? `<span class="zieltext${s.y(v.ziel) < 50 ? " unten" : ""}" style="top:${s.y(v.ziel)}%">Ziel</span>` : ""}<i style="top:${s.teile.at(-1).y}%"></i>
+      ${s.teile.map((p) => `<b style="left:${p.x}%;width:${Math.max(0.5, p.x2 - p.x)}%" data-tip="${esc(`${p.offen ? "≈ " : ""}${eur(p.gesamt)} bei ${p.shop}\n${p.ende ? `${day(p.am)} bis ${day(p.ende)}` : `seit ${day(p.am)}`}`)}"></b>`).join("")}</div>
+    <div class="zeit"><span>${esc(day(v.linie[0].am))}</span><span>heute</span></div></div>`;
+}
+function kennzahlen(v) {
+  const z = (name, p, extra = "") => p ? `<div><span class="muted">${name}</span><b>${p.offen ? "≈ " : ""}${eur(p.gesamt)}</b><span class="sub">${esc(p.shop)} · ${esc(day(p.am))}${extra}</span></div>` : "";
+  const seit_ = seitText(v);
+  return v.start ? `<div class="zahlen">${z("Bei Aufnahme", v.start, seit_ ? ` · seitdem ${seit_}` : "")}
+    ${v.tief90 ? z(`Tief der letzten ${S.stand.tief_tage} Tage`, v.tief90) : ""}
+    ${v.tief != null && (!v.tief90 || v.tief < v.tief90.gesamt) ? `<div><span class="muted">Tief insgesamt</span><b>${eur(v.tief)}</b><span class="sub">${esc(day(v.tief_am))}</span></div>` : ""}</div>` : "";
+}
+
 let preisEdit = null;      // Nummer des Preises, der gerade im Formular steht
 
 async function detailZeichnen(id) {
@@ -43,7 +64,8 @@ async function detailZeichnen(id) {
 
     <div class="card"><div class="row"><h3 style="margin:0">Preise</h3><span class="grow"></span>${v.links.length ? `<button class="small" data-act="jetztpruefen" data-id="${v.id}" data-tip="Alle Links dieses Vorhabens nach vorn in die Warteschlange. Ein ruhender Shop wartet trotzdem.">Jetzt abrufen</button>` : ""}</div>
       ${aktuell ? `<div class="scroll"><table><thead><tr><th>Shop</th><th class="r">Gesamt</th><th class="r hide-s">Preis</th><th class="r hide-s">Versand</th><th class="r">Stand</th><th></th></tr></thead><tbody>${aktuell}</tbody></table></div>
-        <p class="hint">Je Shop zählt der jüngste Preis, Neuware vor Gebrauchtem. ${v.ziel != null ? `Ziel ${eur(v.ziel)}${v.abstand != null ? (v.ziel_erreicht ? ` · <span class="goal-ok">✓ erreicht</span>` : v.abstand > 0 ? ` · <span class="over">+${eur(v.abstand)} darüber</span>` : " · ohne Versand erreicht") : ""}` : "Kein Zielpreis."}${v.tief != null ? ` · Tief bisher ${eur(v.tief)}` : ""}</p>`
+        <p class="hint">Je Shop zählt der jüngste Preis, Neuware vor Gebrauchtem. ${v.ziel != null ? `Ziel ${eur(v.ziel)}${v.abstand != null ? (v.ziel_erreicht ? ` · <span class="goal-ok">✓ erreicht</span>` : v.abstand > 0 ? ` · <span class="over">+${eur(v.abstand)} darüber</span>` : " · ohne Versand erreicht") : ""}` : "Kein Zielpreis."}${v.klingelt ? ` <button class="small" data-act="wecker" data-id="${v.id}" data-tip="${esc(WECKER_TIP)}">🔔 Gesehen</button>` : v.wecker != null && v.ziel_erreicht ? ` <span class="muted" data-tip="${esc(WECKER_TIP)}">(Preiswecker abgehakt)</span>` : ""}</p>
+        ${kennzahlen(v)}${grosseLinie(v)}`
         : `<p class="hint">Noch kein Preis. Unten eintragen, oder auf der Shopseite das Lesezeichen „Seite lesen“ nutzen (siehe Einlesen).</p>`}
       <form data-form="preis" class="form${pe ? " edit" : ""}" style="margin-top:10px">
         ${pe ? `<b class="wide">Preis vom ${esc(day(pe.am))} bei ${esc(pe.shop)} bearbeiten</b>` : ""}
@@ -74,6 +96,8 @@ async function detailZeichnen(id) {
         <label>Tags<input name="tags" value="${esc(v.tags.join(", "))}" placeholder="mit Komma, z. B. Umzug, Bad" maxlength="800"></label>
         <label>Menge<input name="menge" type="number" min="1" max="9999" value="${v.menge}"></label>
         <label>Zielpreis<input name="ziel" inputmode="decimal" value="${eurIn(v.ziel)}" placeholder="leer = keiner" data-tip="Ab diesem Gesamtpreis (inkl. Versand) würdest du kaufen"></label>
+        <label>Schätzpreis<input name="schaetz" inputmode="decimal" value="${eurIn(v.schaetz)}" placeholder="leer = keiner" data-tip="Was es je Stück etwa kostet. Zählt in der Summe, solange noch kein Preis erfasst ist"></label>
+        <label>Kaufmonat<select name="kaufmonat"><option value="">–</option>${monatOptionen(v.kaufmonat).map((m) => `<option value="${m}"${m === v.kaufmonat ? " selected" : ""}>${esc(monat(m))}</option>`).join("")}</select></label>
         <label>Wiedervorlage<input name="wieder" type="date" value="${esc(v.wieder || "")}" data-tip="An diesem Tag erscheint das Vorhaben als „fällig“"></label>
         <label>Bezahlt<input name="bezahlt" inputmode="decimal" value="${eurIn(v.bezahlt)}" placeholder="nach dem Kauf"></label>
         <label>Gekauft am<input name="gekauft_am" type="date" value="${esc(v.gekauft_am || "")}"></label>
@@ -109,7 +133,7 @@ async function angabenSpeichern(id) {
   const f = Object.fromEntries(new FormData(form));
   try {
     const r = await api("/api/vorhaben/speichern", {id, titel: f.titel, status: f.status, prio: +f.prio, kategorie: f.kategorie, menge: +f.menge || 1,
-      ziel: f.ziel, wieder: f.wieder || null, bezahlt: f.bezahlt, gekauft_am: f.gekauft_am || null, notiz: f.notiz, tags: f.tags});
+      ziel: f.ziel, schaetz: f.schaetz, kaufmonat: f.kaufmonat || null, wieder: f.wieder || null, bezahlt: f.bezahlt, gekauft_am: f.gekauft_am || null, notiz: f.notiz, tags: f.tags});
     await laden();
     hinweis("Gespeichert", "ok", 3500, r.zurueck);
     detailZeichnen(id);

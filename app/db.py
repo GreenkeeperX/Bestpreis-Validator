@@ -97,6 +97,9 @@ COLUMNS = (
     ("vorhaben", "angesehen", "TEXT"),                     # zuletzt geöffnet, für „Zu prüfen“ (0.4)
     ("preis", "zustand", "TEXT NOT NULL DEFAULT 'neu'"),   # neu, gebraucht, bware (0.4)
     ("link", "zustand", "TEXT NOT NULL DEFAULT 'neu'"),    # gilt für automatisch abgerufene Preise des Links (0.4)
+    ("vorhaben", "wecker", "INTEGER"),                     # Gesamtpreis, zu dem der Preiswecker abgehakt wurde (0.5)
+    ("vorhaben", "kaufmonat", "TEXT"),                     # geplant, JJJJ-MM (0.5)
+    ("vorhaben", "schaetz", "INTEGER"),                    # Schätzpreis je Stück, solange kein Preis da ist (0.5)
 )
 
 

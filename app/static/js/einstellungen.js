@@ -26,6 +26,8 @@ function legendeHtml() {
     <dt><span>≈ 129,99 €</span></dt><dd>Versand unbekannt: Gesamtpreis ist unsicher.</dd>
     <dt><span class="old">129,99 €</span></dt><dd>Violett: älter als ${S.stand.veraltet_tage} Tage, prüfen. Auch: Eingang, fällige Wiedervorlage, lange nicht angesehen.</dd>
     <dt><span class="goal-ok">✓ erreicht</span></dt><dd>Grün: bester Preis liegt beim oder unter deinem Zielpreis.</dd>
+    <dt><span class="chip go">🔔 Ziel erreicht</span></dt><dd>Preiswecker: meldet sich, bis du ihn abhakst; danach erst wieder, wenn der Preis noch weiter fällt oder zwischendurch über dem Ziel lag.</dd>
+    <dt><span class="deal">−12 %</span> <span class="over">+5 %</span></dt><dd>Bester Preis gegenüber dem Preis bei Aufnahme: blau günstiger, rot teurer.</dd>
     <dt><span class="over">+12,00 €</span></dt><dd>Rot: so viel liegt der beste Preis über dem Ziel. Auch Fehler.</dd>
     <dt><span class="muted">⟳</span> <span class="unk">nicht lieferbar</span></dt><dd>Automatisch abgerufener Preis; ein Shop, der „nicht lieferbar“ meldet, zählt nicht als bester Preis.</dd>
     <dt><span class="chip w">Vorschlag</span></dt><dd>Der Abruf hat einen Preis gefunden, war sich aber nicht sicher. In den Einzelheiten übernehmen oder verwerfen.</dd>

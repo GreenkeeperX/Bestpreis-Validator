@@ -64,6 +64,18 @@ document.addEventListener("click", async (e) => {
     schliessen();
     filterSetzen({tag: listState(S.view).tag === b.dataset.v ? "" : b.dataset.v});
   }
+  else if (act === "zuziel") { listState("eingang").sub = "ziel"; }
+  else if (act === "wecker") {
+    try { const r = await api("/api/vorhaben/wecker", {id}); await laden(); hinweis("Preiswecker abgehakt", "ok", 3500, r.zurueck); zeichnen(); } catch (err) { fehler("Preiswecker")(err); }
+  }
+  else if (act === "kaufmonat") {
+    try {
+      const r = await api("/api/vorhaben/speichern", {id, kaufmonat: b.dataset.v || null});
+      await laden();
+      hinweis(b.dataset.v ? `Geplant für ${monat(b.dataset.v)}` : "Kaufmonat gelöscht", "ok", 3500, r.zurueck);
+      zeichnen();
+    } catch (err) { fehler("Kaufmonat")(err); }
+  }
   else if (act === "zufaellig") { listState("eingang").sub = "faellig"; }
   else if (act === "gesehen") { await gesehen(id); zeichnen(); }
   else if (act === "wieder") {
@@ -159,7 +171,7 @@ document.addEventListener("keydown", (e) => {
 });
 function sortieren(k) {
   const st = listState(S.view);
-  if (st.sort === k) st.dir = -st.dir; else { st.sort = k; st.dir = ["preis", "ziel", "abstand", "wieder", "prio", "titel", "kategorie", "status"].includes(k) ? 1 : -1; }
+  if (st.sort === k) st.dir = -st.dir; else { st.sort = k; st.dir = ["preis", "verlauf", "ziel", "abstand", "wieder", "kaufmonat", "prio", "titel", "kategorie", "status"].includes(k) ? 1 : -1; }
   saveState(S.view);
   listeZeichnen(S.view);
 }
@@ -176,7 +188,7 @@ document.addEventListener("change", (e) => {
   const t = e.target, f = t.dataset.f;
   if (f && f !== "q") {
     const st = listState(S.view);
-    st[f] = f === "prio" ? +t.value : f === "gruppen" || f === "zielok" ? t.checked : t.value;
+    st[f] = f === "prio" ? +t.value : f === "zielok" ? t.checked : t.value;
     saveState(S.view);
     listeZeichnen(S.view);
   } else if (t.dataset.sel) {
@@ -186,7 +198,7 @@ document.addEventListener("change", (e) => {
     $$("input[data-sel]", t.closest("table")).forEach((c) => { c.checked = t.checked; t.checked ? SEL.add(+c.dataset.sel) : SEL.delete(+c.dataset.sel); });
     bulkZeichnen(S.view);
   } else if (t.dataset.bulk) {
-    if (t.value) sammel(t.dataset.bulk, t.dataset.bulk === "prio" ? +t.value : t.value);
+    if (t.value) sammel(t.dataset.bulk, t.dataset.bulk === "prio" ? +t.value : t.value === "-" ? null : t.value);
   } else if (t.matches("[data-pruef]")) {
     api("/api/einstellung/pruefen", {tage: +t.value}).then(laden).then(zeichnen).catch(fehler("Frist"));
   } else if (t.matches("[data-einall]")) {
@@ -238,6 +250,21 @@ document.addEventListener("drop", (e) => {
 });
 
 window.addEventListener("hashchange", route);
+
+/* Offene Seite: alle zehn Minuten und beim Zurückkehren neu laden, damit der Preiswecker ohne Klick erscheint.
+   Neu gezeichnet wird nur eine Liste, in der gerade niemand etwas eintippt oder auswählt. */
+async function auffrischen() {
+  if (document.hidden || !S.stand || Date.now() - S.geladen < 5 * 6e4) return;
+  const vorher = new Set(S.stand.vorhaben.filter((v) => v.klingelt).map((v) => v.id));
+  try { await laden(); } catch (e) { return; }               // Server kurz weg: beim nächsten Mal
+  const neu = S.stand.vorhaben.filter((v) => v.klingelt && !vorher.has(v.id));
+  if (neu.length) hinweis(`🔔 Ziel erreicht: ${neu.slice(0, 3).map((v) => `${v.titel.slice(0, 60)} (${eur(v.bester.gesamt)})`).join(", ")}${neu.length > 3 ? ` und ${neu.length - 3} weitere` : ""}`, "ok", 12000);
+  const tippt = document.activeElement && document.activeElement.matches("input, select, textarea");
+  const entwurf = $('[data-form="schnell"] input');
+  if (["liste", "eingang", "archiv"].includes(S.view) && !tippt && !SEL.size && !(entwurf && entwurf.value)) listeZeichnen(S.view);
+}
+document.addEventListener("visibilitychange", auffrischen);
+setInterval(auffrischen, 10 * 6e4);
 themeZeichnen();
 api("/api/anmeldung")
   .then((st) => (st.angemeldet ? laden().then(route) : anmeldungZeichnen(st)))

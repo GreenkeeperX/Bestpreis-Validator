@@ -25,6 +25,8 @@ in Commits und Pull Requests.
   und werden nie golden. Je Shop zählt der jüngste Preis je Zustand.
 - **28.12.2026: Wiederherstellen setzt nur die eigenen Daten zurück.** Passwort, angemeldete Geräte und Ruhezeiten der
   Shops bleiben die heutigen, sonst gälte ein altes Passwort wieder oder ein ruhender Shop würde zu früh abgerufen.
+- **28.12.2026: Der Preiswecker bleibt an, bis er abgehakt ist.** Danach meldet er sich erst wieder, wenn der Preis noch
+  weiter fällt oder zwischendurch über dem Ziel lag, sonst käme derselbe Hinweis nach jedem Abruf.
 - **Gestrichen (02.12.2026):** eigene Skala für Kaufabsicht (Priorität und Status reichen), Recherchestatus,
   Monatsbudget, Wunsch-/Sofortkauf-/Höchstpreis, Netzdiagramme, getrennte Datenpakete (eine Sicherung reicht),
   Dateirechte- und Strukturprüfungen, Importjournal mit Wiederaufnahme, Seitenweise Anzeige, Messungen bis
@@ -52,10 +54,12 @@ Offen:
 
 ## 0.5: Preise auswerten und kaufen
 
-- Preiswecker: Hinweis in der Oberfläche, wenn ein Preis das Ziel erreicht; Benachrichtigung nach außen optional.
+Seit 0.5.0: Preiswecker in der Oberfläche, Preis bei Aufnahme, Tief der letzten 90 Tage, Verlaufslinie, Kaufmonat und
+Schätzpreis.
+
+Offen:
+- Benachrichtigung des Preisweckers nach außen (optional; der Dienst ist noch zu wählen).
 - Alternativen je Vorhaben mit eigenen Preisen; das Vorhaben zählt einmal.
-- Preis bei Aufnahme, Tief der letzten 90 Tage, kleine Verlaufslinie.
-- Geplanter Kaufmonat und Schätzpreis.
 - Mehrere Käufe je Vorhaben, Restmenge, Cashback als Betrag.
 
 ## Ideen

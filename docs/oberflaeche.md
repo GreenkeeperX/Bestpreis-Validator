@@ -7,14 +7,20 @@ Jede Farbe hat genau eine Bedeutung. Wer eine neue Stelle einfärbt, nimmt die p
 | Klasse | Farbe | Bedeutung |
 |---|---|---|
 | `.best` | Gold | belegter bester Preis (jüngster je Shop, günstigster mit bekanntem Versand, nur Neuware); sonst nirgends |
+| `.deal` | Blau | günstiger als bei der Aufnahme |
 | `.goal-ok` | Grün | Ziel erreicht, etwas ist in Ordnung |
-| `.over` | Rot | über dem Ziel, Fehler |
-| `.old` | Violett | prüfen: veralteter Preis, Eingang, fällige Wiedervorlage, lange nicht angesehen |
+| `.over` | Rot | über dem Ziel, teurer als bei der Aufnahme, Fehler |
+| `.old` | Violett | prüfen: veralteter Preis, Eingang, fällige Wiedervorlage, vergangener Kaufmonat, lange nicht angesehen |
 | `.unk` | Grau | unbekannt oder nicht vorhanden |
 
 Gold gibt es nie für einen Preis mit unbekanntem Versand (dann „≈“), einen veralteten Preis, Gebrauchtes oder B-Ware.
 
 Das dunkle Blaugrau der Kopfleiste (`--kopf`) ist Rahmen und keine Signalfarbe; es steht nur dort und am aktiven Reiter.
+
+## Verlaufslinie
+
+Eine Reihe, deshalb neutrale Tinte und keine Legende; nur die gestrichelte Ziellinie ist grün. Stufen statt Schrägen, weil
+ein Preis gilt, bis der nächste kommt. Die Werte stehen als Tabelle im „Verlauf“. Ohne Änderung gibt es keine Linie.
 
 ## Tabellen
 

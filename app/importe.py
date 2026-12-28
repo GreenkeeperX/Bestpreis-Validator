@@ -347,6 +347,7 @@ def uebernehmen(body):
                     if item.get("preis") is not None:
                         vorhaben._add_price(con, vid, {"shop": item["shop"], "betrag": item["preis"], "versand": item.get("versand"), "url": item.get("url", "")})
                     ergebnis["neu"] += 1
+                vorhaben.wecker_abgleichen(con)
             except BaseException:
                 con.execute("ROLLBACK")
                 raise
