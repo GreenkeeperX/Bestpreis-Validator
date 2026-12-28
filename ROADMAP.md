@@ -29,8 +29,8 @@ in Commits und Pull Requests.
   weiter fällt oder zwischendurch über dem Ziel lag, sonst käme derselbe Hinweis nach jedem Abruf.
 - **28.12.2026: Ein Teilkauf bleibt ein Teilkauf.** Der Status „Gekauft“ schließt ein Vorhaben ab, ohne die fehlende Menge
   als gekauft einzutragen. Nur wenn es noch gar keinen Kauf gibt, entsteht einer über die ganze Menge.
-- **28.12.2026: Keine automatische Suche bei Geizhals.** Die robots.txt schließt die Suche (`/?fs=`) für alle Programme aus,
-  Produktseiten nicht. Gesucht wird deshalb per Klick im eigenen Browser, auch nach EAN.
+- **28.12.2026: Keine automatische Suche bei Geizhals und Idealo.** Beide schließen die Suche in der robots.txt für alle
+  Programme aus, Produktseiten nicht. Gesucht wird deshalb per Klick im eigenen Browser, auch nach EAN.
 - **28.12.2026: Ein Preisvergleich liefert einen Preis, nicht einen je Händler.** Es zählt das günstigste Angebot mit
   bekanntem Versand; die übrigen stehen beim Link. Sonst blieben Preise von Händlern stehen, die längst nicht mehr
   gelistet sind.
@@ -47,6 +47,7 @@ in Commits und Pull Requests.
 
 ## 0.3: Automatischer Abruf
 
+Seit 0.5.3: Angebotsliste von Idealo.
 Seit 0.5.2: Angebotsliste von Geizhals, Versandregel je Shop, Trefferquote und Protokoll, Suche nach EAN per Klick.
 Seit 0.3.0: Leserkette (JSON-LD, Microdata, Meta, Muster) mit Entscheidung „eindeutig oder Vorschlag“, Warteschlange
 mit Abstand je Shop, Ruhezeit bei 403/429/Prüfseite und Fehlerstufen, Quellenstatus, Verbindungstest, Abruf nur ins
@@ -54,9 +55,8 @@ mit Abstand je Shop, Ruhezeit bei 403/429/Prüfseite und Fehlerstufen, Quellenst
 [docs/fremdprojekte.md](docs/fremdprojekte.md).
 
 Offen:
-- Verbindungstest auf dem Heimserver gegen echte Seiten von Geizhals, Idealo und den eigenen Shops. Der Leser für Geizhals
-  folgt dem Aufbau der echten Seite; ob der Server sie abrufen darf, zeigt erst der Test.
-- Leser für die Angebotsliste von Idealo. Der Aufbau der Seite ist noch nicht angesehen; bis dahin gilt der „ab“-Preis.
+- Verbindungstest auf dem Heimserver gegen echte Seiten von Geizhals, Idealo und den eigenen Shops. Die Leser für Geizhals
+  und Idealo folgen dem Aufbau der echten Seiten; ob der Server sie abrufen darf, zeigt erst der Test.
 
 ## 0.5: Preise auswerten und kaufen
 

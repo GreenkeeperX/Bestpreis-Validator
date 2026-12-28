@@ -4,7 +4,7 @@ Mehrere Leser schauen unabhängig auf die Seite und geben Kandidaten mit ihrer M
   jsonld     schema.org-Daten im <script type="application/ld+json"> (die meisten Shops liefern sie für Suchmaschinen)
   microdata  itemprop="price" im HTML
   meta       <meta property="product:price:amount">, og:price:amount und Verwandte
-  vergleich  die Angebotsliste einer Geizhals-Produktseite: Händler, Preis, Versand (nur dort, geht allen vor)
+  vergleich  die Angebotsliste einer Produktseite bei Geizhals oder Idealo: Händler, Preis, Versand (geht allen vor)
   muster     Elemente mit „price“/„preis“ in Klasse oder id und einem Betrag mit €; nur ein Hinweis, nie allein belegt
 Danach entscheidet `entscheiden`, ob ein Preis eindeutig ist. Unklare Fälle gehen zur Prüfung an den Menschen;
 geraten wird nicht. Ideen dazu aus price-tracker-bot, PriceStalker, tet0r/price-tracker und changedetection.io
@@ -284,23 +284,26 @@ def _gleiche_seite(a, b, mit_query=False):
     return bool(a and b) and norm(a) == norm(b)
 
 
-# ------------------------------------------------------------------ Geizhals
+# ------------------------------------------------------------------ Angebotslisten: Geizhals und Idealo
 
 _GH_HOST = re.compile(r"^geizhals\.(de|at|eu)$")
 _GH_ARTIKEL = re.compile(r"-a(\d+)\.html$")
-_GH_GTIN = re.compile(r"\bgtin:\s*['\"](\d{8,14})['\"]")
+_ID_HOST = re.compile(r"^idealo\.(de|at)$")
+_ID_ARTIKEL = re.compile(r"/OffersOfProduct/(\d+)")
+_GTIN = re.compile(r"""["']?\bgtin["']?\s*:\s*["'](\d{8,14})["']""")
 _GH_BETRAG = r"€\s*(\d[\d.]*(?:,\d{1,2}|,-{1,2})?)"
 _GH_FREI_AB = re.compile(rf"(?i)^gratisversand ab {_GH_BETRAG} warenwert(.*)")
 _GH_KOSTEN = re.compile(rf"(\bab )?{_GH_BETRAG}(?: \({_GH_BETRAG} ab {_GH_BETRAG} Warenwert\))?")
 _GH_NEBENBEI = re.compile(r"(?i)^(express|abholung|liefer|gratis|finanz|raten|nachnahme|spedition)")
-_GH_GEBRAUCHT = re.compile(r"(?i)\b(gebraucht\w*|b-ware|refurbished|generalüberholt\w*|renewed)\b")
+_GEBRAUCHT = re.compile(r"(?i)\b(gebraucht\w*|b-ware|refurbished|generalüberholt\w*|renewed)\b")
 MAX_ANGEBOTE = 30
 
 
-class _Geizhals(HTMLParser):
-    """Die Angebote <div class="offer" id="offer-index-…"> mit Preis, Händler, Versandtext und Beschreibung.
-    Aufbau an echten Seiten angesehen am 28.12.2026."""
-    FELDER = {"gh_price": "preis", "offer__delivery-payment": "versand", "offer__details": "text"}
+class _Angebote(HTMLParser):
+    """Sammelt je Angebot Händler, Preis, Versandtext und Beschreibung. Unterklassen sagen, woran ein Angebot und seine
+    Felder zu erkennen sind. Aufbau an echten Seiten angesehen am 28.12.2026."""
+    FELDER = {}                    # Klasse -> Feld
+    SHOP = ""                      # Attribut mit dem Namen des Händlers
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -311,12 +314,13 @@ class _Geizhals(HTMLParser):
         a = {k: (v or "") for k, v in attrs}
         klassen = a.get("class", "").split()
         if not self._stack:
-            if tag == "div" and "offer" in klassen and a.get("id", "").startswith("offer-index"):
-                self.angebote.append({"shop": "", "preis": "", "versand": "", "text": "", "klassen": klassen})
+            if self.beginn(tag, klassen, a):
+                self.angebote.append({"shop": "", "preis": "", "versand": "", "text": "", "markt": "", "klassen": set(klassen)})
                 self._stack.append((tag, None))
             return
         o = self.angebote[-1]
-        o["shop"] = o["shop"] or a.get("data-merchant-name", "").strip()
+        o["shop"] = o["shop"] or a.get(self.SHOP, "").strip()
+        o["klassen"].update(klassen)
         if tag == "br":
             o["versand"] += "\n"
         if tag not in VOID:
@@ -331,7 +335,24 @@ class _Geizhals(HTMLParser):
     def handle_data(self, data):
         feld = next((f for _, f in reversed(self._stack) if f), None)
         if feld:
-            self.angebote[-1][feld] += re.sub(r"\s+", " ", data)
+            self.angebote[-1][feld] += re.sub(r"\s+", " ", data.replace("\u00ad", ""))
+
+
+class _Geizhals(_Angebote):
+    FELDER = {"gh_price": "preis", "offer__delivery-payment": "versand", "offer__details": "text"}
+    SHOP = "data-merchant-name"
+
+    def beginn(self, tag, klassen, a):
+        return tag == "div" and "offer" in klassen and a.get("id", "").startswith("offer-index")
+
+
+class _Idealo(_Angebote):
+    FELDER = {"productOffers-listItemOfferPrice": "preis", "productOffers-listItemOfferShippingDetails": "versand",
+              "productOffers-listItemTitleInner": "text", "productOffers-listItemOfferShopV2MarketPlaceMerchantName": "markt"}
+    SHOP = "data-shop-name"
+
+    def beginn(self, tag, klassen, a):
+        return tag == "li" and "productOffers-listItem" in klassen
 
 
 def geizhals_versand(text, betrag):
@@ -354,9 +375,23 @@ def geizhals_versand(text, betrag):
     return min(kosten, default=None)
 
 
-def geizhals_angebote(html):
-    """Neuware-Angebote einer Produktseite, das günstigste zuerst; ohne bekannten Versand hinten (wie beim besten Preis)."""
-    p = _Geizhals()
+def _geizhals_angebot(o, betrag):
+    # „unavailable“ heißt bei Geizhals nur „längere Lieferzeit“: bestellbar, aber nicht als lieferbar belegt
+    return o["shop"], geizhals_versand(o["versand"], betrag), True if {"offer--available", "offer--shortly"} & o["klassen"] else None
+
+
+def _idealo_angebot(o, betrag):
+    """Idealo nennt den Gesamtpreis („12,99 € inkl. Versand“), der Versand ist die Differenz."""
+    gesamt = _text_betrag(o["versand"]) if "inkl. Versand" in o["versand"] else None
+    shop, markt = o["shop"].split(" - Shop aus ")[0], o["markt"].strip()
+    lieferbar = False if "delivery--out" in o["klassen"] else True if {"delivery--short", "delivery--medium"} & o["klassen"] else None
+    return f"{shop} ({markt})" if markt else shop, gesamt - betrag if gesamt and gesamt >= betrag else None, lieferbar
+
+
+def _angebote(html, leser, deuten):
+    """Neuware-Angebote einer Produktseite, das günstigste zuerst (wie beim besten Preis): ohne bekannten Versand weiter
+    hinten, „nicht lieferbar“ ganz hinten. Idealo zeigt nur die ersten rund 20 Angebote, nach Preis ohne Versand sortiert."""
+    p = leser()
     try:
         p.feed(html[:MAX_SEITE])
         p.close()
@@ -365,22 +400,22 @@ def geizhals_angebote(html):
     out = []
     for o in p.angebote:
         betrag = _text_betrag(o["preis"])
-        if not betrag or not o["shop"] or _GH_GEBRAUCHT.search(o["text"]):
+        if not betrag or not o["shop"] or _GEBRAUCHT.search(o["text"]):
             continue
         try:
-            versand = geizhals_versand(o["versand"], betrag)
-        except ValueError:
-            versand = None
-        # „unavailable“ heißt bei Geizhals nur „längere Lieferzeit“: bestellbar, aber nicht als lieferbar belegt
-        lieferbar = True if {"offer--available", "offer--shortly"} & set(o["klassen"]) else None
-        out.append({"shop": o["shop"][:80], "betrag": betrag, "versand": versand, "lieferbar": lieferbar})
-    return sorted(out, key=lambda o: (o["versand"] is None, o["betrag"] + (o["versand"] or 0)))[:MAX_ANGEBOTE]
+            shop, versand, lieferbar = deuten(o, betrag)
+        except ValueError:                         # unerwarteter Versandtext: Versand unbekannt
+            shop, versand, lieferbar = o["shop"], None, None
+        out.append({"shop": shop[:80], "betrag": betrag, "versand": versand, "lieferbar": lieferbar})
+    return sorted(out, key=lambda o: (o["lieferbar"] is False, o["versand"] is None, o["betrag"] + (o["versand"] or 0)))[:MAX_ANGEBOTE]
 
 
 def artikelnummer(url):
-    """Geizhals: die Nummer am Ende der Adresse. Der Name davor kann sich ändern, das Produkt bleibt."""
-    m = _GH_ARTIKEL.search(urllib.parse.urlsplit(url or "").path) if _GH_HOST.match(links.hauptdomain(url or "")) else None
-    return m and m.group(1)
+    """Nummer des Produkts in der Adresse bei Geizhals und Idealo. Der Name darin kann sich ändern, das Produkt bleibt."""
+    host = links.hauptdomain(url) if url else ""
+    muster = _GH_ARTIKEL if _GH_HOST.match(host) else _ID_ARTIKEL if _ID_HOST.match(host) else None
+    m = muster and muster.search(urllib.parse.urlsplit(url).path)
+    return m.group(1) if m else None
 
 
 # ------------------------------------------------------------------ Hauptfunktion
@@ -470,7 +505,9 @@ def lesen(html, url=""):
 
     host = links.hauptdomain(url) if url else ""
     if _GH_HOST.match(host):
-        _geizhals_ergaenzen(out, html or "", url)
+        _liste_ergaenzen(out, html or "", _Geizhals, _geizhals_angebot, varianten=not artikelnummer(url))
+    elif _ID_HOST.match(host) and artikelnummer(url):
+        _liste_ergaenzen(out, html or "", _Idealo, _idealo_angebot, varianten=_varianten(p.ld) > 1)
     if links.vergleichsseite(host):               # auch ohne Angebotsliste ist es ein „ab“-Preis, kein Shoppreis
         for k in out["kandidaten"]:
             if k["art"] == "preis":
@@ -495,14 +532,28 @@ def _ld_typen(raw):
         return {"unlesbar"}
 
 
-def _geizhals_ergaenzen(out, html, url):
-    if not artikelnummer(url):
-        if out["kandidaten"]:
-            out["unsicher"] = "Seite mit mehreren Varianten; besser die Adresse einer Variante nehmen"
+def _varianten(blobs):
+    """Wie viele Varianten eine ProductGroup im JSON-LD nennt (Idealo: Sammelseite für alle Farben und Größen)."""
+    anzahl = 0
+    for raw in blobs:
+        try:
+            for n in _knoten(json.loads(raw.strip().rstrip(";"), strict=False)):
+                if "productgroup" in _typ(n):
+                    anzahl = max(anzahl, len(_als_liste(n.get("hasVariant"))))
+        except ValueError:
+            continue
+    return anzahl
+
+
+def _liste_ergaenzen(out, html, leser, deuten, varianten):
+    """Angebotsliste einer Vergleichsseite auswerten. Auf Sammelseiten gehören die Angebote zu verschiedenen Varianten:
+    dort zählt sie nicht, und ein „ab“-Preis wird höchstens ein Vorschlag."""
+    if varianten:
+        out["unsicher"], out["ean"] = "Seite mit mehreren Varianten; besser die Adresse einer Variante nehmen", ""
         return
-    m = _GH_GTIN.search(html)
-    out["ean"] = out["ean"] or (_ean({"gtin": m.group(1)}) if m else "")
-    out["angebote"] = geizhals_angebote(html)
+    gtins = set(_GTIN.findall(html))
+    out["ean"] = out["ean"] or (_ean({"gtin": gtins.pop()}) if len(gtins) == 1 else "")
+    out["angebote"] = _angebote(html, leser, deuten)
     if not out["angebote"]:
         out["hinweise"].append("keine Angebotsliste gefunden")
         return
@@ -525,6 +576,8 @@ def entscheiden(ergebnis, bevorzugt=None, zuletzt=None):
     eur = [k for k in ergebnis["kandidaten"] if k["waehrung"] == "EUR"]
     if not eur:
         fremd = {k["waehrung"] for k in ergebnis["kandidaten"]}
+        if ergebnis.get("unsicher"):
+            return "nichts", None, ergebnis["unsicher"]
         if fremd:
             return "nichts", None, f"nur Preise in {', '.join(sorted(fremd))}"
         if any(h.endswith("nicht eindeutig") for h in ergebnis["hinweise"]):

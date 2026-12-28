@@ -16,7 +16,7 @@ function angeboteListe(l) {
   if (!l.p_angebote.length) return "";
   const n = l.p_angebote.length;
   return `<details class="grp angebote"><summary>${n} ${n === 1 ? "Angebot" : "Angebote"}</summary><div class="scroll"><table><thead><tr><th>Händler</th><th class="r">Gesamt</th><th class="r">Preis</th><th class="r">Versand</th></tr></thead><tbody>
-    ${l.p_angebote.map((a) => `<tr><td>${esc(a.shop)}</td><td class="r">${a.versand == null ? "≈ " : ""}${eur(a.betrag + (a.versand || 0))}</td><td class="r">${eur(a.betrag)}</td><td class="r">${a.versand == null ? `<span class="unk" data-tip="Versand unbekannt">?</span>` : eur(a.versand)}</td></tr>`).join("")}</tbody></table></div></details>`;
+    ${l.p_angebote.map((a) => `<tr><td>${esc(a.shop)}${a.lieferbar === false ? ` <span class="unk">nicht lieferbar</span>` : ""}</td><td class="r">${a.versand == null ? "≈ " : ""}${eur(a.betrag + (a.versand || 0))}</td><td class="r">${eur(a.betrag)}</td><td class="r">${a.versand == null ? `<span class="unk" data-tip="Versand unbekannt">?</span>` : eur(a.versand)}</td></tr>`).join("")}</tbody></table></div></details>`;
 }
 
 const altOptionen = (v, akt) => `<option value="">Vorhaben selbst</option>${v.alternativen.map((a) => `<option value="${a.id}"${a.id === akt ? " selected" : ""}>${esc(a.name)}</option>`).join("")}`;
