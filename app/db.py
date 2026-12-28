@@ -131,6 +131,10 @@ SCHEMA = (
         konto TEXT NOT NULL REFERENCES konto(id) ON DELETE CASCADE,
         zuletzt TEXT NOT NULL,
         geraet TEXT NOT NULL DEFAULT '')""",
+    # Zu welchem Gesamtpreis ein erreichtes Ziel schon als Nachricht hinausging (0.7.0). Eigene Tabelle, damit „Rückgängig“ am Vorhaben gilt
+    """CREATE TABLE IF NOT EXISTS meldung (
+        vorhaben INTEGER PRIMARY KEY REFERENCES vorhaben(id) ON DELETE CASCADE,
+        gesamt INTEGER NOT NULL)""",
 )
 # Spalten, die später dazukommen: (Tabelle, Spalte, Typ). Alte Dateien bekommen sie beim Start
 COLUMNS = (
@@ -295,7 +299,7 @@ def wiederherstellen(name):
     """Eine Sicherung zurückspielen. Der jetzige Stand wird vorher gesichert; gibt den Namen dieser Sicherung zurück.
 
     Die Kopie wird neben der Datenbank fertig gemacht (prüfen, auf das heutige Schema bringen) und erst dann in einem
-    Schritt eingespielt: scheitert etwas, bleibt alles wie es war. Passwort, angemeldete Geräte, Gast-Modus, Konten und der
+    Schritt eingespielt: scheitert etwas, bleibt alles wie es war. Passwort, angemeldete Geräte, Gast-Modus, Konten, Benachrichtigungen und der
     Zustand der Quellen bleiben die heutigen. Sonst gälte ein altes Passwort wieder, oder ein ruhender Shop würde zu früh abgerufen."""
     if name not in {b["name"] for b in backups()}:
         raise LookupError("Sicherung nicht gefunden")
@@ -324,7 +328,7 @@ def wiederherstellen(name):
             jetzt, neu = connect(), connect(tmp)
             try:
                 neu.execute("BEGIN")
-                for tabelle, wo in (("einstellung", "WHERE schluessel IN ('passwort', 'gast_modus', 'gast_plaetze')"), ("sitzung", ""), ("quelle", ""),
+                for tabelle, wo in (("einstellung", "WHERE schluessel IN ('passwort', 'gast_modus', 'gast_plaetze') OR schluessel LIKE 'melde\\_%' ESCAPE '\\'"), ("sitzung", ""), ("quelle", ""),
                                      ("probe", ""), ("konto", ""), ("konto_geraet", "")):
                     neu.execute(f"DELETE FROM {tabelle} {wo}")
                     for r in jetzt.execute(f"SELECT * FROM {tabelle} {wo}").fetchall():

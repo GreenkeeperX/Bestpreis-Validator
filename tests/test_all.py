@@ -16,7 +16,7 @@ import zipfile
 _TMP = tempfile.mkdtemp(prefix="kaufzentrale-test-")
 os.environ["DATA_DIR"] = _TMP
 
-from app import abruf, anmeldung, betrieb, db, geld, importe, konten, lesen, links, server, vorhaben  # noqa: E402
+from app import abruf, anmeldung, betrieb, db, geld, importe, konten, lesen, links, melden, ntfy, server, vorhaben  # noqa: E402
 
 
 def tearDownModule():
@@ -1596,6 +1596,186 @@ class KontenTest(unittest.TestCase):
         self.assertEqual(self.req("/api/stand", cookie=self.chef, roh=True, If_None_Match=h["ETag"])[0], 200)
         # ohne Sitzung hilft auch die richtige Kennung nicht
         self.assertEqual(self.req("/api/stand", If_None_Match=h["ETag"])[0], 401)
+
+
+class NtfyTest(unittest.TestCase):
+    def test_eingaben(self):
+        self.assertEqual(ntfy.adresse(" https://ntfy.example/ "), "https://ntfy.example")
+        self.assertEqual(ntfy.adresse("http://server:8080"), "http://server:8080")
+        for bad in ("", "ntfy.example", "ftp://ntfy.example", "http://u:p@ntfy.example", "http://ntfy.example/?a=1", "http://x:99999", "http://a b"):
+            with self.assertRaises(ValueError, msg=bad):
+                ntfy.adresse(bad)
+        for bad in ("", "mit leer", "ä", "x" * 65, "a/b"):
+            with self.assertRaises(ValueError, msg=bad):
+                ntfy.kanal(bad)
+        with self.assertRaises(ValueError):
+            ntfy.token("abc")
+        self.assertLess(len(ntfy._kurz("ä" * 5000).encode()), 4096)
+
+    def test_senden(self):
+        gesehen, antwort = [], [200, {"event": "message", "id": "x"}, {}]
+
+        class H(server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                gesehen.append((self.path, dict(self.headers), json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+                self.send_response(antwort[0])
+                for k, v in antwort[2].items():
+                    self.send_header(k, v)
+                self.end_headers()
+                self.wfile.write(json.dumps(antwort[1]).encode())
+
+            def log_message(self, *a):
+                pass
+        srv = server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{srv.server_address[1]}"
+        try:
+            ntfy.senden(url, "k", "tk_x", "Größe", "Text €", klick="http://a.example/#v/1", zeichen=("bell",))
+            pfad, kopf, daten = gesehen[0]
+            self.assertEqual((pfad, kopf["Authorization"]), ("/", "Bearer tk_x"))
+            self.assertEqual((daten["topic"], daten["title"], daten["message"], daten["click"]), ("k", "Größe", "Text €", "http://a.example/#v/1"))
+            for code, body, mehr, wort in ((403, {}, {}, "Token"), (429, {}, {}, "bremst"), (500, {}, {}, "500"), (200, {"ok": 1}, {}, "kein ntfy"),
+                                           (302, {}, {"Location": url + "/fremd"}, "leitet weiter")):
+                antwort[:] = [code, body, mehr]
+                with self.assertRaisesRegex(ntfy.Fehler, wort):
+                    ntfy.senden(url, "k", "tk_x", "t", "x")
+            self.assertEqual({p for p, *_ in gesehen}, {"/"})                    # das Token folgt keiner Weiterleitung
+        finally:
+            srv.shutdown()
+            srv.server_close()
+        with self.assertRaisesRegex(ntfy.Fehler, "nicht erreichbar"):
+            ntfy.senden(url, "k", "", "t", "x")
+
+
+class MeldenTest(unittest.TestCase):
+    TAG = datetime.datetime(2026, 12, 28, 12)
+
+    def setUp(self):
+        self.tearDown()
+        self.raus, self.kaputt = [], False
+        ntfy.senden = self.senden
+        melden.einstellen({"an": True, "server": "http://ntfy.example", "kanal": "kauf", "token": "tk_geheim", "adresse": "http://kauf.example/",
+                           "woche": False, "stoerung": False})
+
+    def tearDown(self):
+        leeren()
+        con = db.connect()
+        con.execute("DELETE FROM einstellung")
+        con.close()
+        ntfy.senden = self.echt
+
+    echt = staticmethod(ntfy.senden)
+
+    def senden(self, server_, kanal, token, titel, text, klick="", **mehr):
+        if self.kaputt:
+            raise ntfy.Fehler("Server nicht erreichbar")
+        self.raus.append((titel, text, klick))
+
+    def treffer(self, titel="Lampe", betrag=9000, ziel=10000, quelle="abruf"):
+        vid = vorhaben.speichern({"titel": titel, "status": "aktiv", "ziel": ziel})["id"]
+        self.preis(vid, betrag, quelle)
+        return vid
+
+    def preis(self, vid, betrag, quelle="abruf"):
+        pid = vorhaben.preis_neu({"vorhaben": vid, "shop": "Shop", "betrag": betrag, "versand": 0})
+        con = db.connect()
+        con.execute("UPDATE preis SET quelle = ? WHERE vorhaben = ?", (quelle, vid))
+        con.close()
+        return pid
+
+    def runde(self, jetzt=None):
+        n = len(self.raus)
+        melden.runde(jetzt or self.TAG)
+        return self.raus[n:]
+
+    def test_zielpreis_einmal(self):
+        vid = self.treffer()
+        self.assertEqual(self.runde(), [("Zielpreis erreicht", "Lampe: 90,00 € bei Shop (Ziel 100,00 €)", f"http://kauf.example/#v/{vid}")])
+        self.assertEqual(self.runde(), [])
+        self.preis(vid, 8500)                                                    # noch billiger: wieder melden
+        self.assertEqual(len(self.runde()), 1)
+        self.preis(vid, 12000)                                                   # über dem Ziel: neu scharf
+        self.assertEqual(self.runde(), [])
+        self.preis(vid, 9500)
+        self.assertEqual(len(self.runde()), 1)
+
+    def test_mehrere_zusammen_und_ohne_inhalt(self):
+        for i in range(12):
+            self.treffer(f"Nr {i}")
+        (_, text, klick), = self.runde()
+        self.assertEqual((len(text.splitlines()), text.splitlines()[-1], klick), (11, "und 2 weitere", "http://kauf.example/#liste"))
+        melden.einstellen({"inhalt": False})
+        self.treffer("Geheim")
+        (_, text, _), = self.runde()
+        self.assertEqual(text, "Ein Vorhaben hat seinen Zielpreis erreicht.")
+
+    def test_was_nicht_gemeldet_wird(self):
+        self.treffer(quelle="")                                                  # von Hand eingetragen
+        self.treffer("Zu teuer", 11000)
+        vorhaben.wecker_abhaken({"id": self.treffer("Gesehen")})
+        self.assertEqual(self.runde(), [])
+
+    def test_nachts_still_und_ausfall(self):
+        self.treffer()
+        self.assertEqual(self.runde(datetime.datetime(2026, 12, 28, 23)) + self.runde(datetime.datetime(2026, 12, 28, 7, 59)), [])
+        self.kaputt = True
+        self.assertEqual(self.runde(), [])
+        self.assertIn("nicht erreichbar", melden.zeigen()["letzte"]["fehler"])
+        self.assertIn("letzte Benachrichtigung kam nicht an", betrieb.status()["hinweise"])
+        with self.assertRaises(ValueError):
+            melden.test({})
+        self.kaputt = False
+        self.assertEqual(len(self.runde()), 1)                                   # nachgeholt
+        self.assertIsNone(melden.zeigen()["letzte"]["fehler"])
+        melden.einstellen({"an": False})
+        self.treffer("Zweite")
+        self.assertEqual(self.runde(), [])
+
+    def test_rueckgaengig_bleibt_moeglich(self):
+        vid = self.treffer()
+        marke = vorhaben.speichern({"id": vid, "titel": "Neuer Name"})["zurueck"]
+        self.runde()
+        vorhaben.zurueck({"marke": marke})
+        self.assertEqual(vorhaben.eins(vid)["titel"], "Lampe")
+
+    def test_woche(self):
+        vorhaben.speichern({"titel": "Neu"})
+        melden.einstellen({"an": False})
+        melden.einstellen({"an": True, "woche": True})
+        jetzt = datetime.datetime.now().replace(hour=12)
+        self.assertEqual(self.runde(jetzt), [])                                  # nicht gleich beim Einschalten
+        (titel, text, _), = self.runde(jetzt + datetime.timedelta(days=7))
+        self.assertEqual((titel, text), ("Kaufzentrale: Wochenübersicht", "1 × neu im Eingang"))
+        self.assertEqual(self.runde(jetzt + datetime.timedelta(days=7)), [])
+
+    def test_stoerung_einmal(self):
+        melden.einstellen({"stoerung": True})
+        alt, probleme = betrieb.status, ["nur noch 180 MB frei"]
+        betrieb.status = lambda: {"probleme": probleme}
+        try:
+            self.assertEqual(len(self.runde()), 1)
+            probleme[0] = "nur noch 170 MB frei"
+            self.assertEqual(self.runde(), [])
+            probleme.clear()
+            self.assertEqual(self.runde(), [])
+            probleme.append("nur noch 90 MB frei")
+            self.assertEqual(len(self.runde()), 1)
+        finally:
+            betrieb.status = alt
+
+    def test_einstellungen(self):
+        self.assertIs(melden.zeigen()["token"], True)
+        self.assertNotIn("tk_geheim", json.dumps(melden.zeigen()))
+        melden.einstellen({"token": ""})
+        self.assertIs(melden.zeigen()["token"], True)
+        self.assertIs(melden.einstellen({"token_weg": True})["token"], False)
+        for bad in ({"server": ""}, {"server": "quatsch"}, {"kanal": "a b"}, {"an": 1}):
+            with self.assertRaises(ValueError, msg=bad):
+                melden.einstellen(bad)
+        name = os.path.basename(db.backup("test"))
+        melden.einstellen({"kanal": "neu"})
+        vorhaben.wiederherstellen({"name": name})
+        self.assertEqual(melden.zeigen()["kanal"], "neu")                        # wie das Passwort: gilt weiter
 
 
 class BetriebTest(unittest.TestCase):

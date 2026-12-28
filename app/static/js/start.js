@@ -194,6 +194,9 @@ document.addEventListener("click", async (e) => {
   else if (act === "quelleaus") {
     try { await api("/api/quelle", {host: b.dataset.host, aus: b.dataset.v === "1"}); einstellungenZeichnen(); } catch (err) { fehler("Quelle")(err); }
   }
+  else if (act === "tokenweg") {
+    try { await api("/api/melden/einstellen", {token_weg: true}); hinweis("Token gelöscht"); einstellungenZeichnen(); } catch (err) { fehler("Token")(err); }
+  }
   else if (act === "protokoll") { protokollKopieren(); }
   else if (act === "versandedit") { versandEdit = b.dataset.host || null; await einstellungenZeichnen(); const f = $('form[data-form="versandregel"]'); if (f) { f.scrollIntoView({block: "center"}); f.versand.focus(); } }
   else if (act === "sichern") {
@@ -270,6 +273,7 @@ document.addEventListener("submit", async (e) => {
   if (form.dataset.form === "anmelden" || form.dataset.form === "einrichten" || form.dataset.form === "pwneu") return anmeldungAbschicken(form);
   if (form.dataset.form === "kontoneu" || form.dataset.form === "kontocode") return kontoAbschicken(form);
   if (form.dataset.form === "kontoanlegen") return kontoVerwalten({aktion: "anlegen", name: form.elements.name.value}, form.elements.name.value);
+  if (form.dataset.form === "melden") return meldenAbschicken(form, Boolean(e.submitter && e.submitter.dataset.test));
   if (form.dataset.form === "kontoname") {
     try { await api("/api/konto", {aktion: "umbenennen", name: form.elements.name.value}); await laden(); hinweis("Umbenannt"); einstellungenZeichnen(); } catch (err) { fehler("Name")(err); }
   } else if (form.dataset.form === "schnell") {

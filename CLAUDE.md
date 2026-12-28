@@ -36,6 +36,8 @@ Feste Regeln (wie im eShopKompass, VR-Navigator und Pokédex):
 - `app/konten.py`: Gast-Modus und Konten; jedes Konto hat eine eigene Datei, `db.konto` wählt sie je Anfrage. Ein neuer Weg unter
   `/api/` gehört in genau eine Klasse in `server.py` (`KONTO_*` oder `BETREIBER_*`)
 - `app/betrieb.py`: Statuskarte
+- `app/melden.py`: Benachrichtigungen (was und wann); `app/ntfy.py`: Versand, bleibt ohne Bezug zur Kaufzentrale, damit ihn die
+  Schwesterprojekte übernehmen können
 - `app/vorhaben.py`: Vorhaben, Links, Preise, Alternativen, Käufe; `bewertung` legt fest, was „bester Preis“ heißt
 - `app/rueckgaengig.py`: merkt sich die letzten Änderungen (nur im Speicher) und nimmt sie zurück
 - `app/importe.py`: Leser für Text, CSV, xlsx, Browser-Lesezeichen und „Seite lesen“; Vorschau und Übernahme
@@ -46,4 +48,4 @@ Feste Regeln (wie im eShopKompass, VR-Navigator und Pokédex):
 - `app/links.py`: Adressen säubern und Shopnamen
 - `app/db.py`: SQLite, Aufbau, Sicherungen
 - `app/static/js/`: `basis` (Zustand, Formate, Tooltips, Hover-Karten), `liste`, `detail`, `einlesen`
-  (mit dem Lesezeichen `seiteLesen`), `einstellungen`, `anmeldung`, `konto` (Gäste), `qr`, `start` (Adressen und Ereignisse)
+  (mit dem Lesezeichen `seiteLesen`), `einstellungen`, `anmeldung`, `konto` (Gäste), `melden`, `qr`, `start` (Adressen und Ereignisse)

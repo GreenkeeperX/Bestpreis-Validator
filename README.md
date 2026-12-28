@@ -77,6 +77,12 @@ Tests als Text zusammen: mit den getesteten Adressen, ohne Vorhaben und ohne Ang
 | `ABRUF_STUNDEN` | Abstand zwischen zwei Abrufen eines Links, Standard 24 |
 | `ABRUF_ABSTAND` | Sekunden zwischen zwei Abrufen beim selben Shop, Standard 20, mindestens 5 |
 
+### Benachrichtigungen aufs Handy
+
+Die Kaufzentrale kann erreichte Zielpreise, eine Wochenübersicht und Störungen über einen eigenen **ntfy**-Server melden. Alles bleibt im
+Heimnetz; unterwegs kommt das Handy per VPN heran. Einrichten: [docs/benachrichtigungen.md](docs/benachrichtigungen.md),
+danach *Einstellungen → Benachrichtigungen*. Anfangs ist die Funktion aus, Gäste bekommen keine Nachrichten.
+
 ### Lesezeichen „Seite lesen“
 
 Das Lesezeichen läuft im eigenen Browser auf der Shopseite und schickt, was es dort findet, an die Kaufzentrale.
@@ -221,7 +227,7 @@ Sie stecken nicht in deiner Sicherungsdatei: Wer alles mitnehmen will, sichert d
 Die Karte *Status* unter *Einstellungen* sagt, ob alles läuft: letzte Sicherung, letzter Abruf, Speicherplatz.
 
 Wiederherstellen: unter *Einstellungen → Sicherung* neben der gewünschten Datei. Der jetzige Stand wird vorher gesichert.
-Zurückgesetzt werden Vorhaben, Links, Preise und Käufe; Passwort, angemeldete Geräte, Konten der Gäste und Ruhezeiten der Shops bleiben. Eine
+Zurückgesetzt werden Vorhaben, Links, Preise und Käufe; Passwort, angemeldete Geräte, Konten der Gäste, Benachrichtigungen und Ruhezeiten der Shops bleiben. Eine
 beschädigte Datei wird abgelehnt, ohne etwas zu ändern.
 
 Eine heruntergeladene Sicherung einspielen (etwa auf einem neuen Server): die Datei in den Ordner `backups/` im Volume
@@ -234,6 +240,7 @@ Eine Sicherung im selben Volume schützt nicht vor dem Verlust des Servers: ab u
 - `app/server.py`: Webserver und JSON-Schnittstelle (nur Standardbibliothek)
 - `app/konten.py`: Gast-Modus und Konten der Gäste
 - `app/betrieb.py`: Statuskarte der Einstellungen
+- `app/melden.py`: was gemeldet wird; `app/ntfy.py`: der Versand, unabhängig von der Kaufzentrale
 - `app/vorhaben.py`: Vorhaben, Links, Preise und die Preisbewertung
 - `app/rueckgaengig.py`: letzte Änderungen zurücknehmen
 - `app/importe.py`: Einlesen (Text, CSV, xlsx, Lesezeichen, Seite lesen) mit Vorschau

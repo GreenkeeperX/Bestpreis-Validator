@@ -34,7 +34,7 @@ ein Preis gilt, bis der nächste kommt. Die Werte stehen als Tabelle im „Verla
 Wie in den Schwesterprojekten:
 - Kopfzeile: Version (öffnet „Was ist neu?“, hervorgehoben bis gelesen), Auge, „Gast“ oder Name des Kontos, „?“ (Farben und
   Zeichen), hell und dunkel; überall 10 px Abstand.
-- Einstellungen: Status, Automatischer Abruf, Sicherung, Anmeldung, Gast-Modus. Jede Karte nennt auch zugeklappt ihren Zustand als
+- Einstellungen: Status, Automatischer Abruf, Benachrichtigungen, Sicherung, Anmeldung, Gast-Modus. Jede Karte nennt auch zugeklappt ihren Zustand als
   Marke: `.badge` mit `ok` (grün), `warn` (violett), `bad` (rot) oder `still` (grau). Der Browser merkt sich, was offen ist.
 - Der Knopf „Filter“ zählt aktive Filter; sie bleiben auch zugeklappt als Marke sichtbar. Am Handy ist er anfangs zu.
 - Symbole für alle auf und alle zu sind grau, wenn sie nichts ändern würden.
