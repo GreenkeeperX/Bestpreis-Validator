@@ -5,6 +5,7 @@ Vor jeder Änderung des Schemas und einmal am Tag entsteht eine Sicherung in bac
 """
 import datetime
 import os
+import shutil
 import sqlite3
 import threading
 
@@ -91,6 +92,11 @@ COLUMNS = (
     ("preis", "lieferbar", "INTEGER"),                     # 1, 0 oder unbekannt (0.3)
     ("preis", "methode", "TEXT NOT NULL DEFAULT ''"),      # Leser, der den Preis fand (0.3)
     ("vorhaben", "ean", "TEXT NOT NULL DEFAULT ''"),       # vom Abruf gefüllt (0.3)
+    ("vorhaben", "tags", "TEXT NOT NULL DEFAULT ''"),      # mit „, “ getrennt (0.4)
+    ("vorhaben", "herkunft", "TEXT NOT NULL DEFAULT ''"),  # woher eingelesen, '' von Hand notiert (0.4)
+    ("vorhaben", "angesehen", "TEXT"),                     # zuletzt geöffnet, für „Zu prüfen“ (0.4)
+    ("preis", "zustand", "TEXT NOT NULL DEFAULT 'neu'"),   # neu, gebraucht, bware (0.4)
+    ("link", "zustand", "TEXT NOT NULL DEFAULT 'neu'"),    # gilt für automatisch abgerufene Preise des Links (0.4)
 )
 
 
@@ -171,6 +177,54 @@ def backups():
     except FileNotFoundError:
         return []
     return [{"name": n, "bytes": os.path.getsize(os.path.join(backup_dir(), n))} for n in names]
+
+
+def wiederherstellen(name):
+    """Eine Sicherung zurückspielen. Der jetzige Stand wird vorher gesichert; gibt den Namen dieser Sicherung zurück.
+
+    Die Kopie wird neben der Datenbank fertig gemacht (prüfen, auf das heutige Schema bringen) und erst dann in einem
+    Schritt eingespielt: scheitert etwas, bleibt alles wie es war. Passwort, angemeldete Geräte und der Zustand der
+    Quellen bleiben die heutigen. Sonst gälte ein altes Passwort wieder, oder ein ruhender Shop würde zu früh abgerufen."""
+    if name not in {b["name"] for b in backups()}:
+        raise LookupError("Sicherung nicht gefunden")
+    tmp = os.path.join(DATA_DIR, "wiederherstellen.tmp")
+
+    def weg():
+        for endung in ("", "-wal", "-shm", "-journal"):
+            if os.path.exists(tmp + endung):
+                os.remove(tmp + endung)
+    with lock:
+        weg()
+        try:
+            shutil.copyfile(os.path.join(backup_dir(), name), tmp)
+            try:
+                neu = connect(tmp)
+                try:
+                    heil = neu.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+                    tabellen = {r[0] for r in neu.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                finally:
+                    neu.close()
+            except sqlite3.DatabaseError:
+                heil, tabellen = False, set()
+            if not heil or not {"vorhaben", "link", "preis"} <= tabellen:
+                raise ValueError("Diese Sicherung ist beschädigt; es wurde nichts geändert")
+            migrate(tmp)
+            jetzt, neu = connect(), connect(tmp)
+            try:
+                neu.execute("BEGIN")
+                for tabelle, wo in (("einstellung", "WHERE schluessel = 'passwort'"), ("sitzung", ""), ("quelle", "")):
+                    neu.execute(f"DELETE FROM {tabelle} {wo}")
+                    for r in jetzt.execute(f"SELECT * FROM {tabelle} {wo}").fetchall():
+                        neu.execute(f"INSERT INTO {tabelle} ({', '.join(r.keys())}) VALUES ({', '.join('?' * len(r))})", tuple(r))
+                neu.execute("COMMIT")
+                davor = os.path.basename(backup("vor-wiederherstellen"))
+                neu.backup(jetzt)
+            finally:
+                neu.close()
+                jetzt.close()
+        finally:
+            weg()
+    return davor
 
 
 def daily_backup():

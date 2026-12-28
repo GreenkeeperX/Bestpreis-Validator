@@ -105,7 +105,7 @@ function einlesenZeichnen() {
   const v = EIN.vorschau;
   $("#main").innerHTML = `
     <div class="card"><h3 style="margin-top:0">Liste einlesen</h3>
-      <p class="hint">Eine Adresse oder ein Vorhaben je Zeile, eine Tabelle (CSV oder aus Excel kopiert, Spalten wie Titel, Link, Preis, Zielpreis, Kategorie, Notiz), ein Lesezeichen-Export des Browsers (HTML) oder eine .xlsx-Datei. Neue Vorhaben landen im Eingang.</p>
+      <p class="hint">Eine Adresse oder ein Vorhaben je Zeile, eine Tabelle (CSV oder aus Excel kopiert, Spalten wie Titel, Link, Preis, Zielpreis, Kategorie, Tags, Notiz), ein Lesezeichen-Export des Browsers (HTML) oder eine .xlsx-Datei. Neue Vorhaben landen im Eingang.</p>
       <textarea id="eintext" placeholder="https://www.amazon.de/dp/B0…&#10;Neuer Staubsauger&#10;Titel;Link;Preis&#10;…">${esc(EIN.text || "")}</textarea>
       <div class="drop" id="drop" style="margin-top:8px">${EIN.datei ? `Datei: <b>${esc(EIN.datei.name)}</b> <button class="x" data-act="dateiweg">×</button>` : `Datei hierher ziehen oder <label class="link" style="cursor:pointer;text-decoration:underline">auswählen<input type="file" id="einfile" accept=".csv,.tsv,.txt,.html,.htm,.xlsx,.json" hidden></label>`}</div>
       <div class="row" style="margin-top:8px"><label class="hint">Art <select id="einart"><option value="auto">automatisch</option><option value="text">Text mit Adressen</option><option value="tabelle">Tabelle</option><option value="lesezeichen">Lesezeichen-Export</option><option value="seite">Ergebnis „Seite lesen“</option></select></label>
@@ -141,7 +141,7 @@ function vorschauHtml(v) {
   return `<div class="card"><h3 style="margin-top:0">Vorschau <span class="hint">(${esc(v.art)})</span></h3>
     <p class="hint">${n.neu} neu · ${n.preis} mit neuem Preis · ${n.vorhanden} schon da · ${n.doppelt} doppelt · ${n.fehler} mit Fehler</p>
     <div class="scroll"><table><thead><tr><th class="cb"><input type="checkbox" data-einall checked aria-label="Alle"></th><th></th><th>Titel</th><th>Link</th><th class="r">Preis</th><th class="hide-s">Kategorie</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="row" style="margin-top:10px"><button class="primary" data-act="uebernehmen">Markierte übernehmen</button><button data-act="vorschauweg">Verwerfen</button></div></div>`;
+    <div class="row" style="margin-top:10px"><label class="hint" data-tip="Steht bei jedem neuen Vorhaben; in der Liste kannst du danach filtern">Herkunft <input id="einher" value="${esc(v.herkunft)}" maxlength="120"></label><button class="primary" data-act="uebernehmen">Markierte übernehmen</button><button data-act="vorschauweg">Verwerfen</button></div></div>`;
 }
 
 async function vorschauHolen(body) {
@@ -172,7 +172,7 @@ async function uebernehmen() {
   const zeilen = EIN.vorschau.zeilen.filter((z) => marked.has(z.nr));
   if (!zeilen.length) return hinweis("Nichts markiert", "err");
   try {
-    const r = await api("/api/einlesen/uebernehmen", {zeilen});
+    const r = await api("/api/einlesen/uebernehmen", {zeilen, herkunft: $("#einher").value});
     EIN.vorschau = null; EIN.datei = null; EIN.text = "";
     await laden();
     hinweis(`${r.neu} neu im Eingang, ${r.preis} Preise aktualisiert${r.uebersprungen ? `, ${r.uebersprungen} übersprungen` : ""}`, "ok", 6000);

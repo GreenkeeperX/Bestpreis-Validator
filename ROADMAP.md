@@ -21,6 +21,10 @@ in Commits und Pull Requests.
   Zusammenführen nur per Klick, nie automatisch. Varianten (Farbe, Größe) sind Alternativen eines Vorhabens.
 - **Beträge in Cent, unbekannt ist nie 0.** Fehlender Versand bleibt unbekannt (≈) und zählt nicht als belegter
   bester Preis.
+- **28.12.2026: Neuware geht vor.** Gebrauchtes und B-Ware zählen nur als bester Preis, wenn es keinen Neupreis gibt,
+  und werden nie golden. Je Shop zählt der jüngste Preis je Zustand.
+- **28.12.2026: Wiederherstellen setzt nur die eigenen Daten zurück.** Passwort, angemeldete Geräte und Ruhezeiten der
+  Shops bleiben die heutigen, sonst gälte ein altes Passwort wieder oder ein ruhender Shop würde zu früh abgerufen.
 - **Gestrichen (02.12.2026):** eigene Skala für Kaufabsicht (Priorität und Status reichen), Recherchestatus,
   Monatsbudget, Wunsch-/Sofortkauf-/Höchstpreis, Netzdiagramme, getrennte Datenpakete (eine Sicherung reicht),
   Dateirechte- und Strukturprüfungen, Importjournal mit Wiederaufnahme, Seitenweise Anzeige, Messungen bis
@@ -31,18 +35,6 @@ in Commits und Pull Requests.
 - Stack in Portainer anlegen, eigene Listen einlesen, Lesezeichen auf den echten Seiten prüfen und nachbessern.
 - Farbgebung überarbeiten: Kopfleiste ist seit 13.12.2026 sachlich dunkelblau; Hintergrund, Schaltflächen und
   Reiter folgen nach Rückmeldung.
-
-## 0.2: Alltag
-
-- „Rückgängig“ im Hinweis nach Statusänderung, Sammelaktion und Löschen.
-- Ansicht „Zu prüfen“: Eingang, fällige Wiedervorlagen und Vorhaben, die länger als eine einstellbare Frist nicht
-  angesehen wurden.
-- Tags zusätzlich zur Kategorie, mit Filter (deckt Kaufprojekte ab).
-- Zustand (neu, gebraucht, B-Ware) am Preis; Gold nur für Neuware („nicht lieferbar“ gibt es seit 0.3.0).
-- Preis bearbeiten statt nur löschen.
-- Filter „Ziel erreicht“.
-- Herkunft beim Einlesen speichern und filtern.
-- Sicherung aus der Oberfläche wiederherstellen, mit Sicherung davor.
 
 ## 0.3: Automatischer Abruf
 
@@ -58,7 +50,7 @@ Offen:
 - Suche nach EAN bei Vergleichsseiten, um zu einem Vorhaben weitere Shops zu finden.
 - Versand aus der Seite lesen, wenn er nicht in den Produktdaten steht (Versandregel je Shop: Pauschale, frei ab).
 
-## 0.4: Preise auswerten und kaufen
+## 0.5: Preise auswerten und kaufen
 
 - Preiswecker: Hinweis in der Oberfläche, wenn ein Preis das Ziel erreicht; Benachrichtigung nach außen optional.
 - Alternativen je Vorhaben mit eigenen Preisen; das Vorhaben zählt einmal.
@@ -68,7 +60,7 @@ Offen:
 
 ## Ideen
 
-Gespeicherte Ansichten und Spaltenwahl, Garantieende am Kauf, Händlersuche per EAN (Google Shopping, Idealo,
+Heruntergeladene Sicherung in der Oberfläche hochladen und einspielen, Gespeicherte Ansichten und Spaltenwahl, Garantieende am Kauf, Händlersuche per EAN (Google Shopping, Idealo,
 Geizhals), mydealz-Hinweise zu eigenen Vorhaben, Cashback- und Gutscheinhinweise am Preis (Cashback-Portale, PAYBACK,
 Mitarbeitervorteile), Kriterienliste für die Recherche, Produktbild und technische Daten aus dem Abruf, App-Symbol
 und Teilen-Ziel am Handy.

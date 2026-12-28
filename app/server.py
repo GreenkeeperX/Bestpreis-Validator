@@ -92,20 +92,21 @@ def echte_adresse(direkt, weiter, vertraut=None):
 
 def stand():
     return {"version": sources.VERSION, "neuigkeiten": [list(n) for n in sources.NEUIGKEITEN], "vorhaben": vorhaben.alle(),
-            "kategorien": vorhaben.kategorien(), "status": vorhaben.STATUS, "veraltet_tage": vorhaben.VERALTET_TAGE}
+            "kategorien": vorhaben.kategorien(), "status": vorhaben.STATUS,
+            "zustand": vorhaben.ZUSTAND, "pruef_tage": vorhaben.pruef_tage(), "veraltet_tage": vorhaben.VERALTET_TAGE}
 
 
 def export_csv():
     out = io.StringIO()
     w = csv.writer(out, delimiter=";")
-    w.writerow(["Titel", "Status", "Priorität", "Kategorie", "Menge", "Zielpreis", "Bester Preis", "Shop", "Preis vom",
-                "Wiedervorlage", "Bezahlt", "Gekauft am", "Links", "Notiz"])
+    w.writerow(["Titel", "Status", "Priorität", "Kategorie", "Tags", "Menge", "Zielpreis", "Bester Preis", "Shop", "Zustand", "Preis vom",
+                "Wiedervorlage", "Bezahlt", "Gekauft am", "Links", "Herkunft", "Notiz"])
     for v in vorhaben.alle():
         b = v["bester"] or {}
-        w.writerow([v["titel"], vorhaben.STATUS[v["status"]], vorhaben.PRIO[v["prio"]], v["kategorie"], v["menge"],
-                    geld.text(v["ziel"], ""), geld.text(b.get("gesamt"), ""), b.get("shop", ""), b.get("am", ""),
+        w.writerow([v["titel"], vorhaben.STATUS[v["status"]], vorhaben.PRIO[v["prio"]], v["kategorie"], ", ".join(v["tags"]), v["menge"],
+                    geld.text(v["ziel"], ""), geld.text(b.get("gesamt"), ""), b.get("shop", ""), vorhaben.ZUSTAND.get(b.get("zustand"), ""), b.get("am", ""),
                     v["wieder"] or "", geld.text(v["bezahlt"], ""), v["gekauft_am"] or "",
-                    " ".join(l["url"] for l in v["links"]), v["notiz"]])
+                    " ".join(l["url"] for l in v["links"]), v["herkunft"], v["notiz"]])
     return ("﻿" + out.getvalue()).encode("utf-8")      # BOM: Excel erkennt sonst die Umlaute nicht
 
 
@@ -150,7 +151,12 @@ class Handler(BaseHTTPRequestHandler):
         "/api/link/neu": vorhaben.link_neu,
         "/api/link/weg": vorhaben.link_weg,
         "/api/preis/neu": vorhaben.preis_neu,
+        "/api/preis/aendern": vorhaben.preis_aendern,
         "/api/preis/weg": vorhaben.preis_weg,
+        "/api/vorhaben/gesehen": vorhaben.gesehen,
+        "/api/zurueck": vorhaben.zurueck,
+        "/api/einstellung/pruefen": vorhaben.pruef_tage_setzen,
+        "/api/sicherung/wiederherstellen": vorhaben.wiederherstellen,
         "/api/einlesen/vorschau": importe.vorschau,
         "/api/einlesen/uebernehmen": importe.uebernehmen,
         "/api/sicherung/jetzt": lambda b: {"name": os.path.basename(db.backup("manuell"))},

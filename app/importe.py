@@ -29,6 +29,7 @@ SPALTEN = {
     "shop": ("shop", "haendler", "händler", "laden", "store", "anbieter"),
     "kategorie": ("kategorie", "category", "gruppe", "bereich", "ordner", "raum"),
     "notiz": ("notiz", "notizen", "note", "notes", "bemerkung", "kommentar", "anmerkung"),
+    "tags": ("tags", "tag", "schlagwort", "schlagworte", "schlagwörter", "stichworte", "stichwörter", "label", "labels"),
     "menge": ("menge", "anzahl", "stueck", "stück", "qty", "quantity"),
 }
 _KEY = {alias: feld for feld, names in SPALTEN.items() for alias in names}
@@ -257,9 +258,23 @@ def _pruefen(row):
     item["shop"] = (row.get("shop") or (links.shop(item["url"]) if item.get("url") else ""))[:80]
     item["kategorie"] = (row.get("kategorie") or "")[:80]
     item["notiz"] = (row.get("notiz") or "")[:5000]
+    try:
+        item["tags"] = vorhaben.tags_liste(row.get("tags"))
+    except ValueError as e:
+        fehler.append(str(e))
     if item.get("preis") is not None and not item["shop"]:
         fehler.append("Preis ohne Shop oder Adresse")
     return item, fehler
+
+
+def _herkunft(body, art, rows):
+    """Vorschlag für die Herkunft; in der Vorschau änderbar."""
+    if body.get("datei") and body.get("name"):
+        return str(body["name"])[:vorhaben.MAX_TEXT["herkunft"]]
+    if art == "seite":
+        shop = next((r["shop"] for r in rows if r.get("shop")), "") or next((links.shop(r["url"]) for r in rows if r.get("url")), "")
+        return f"Seite lesen: {shop}"[:vorhaben.MAX_TEXT["herkunft"]] if shop else "Seite lesen"
+    return {"text": "Text", "tabelle": "Tabelle", "lesezeichen": "Browser-Lesezeichen"}.get(art, art)
 
 
 def vorschau(body):
@@ -291,14 +306,15 @@ def vorschau(body):
             seen[key] = n
         out.append(item)
     zahl = {a: sum(1 for i in out if i["aktion"] == a) for a in ("neu", "preis", "vorhanden", "doppelt", "fehler")}
-    return {"art": art, "zeilen": out, "zahl": zahl}
+    return {"art": art, "zeilen": out, "zahl": zahl, "herkunft": _herkunft(body, art, rows)}
 
 
 def uebernehmen(body):
-    """body: {zeilen: [...] aus der Vorschau, nur die ausgewählten}. Prüft jede Zeile erneut."""
+    """body: {zeilen: [...] aus der Vorschau, nur die ausgewählten, herkunft?}. Prüft jede Zeile erneut."""
     zeilen = body.get("zeilen")
     if not isinstance(zeilen, list) or len(zeilen) > MAX_ZEILEN:
         raise ValueError("Keine Zeilen")
+    herkunft = vorhaben._text(body, "herkunft")
     ergebnis = {"neu": 0, "preis": 0, "uebersprungen": 0}
     with db.lock:
         con = db.connect()
@@ -309,7 +325,7 @@ def uebernehmen(body):
                     if not isinstance(z, dict):
                         raise ValueError("Zeile im falschen Format")
                     item, fehler = _pruefen({k: v for k, v in z.items()
-                                             if k in ("titel", "url", "preis", "versand", "ziel", "shop", "kategorie", "notiz", "menge")})
+                                             if k in ("titel", "url", "preis", "versand", "ziel", "shop", "kategorie", "notiz", "menge", "tags")})
                     if fehler:
                         ergebnis["uebersprungen"] += 1
                         continue
@@ -322,9 +338,10 @@ def uebernehmen(body):
                             ergebnis["uebersprungen"] += 1
                         continue
                     t = db.now()
-                    vid = con.execute("INSERT INTO vorhaben (titel, status, prio, kategorie, notiz, ziel, menge, angelegt, geaendert) "
-                                      "VALUES (?, 'eingang', 2, ?, ?, ?, ?, ?, ?)",
-                                      (item["titel"], item["kategorie"], item["notiz"], item.get("ziel"), item.get("menge", 1), t, t)).lastrowid
+                    vid = con.execute("INSERT INTO vorhaben (titel, status, prio, kategorie, notiz, ziel, menge, tags, herkunft, angelegt, geaendert) "
+                                      "VALUES (?, 'eingang', 2, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                      (item["titel"], item["kategorie"], item["notiz"], item.get("ziel"), item.get("menge", 1),
+                                       vorhaben._tags_text(con, item["tags"]), herkunft, t, t)).lastrowid
                     if item.get("url"):
                         vorhaben._add_link(con, vid, item["url"], item["titel"])
                     if item.get("preis") is not None:

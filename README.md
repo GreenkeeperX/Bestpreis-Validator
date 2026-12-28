@@ -7,15 +7,22 @@ die Excel-Liste. Läuft als kleiner Container im Heimnetz (Portainer), ohne Kont
 ## Kurzanleitung
 
 1. **Notieren.** Oben in der Liste Titel oder Adresse eintragen. Mit Adresse entsteht der Titel aus dem Link.
-   Neues landet im **Eingang**.
+   Neues landet im **Eingang** unter *Zu prüfen*.
 2. **Einlesen.** Unter *Einlesen* geht auf einmal: eingefügter Text mit Adressen, CSV oder Excel (.xlsx), exportierte
    Browser-Lesezeichen (Ordner werden Kategorien) und das Lesezeichen **„Seite lesen“**. Vor dem Übernehmen zeigt eine
    Vorschau je Zeile, was passiert: neu, nur neuer Preis, schon vorhanden, doppelt oder fehlerhaft.
-3. **Sichten.** Im Eingang je Vorhaben *Aktiv*, *Später* oder *Verwerfen*.
+   Die Herkunft (etwa der Dateiname) steht danach an jedem neuen Vorhaben, und die Liste lässt sich danach filtern.
+3. **Sichten.** Unter *Zu prüfen* steht alles, was eine Entscheidung braucht: der Eingang, fällige Wiedervorlagen,
+   Vorschläge des Abrufs und Vorhaben, die du lange nicht angesehen hast (Frist dort einstellbar, Standard 30 Tage).
 4. **Preise.** Die Kaufzentrale ruft die Links offener Vorhaben etwa einmal am Tag selbst ab (siehe unten). Von Hand
-   geht es in den Einzelheiten: Preis, Versand und Datum je Shop. Je Shop zählt der jüngste Preis.
+   geht es in den Einzelheiten: Preis, Versand, Datum und Zustand je Shop; ✎ berichtigt einen Preis. Je Shop zählt der
+   jüngste Preis. Gebrauchtes und B-Ware zählen nur, wenn es keinen Neupreis gibt.
    Die Links „Suchen bei“ öffnen Geizhals, Idealo, Amazon, mydealz und Google Shopping mit dem Titel.
 5. **Kaufen.** Status *Gekauft* mit bezahltem Preis; das Vorhaben wandert ins Archiv.
+
+Vorhaben können neben der Kategorie mehrere **Tags** tragen (etwa „Umzug“). Die Liste filtert nach Tag, Kategorie,
+Priorität, Herkunft und *Ziel erreicht*. Nach jeder Änderung und jedem Löschen steht einige Sekunden **Rückgängig** im
+Hinweis.
 
 ### Automatischer Abruf
 
@@ -66,7 +73,7 @@ Dann hilft „Als Datei sichern“ und eine Meldung mit der Datei.
 |---|---|
 | Vorhaben | etwas, das du kaufen willst, mit Links, Preisen, Zielpreis, Priorität, Kategorie |
 | Eingang | neu notiert oder eingelesen, noch nicht gesichtet |
-| Bester Preis (★, Gold) | jüngster Preis je Shop, davon der günstigste mit bekanntem Versand |
+| Bester Preis (★, Gold) | jüngster Preis je Shop, davon der günstigste mit bekanntem Versand, nur Neuware |
 | ≈ | Versand unbekannt, der Gesamtpreis ist unsicher |
 | Veraltet (violett) | Preis älter als 30 Tage |
 | Vorschlag (violett) | vom Abruf gefunden, aber nicht eindeutig; übernehmen oder verwerfen |
@@ -162,12 +169,12 @@ Alles liegt in einer SQLite-Datei `kaufzentrale.db` im Datenordner (`/data` im C
 Vorhaben gibt) und vor jedem Update der Datenbank entsteht eine Kopie unter `backups/`; die letzten 14 bleiben.
 Unter *Einstellungen* lassen sich Sicherungen herunterladen und alle Daten als CSV (für Excel) oder JSON exportieren.
 
-Wiederherstellen:
+Wiederherstellen: unter *Einstellungen → Sicherung* neben der gewünschten Datei. Der jetzige Stand wird vorher gesichert.
+Zurückgesetzt werden Vorhaben, Links und Preise; Passwort, angemeldete Geräte und Ruhezeiten der Shops bleiben. Eine
+beschädigte Datei wird abgelehnt, ohne etwas zu ändern.
 
-1. Container stoppen.
-2. Im Volume `kaufzentrale.db` sowie, falls vorhanden, `kaufzentrale.db-wal` und `kaufzentrale.db-shm` entfernen.
-3. Die gewünschte Sicherung als `kaufzentrale.db` in den Datenordner legen.
-4. Container starten.
+Eine heruntergeladene Sicherung einspielen (etwa auf einem neuen Server): die Datei in den Ordner `backups/` im Volume
+legen, dann in den Einstellungen wiederherstellen.
 
 Eine Sicherung im selben Volume schützt nicht vor dem Verlust des Servers: ab und zu herunterladen.
 
@@ -175,6 +182,7 @@ Eine Sicherung im selben Volume schützt nicht vor dem Verlust des Servers: ab u
 
 - `app/server.py`: Webserver und JSON-Schnittstelle (nur Standardbibliothek)
 - `app/vorhaben.py`: Vorhaben, Links, Preise und die Preisbewertung
+- `app/rueckgaengig.py`: letzte Änderungen zurücknehmen
 - `app/importe.py`: Einlesen (Text, CSV, xlsx, Lesezeichen, Seite lesen) mit Vorschau
 - `app/lesen.py`: Preis, Versand, Lieferbarkeit und EAN aus einer Produktseite lesen und entscheiden, ob er eindeutig ist
 - `app/abruf.py`: Warteschlange, schonender Abruf, Ruhezeiten, Quellenstatus, Verbindungstest
