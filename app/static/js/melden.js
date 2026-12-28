@@ -13,9 +13,12 @@ function meldenKarte(m) {
       <label>Token<input name="token" type="password" autocomplete="off" placeholder="${m.token ? "gespeichert, zum Ändern neu eintragen" : "tk_…"}"></label>
       <label>Adresse der Kaufzentrale<input name="adresse" value="${esc(m.adresse || location.origin)}" inputmode="url" autocapitalize="none" spellcheck="false" data-tip="Öffnet sich, wenn du eine Nachricht antippst"></label>
       <div class="wide form1 arten" role="group" aria-label="Was gemeldet wird"><b>Was gemeldet wird</b>
-      ${haken("ziel", "Zielpreis erreicht")}
-      ${haken("woche", "Wochenübersicht: was unter „Zu prüfen“ wartet")}
-      ${haken("stoerung", "Störungen: Sicherung fehlt oder Speicher fast voll")}</div>
+      ${haken("ziel", "Zielpreis erreicht: wieder erst, wenn der Preis um weitere 5 % fällt oder mehr als 3 % über dem Ziel lag")}
+      ${haken("woche", "Wochenübersicht, samstags ab 9 Uhr: was unter „Zu prüfen“ wartet, nur wenn etwas dazugekommen ist")}
+      ${haken("sicherung", "Sicherung: seit drei Tagen keine neue")}
+      ${haken("speicher", "Speicher: weniger als 1 GB frei")}
+      ${haken("abruf", "Preisabruf: seit zwei Tagen keiner, obwohl Links fällig sind")}
+      ${haken("shop", "Shop: liefert seit einer Woche keine Preise mehr, davor schon")}</div>
       ${haken("inhalt", "Bei Zielpreisen Produkt und Preis nennen, sonst nur die Anzahl")}
       ${haken("nacht", "Nachts still, 22 bis 8 Uhr; was ansteht, kommt am Morgen")}
       <div class="wide row"><button class="primary">Speichern</button><button data-test="1">Speichern und Testnachricht senden</button>
@@ -27,7 +30,7 @@ function meldenKarte(m) {
 
 async function meldenAbschicken(form, test) {
   const f = form.elements, body = {};
-  for (const k of ["an", "ziel", "inhalt", "woche", "stoerung", "nacht"]) body[k] = f.namedItem(k).checked;
+  for (const k of ["an", "ziel", "woche", "sicherung", "speicher", "abruf", "shop", "inhalt", "nacht"]) body[k] = f.namedItem(k).checked;
   for (const k of ["server", "kanal", "token", "adresse"]) body[k] = f.namedItem(k).value.trim();
   const knoepfe = $$("button", form);
   knoepfe.forEach((b) => { b.disabled = true; });

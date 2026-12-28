@@ -1,15 +1,15 @@
 """Benachrichtigungen des Betreibers über einen eigenen ntfy-Server (Entscheidung 28.12.2026). Versand: app/ntfy.py.
 
-- Welche Art sich meldet, ist einstellbar (SCHALTER: ziel, woche, stoerung).
-- Zielpreis: alle Treffer des automatischen Abrufs seit der letzten Runde in einer Nachricht. Es gilt die Regel des Preisweckers; was
-  schon gemeldet ist, kommt erst bei einem noch niedrigeren Preis wieder oder wenn der Preis zwischendurch über dem Ziel lag.
-  Von Hand eingetragene Preise melden sich nicht: Wer sie einträgt, kennt sie.
-- Wochenübersicht: einmal je Woche, was unter „Zu prüfen“ wartet. Störungen: die Probleme der Statuskarte, einmal je Störung.
+- Welche Art sich meldet, ist einstellbar (ARTEN).
+- Zielpreis: alle Treffer des automatischen Abrufs seit der letzten Runde in einer Nachricht. Was schon gemeldet ist, kommt erst wieder, wenn
+  der Preis um weitere NOCHMAL Prozent fällt oder zwischendurch mehr als LUFT Prozent über dem Ziel lag; sonst meldet jede Schwankung um
+  ein paar Cent. Von Hand eingetragene Preise melden sich nicht: Wer sie einträgt, kennt sie.
+- Wochenübersicht: samstags ab 9 Uhr, nur wenn seit der letzten etwas dazugekommen ist. Neues im Eingang zählt erst nach EINGANG_TAGE.
+- Störungen (`betrieb.stoerungen`): jede einmal, bis sie behoben ist und wiederkommt.
 - Was nicht ankommt, gilt nicht als gemeldet und geht in der nächsten Runde wieder hinaus.
 - Gäste bekommen keine Nachrichten; alles hier liest nur die Datei des Betreibers."""
 import datetime
 import json
-import re
 import threading
 import traceback
 
@@ -18,7 +18,12 @@ from . import betrieb, db, geld, ntfy, sources, vorhaben
 RUNDE = 1800                          # Sekunden zwischen zwei Runden; so sammeln sich Treffer in einer Nachricht
 NACHT = (22, 8)                       # Uhrzeiten, dazwischen bleibt es still
 ZEILEN = 10                           # so viele Treffer nennt eine Nachricht einzeln
-SCHALTER = {"an": False, "ziel": True, "inhalt": True, "woche": True, "stoerung": True, "nacht": True}
+NOCHMAL, LUFT = 5, 3                  # Prozent
+EINGANG_TAGE = 7
+WOCHE_AB = datetime.timedelta(days=5, hours=9)      # Samstag 9 Uhr, gerechnet ab Montag 0 Uhr
+STOERUNGEN = ("sicherung", "speicher", "abruf", "shop")
+ARTEN = ("ziel", "woche", *STOERUNGEN)
+SCHALTER = {"an": False, **dict.fromkeys(ARTEN, True), "inhalt": True, "nacht": True}
 _lock = threading.Lock()
 
 
@@ -28,7 +33,10 @@ def _lesen():
         w = {r[0][6:]: r[1] for r in con.execute("SELECT schluessel, wert FROM einstellung WHERE schluessel LIKE 'melde\\_%' ESCAPE '\\'")}
     finally:
         con.close()
-    return {**{k: w[k] == "1" if k in w else v for k, v in SCHALTER.items()}, **{k: w.get(k, "") for k in ("server", "kanal", "token", "adresse", "kw", "problem")},
+    if "stoerung" in w:                                 # bis 0.7.1 ein Haken für alle Störungen: Er gilt weiter, bis die neuen gespeichert sind
+        w = {**dict.fromkeys(STOERUNGEN, w["stoerung"]), **w}
+    return {**{k: w[k] == "1" if k in w else v for k, v in SCHALTER.items()}, **{k: w.get(k, "") for k in ("server", "kanal", "token", "adresse", "samstag")},
+            **{k: set(json.loads(w.get(k) or "[]")) for k in ("wartet", "offen")},
             "letzte": json.loads(w["letzte"]) if w.get("letzte") else None}
 
 
@@ -37,8 +45,9 @@ def _merken(werte):
                                                [("melde_" + k, v) for k, v in werte.items()]))
 
 
-def _kw(jetzt):
-    return "%d-%02d" % jetzt.isocalendar()[:2]
+def _samstag(jetzt):
+    """Die laufende Woche; eine neue beginnt samstags um 9 Uhr."""
+    return "%d-%02d" % (jetzt - WOCHE_AB).isocalendar()[:2]
 
 
 def zeigen():
@@ -66,7 +75,7 @@ def einstellen(body):
     if an and not all(neu.get(k, alt[k]) for k in ("server", "kanal")):
         raise ValueError("Zum Einschalten fehlen Server oder Kanal")
     if an and not alt["an"]:
-        neu["kw"] = _kw(datetime.datetime.now())        # die erste Wochenübersicht kommt nächste Woche, nicht sofort
+        neu["samstag"] = _samstag(datetime.datetime.now())        # die erste Wochenübersicht kommt am nächsten Samstag, nicht sofort
     _merken(neu)
     return zeigen()
 
@@ -97,18 +106,29 @@ def test(body):
 
 # ------------------------------------------------------------------ Was gemeldet wird
 
+def _wieder_scharf(v, m):
+    """Gilt eine frühere Meldung m nicht mehr, sodass ein erreichtes Ziel neu zählt?"""
+    if not v or v["ziel"] is None:
+        return True
+    if not v["bester"] or v["bester"]["versand_offen"]:
+        return False                                    # gerade nicht lieferbar oder unklar: kein Zeichen, dass der Preis gestiegen ist
+    strenger = m["ziel"] is not None and v["ziel"] < m["ziel"]
+    return v["bester"]["gesamt"] * 100 > v["ziel"] * (100 if strenger else 100 + LUFT)
+
+
 def _zielpreise(s):
     alle = {v["id"]: v for v in vorhaben.alle()}
     con = db.connect()
     try:
-        gemeldet = {r[0]: r[1] for r in con.execute("SELECT vorhaben, gesamt FROM meldung")}
+        gemeldet = {r["vorhaben"]: dict(r) for r in con.execute("SELECT * FROM meldung")}
     finally:
         con.close()
-    vorbei = [(i,) for i in gemeldet if i not in alle or not alle[i]["ziel_erreicht"]]
+    vorbei = [i for i, m in gemeldet.items() if _wieder_scharf(alle.get(i), m)]
     if vorbei:
-        vorhaben._write(lambda con: con.executemany("DELETE FROM meldung WHERE vorhaben = ?", vorbei))
+        vorhaben._write(lambda con: con.executemany("DELETE FROM meldung WHERE vorhaben = ?", [(i,) for i in vorbei]))
+    bisher = {i: m["gesamt"] for i, m in gemeldet.items() if i not in vorbei}
     treffer = [v for v in alle.values() if v["klingelt"] and v["bester"]["quelle"] == "abruf"
-               and (v["id"] not in gemeldet or v["bester"]["gesamt"] < gemeldet[v["id"]])]
+               and (v["id"] not in bisher or v["bester"]["gesamt"] * 100 <= bisher[v["id"]] * (100 - NOCHMAL))]
     if not treffer or not s["ziel"]:                    # abgeschaltet: Das Aufräumen oben läuft weiter, damit der Stand stimmt
         return
     n = len(treffer)
@@ -119,32 +139,37 @@ def _zielpreise(s):
         text = "Ein Vorhaben hat seinen Zielpreis erreicht." if n == 1 else f"{n} Vorhaben haben ihren Zielpreis erreicht."
     _senden(s, "Zielpreis erreicht", text, f"#v/{treffer[0]['id']}" if n == 1 else "#liste", prio=4, zeichen=("bell",))
     # Nur, was es noch gibt: Während des Versands kann ein Vorhaben gelöscht worden sein
-    vorhaben._write(lambda con: con.executemany("INSERT OR REPLACE INTO meldung (vorhaben, gesamt) SELECT id, ? FROM vorhaben WHERE id = ?",
-                                               [(v["bester"]["gesamt"], v["id"]) for v in treffer]))
+    vorhaben._write(lambda con: con.executemany("INSERT OR REPLACE INTO meldung (vorhaben, gesamt, ziel) SELECT id, ?, ? FROM vorhaben WHERE id = ?",
+                                               [(v["bester"]["gesamt"], v["ziel"], v["id"]) for v in treffer]))
 
 
-WARTET = (("eingang", "neu im Eingang"), ("ziel", "Zielpreis erreicht, noch nicht gesehen"), ("faellig", "Wiedervorlage fällig"),
-          ("vorschlag", "Preisvorschlag offen"), ("monat", "Kaufmonat vorbei"))
+WARTET = (("ziel", "Zielpreis erreicht, noch nicht gesehen"), ("faellig", "Wiedervorlage fällig"), ("monat", "Kaufmonat vorbei"),
+          ("vorschlag", "Preisvorschlag offen"), ("eingang", f"seit über {EINGANG_TAGE} Tagen im Eingang"))
 
 
 def _woche(s, jetzt):
-    if s["kw"] == _kw(jetzt):
+    woche = _samstag(jetzt)
+    if s["samstag"] == woche:
         return
-    alle = vorhaben.alle()
-    zeilen = [f"{n} × {text}" for k, text in WARTET if (n := sum(1 for v in alle if k in v["pruefen"]))]
-    if zeilen:
-        _senden(s, "Kaufzentrale: Wochenübersicht", "\n".join(zeilen), "#eingang", zeichen=("calendar",))
-    _merken({"kw": _kw(jetzt)})
+    if not s["samstag"]:                                # vor 0.7.2 eingeschaltet: ab dem nächsten Samstag
+        return _merken({"samstag": woche})
+    alt = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=EINGANG_TAGE)).isoformat(timespec="seconds")
+    wartet = {(v["id"], g) for v in vorhaben.alle() for g in v["pruefen"] if g != "eingang" or v["angelegt"] < alt}
+    kennungen = {f"{i}:{g}" for i, g in wartet}
+    if kennungen - s["wartet"]:
+        zeilen = [f"{n} × {text}" for k, text in WARTET if (n := sum(1 for _, g in wartet if g == k))]
+        if zeilen:
+            _senden(s, "Kaufzentrale: Wochenübersicht", "\n".join(zeilen), "#eingang", zeichen=("calendar",))
+    _merken({"samstag": woche, "wartet": json.dumps(sorted(kennungen))})
 
 
 def _stoerung(s):
-    probleme = betrieb.status()["probleme"]
-    kern = re.sub(r"\d+", "#", "; ".join(probleme))     # „noch 180 MB frei“ und „noch 170 MB frei“ sind dieselbe Störung
-    if kern == s["problem"]:
-        return
-    if probleme:
-        _senden(s, "Kaufzentrale: Störung", "\n".join(probleme), "#einstellungen", prio=4, zeichen=("warning",))
-    _merken({"problem": kern})
+    offen = {k: t for k, t in betrieb.stoerungen(betrieb.status(), s["offen"]).items() if s[k.split(":")[0]]}
+    neu = [t for k, t in offen.items() if k not in s["offen"]]
+    if neu:
+        _senden(s, "Kaufzentrale: Störung", "\n".join(neu), "#einstellungen", prio=4, zeichen=("warning",))
+    if set(offen) != s["offen"]:
+        _merken({"offen": json.dumps(sorted(offen))})
 
 
 def still(s, jetzt):
@@ -162,15 +187,14 @@ def runde(jetzt=None):
             _zielpreise(s)
             if s["woche"]:
                 _woche(s, jetzt)
-            if s["stoerung"]:
-                _stoerung(s)
+            _stoerung(s)
         except ntfy.Fehler as e:                        # steht in den Einstellungen; die nächste Runde versucht es wieder
             print(f"Benachrichtigung: {e}", flush=True)
 
 
 def schleife(stop):
     """Hintergrund-Thread des Servers."""
-    stop.wait(60)
+    stop.wait(300)                      # erst nach Sicherung und erstem Abruf: War der Server länger aus, wäre beides sonst eine Störung
     while not stop.is_set():
         try:
             runde()

@@ -1655,7 +1655,7 @@ class MeldenTest(unittest.TestCase):
         self.raus, self.kaputt = [], False
         ntfy.senden = self.senden
         melden.einstellen({"an": True, "server": "http://ntfy.example", "kanal": "kauf", "token": "tk_geheim", "adresse": "http://kauf.example/",
-                           "woche": False, "stoerung": False})
+                           "woche": False, **dict.fromkeys(melden.STOERUNGEN, False)})
 
     def tearDown(self):
         leeren()
@@ -1753,30 +1753,63 @@ class MeldenTest(unittest.TestCase):
         vorhaben.zurueck({"marke": marke})
         self.assertEqual(vorhaben.eins(vid)["titel"], "Lampe")
 
+    def test_schwellen_beim_zielpreis(self):
+        vid = self.treffer(betrag=10000)
+        self.assertEqual(len(self.runde()), 1)
+        for betrag, n in ((9990, 0), (9510, 0), (9500, 1), (9030, 0), (10300, 0), (9900, 0), (10301, 0), (9990, 1)):
+            self.preis(vid, betrag)
+            self.assertEqual(len(self.runde()), n, betrag)
+        vorhaben.speichern({"id": vid, "ziel": 9900})                            # strengeres Ziel, noch nicht erreicht
+        self.assertEqual(self.runde(), [])
+        self.preis(vid, 9890)
+        self.assertEqual(len(self.runde()), 1)
+        vorhaben.speichern({"id": vid, "ziel": 12000})                           # großzügiger: den Preis kennt der User schon
+        self.assertEqual(self.runde(), [])
+
     def test_woche(self):
-        vorhaben.speichern({"titel": "Neu"})
+        def alt(vid):
+            con = db.connect()
+            con.execute("UPDATE vorhaben SET angelegt = '2026-01-01T00:00:00+00:00' WHERE id = ?", (vid,))
+            con.close()
         melden.einstellen({"an": False})
         melden.einstellen({"an": True, "woche": True})
-        jetzt = datetime.datetime.now().replace(hour=12)
-        self.assertEqual(self.runde(jetzt), [])                                  # nicht gleich beim Einschalten
-        (titel, text, _), = self.runde(jetzt + datetime.timedelta(days=7))
-        self.assertEqual((titel, text), ("Kaufzentrale: Wochenübersicht", "1 × neu im Eingang"))
-        self.assertEqual(self.runde(jetzt + datetime.timedelta(days=7)), [])
+        alt(vorhaben.speichern({"titel": "Liegt lange"})["id"])
+        vorhaben.speichern({"titel": "Ganz neu"})
+        melden._merken({"samstag": melden._samstag(datetime.datetime(2026, 12, 28, 12))})
+        sa = datetime.datetime(2027, 1, 2, 9)                                    # ein Samstag
+        self.assertEqual(self.runde(datetime.datetime(2027, 1, 1, 12)) + self.runde(sa - datetime.timedelta(minutes=1)), [])
+        (titel, text, _), = self.runde(sa)
+        self.assertEqual((titel, text), ("Kaufzentrale: Wochenübersicht", "1 × seit über 7 Tagen im Eingang"))
+        self.assertEqual(self.runde(sa + datetime.timedelta(days=3)), [])
+        self.assertEqual(self.runde(sa + datetime.timedelta(days=7)), [])        # nichts dazugekommen
+        alt(vorhaben.speichern({"titel": "Zweites"})["id"])
+        (_, text, _), = self.runde(sa + datetime.timedelta(days=15))             # Server am Samstag aus: am Sonntag nachgeholt
+        self.assertEqual(text, "2 × seit über 7 Tagen im Eingang")
 
     def test_stoerung_einmal(self):
-        melden.einstellen({"stoerung": True})
-        alt, probleme = betrieb.status, ["nur noch 180 MB frei"]
-        betrieb.status = lambda: {"probleme": probleme}
+        melden.einstellen({"speicher": True, "sicherung": True})
+        alt, stand = betrieb.status, {"frei": 900 << 20, "vorhaben": 1, "sicherung": None}
+        betrieb.status = lambda: stand
         try:
-            self.assertEqual(len(self.runde()), 1)
-            probleme[0] = "nur noch 170 MB frei"
+            for frei, n in ((900, 1), (700, 0), (1500, 0), (900, 0), (2100, 0), (1500, 0), (1000, 1)):
+                stand["frei"] = frei << 20
+                self.assertEqual(len(self.runde()), n, frei)
+            stand["sicherung"] = "2026-01-01T00:00:00"
+            (_, text, _), = self.runde()                                         # nur das Neue
+            self.assertEqual(text, "letzte Sicherung älter als drei Tage")
             self.assertEqual(self.runde(), [])
-            probleme.clear()
-            self.assertEqual(self.runde(), [])
-            probleme.append("nur noch 90 MB frei")
-            self.assertEqual(len(self.runde()), 1)
         finally:
             betrieb.status = alt
+
+    def test_alter_haken_fuer_stoerungen_gilt_weiter(self):
+        con = db.connect()
+        con.execute("DELETE FROM einstellung WHERE schluessel IN ('melde_sicherung', 'melde_speicher', 'melde_abruf', 'melde_shop')")
+        self.assertTrue(all(melden.zeigen()[k] for k in melden.STOERUNGEN))
+        con.execute("INSERT INTO einstellung VALUES ('melde_stoerung', '0')")
+        con.close()
+        self.assertFalse(any(melden.zeigen()[k] for k in melden.STOERUNGEN))
+        self.assertTrue(melden.einstellen({"speicher": True})["speicher"])
+        self.assertFalse(melden.zeigen()["shop"])
 
     def test_einstellungen(self):
         self.assertIs(melden.zeigen()["token"], True)
@@ -1800,12 +1833,45 @@ class BetriebTest(unittest.TestCase):
         f = lambda **k: betrieb.gesamt({**gut, **k}, jetzt)
         self.assertEqual(f(), ([], []))
         self.assertEqual(len(f(frei=1 << 30)[1]), 1)
-        self.assertEqual(len(f(frei=1 << 20)[0]), 1)
+        self.assertEqual(len(f(frei=(1 << 30) - 1)[0]), 1)
         self.assertEqual(f(frei=None), ([], []))
         self.assertEqual(len(f(sicherung="2026-12-20T03:00:00")[0]), 1)
         self.assertEqual(f(sicherung=None)[1], ["noch keine Sicherung"])
         self.assertEqual(f(sicherung=None, vorhaben=0), ([], []))
         self.assertEqual(f(ruhen=2)[1], ["2 Shops ruhen"])
+
+    def test_abruf_lage(self):
+        leeren()
+        jetzt = datetime.datetime(2026, 12, 28, 12, tzinfo=datetime.timezone.utc)
+        vor = lambda tage: (jetzt - datetime.timedelta(days=tage)).isoformat(timespec="seconds")
+        vid = vorhaben.speichern({"titel": "Lampe", "status": "aktiv", "url": "https://shop.example/p"})["id"]
+        con = db.connect()
+        self.addCleanup(con.close)
+        lage = lambda an=True: betrieb.abruf_lage(con, an, jetzt)
+        self.assertEqual(lage(), (False, []))                                    # noch nie abgerufen: keine Störung
+        con.execute("INSERT OR REPLACE INTO quelle (host, versuch) VALUES ('shop.example', ?)", (vor(1.9),))
+        self.assertFalse(lage()[0])
+        con.execute("UPDATE quelle SET versuch = ?", (vor(2.1),))
+        self.assertTrue(lage()[0])
+        self.assertFalse(lage(an=False)[0])
+        con.execute("UPDATE quelle SET ruhe_bis = ?", (vor(-1),))
+        self.assertFalse(lage()[0])                                              # der einzige Shop ruht
+
+        def probe(tage, zustand):
+            con.execute("INSERT INTO probe (am, host, art, zustand) VALUES (?, 'shop.example', 'abruf', ?)", (vor(tage), zustand))
+        for t in (6, 5, 4, 3):
+            probe(t, "gesperrt")
+        self.assertEqual(lage()[1], [])                                          # lieferte noch nie Preise
+        probe(6.5, "ok")
+        self.assertEqual(lage()[1], [])
+        con.execute("DELETE FROM probe WHERE zustand = 'ok'")
+        probe(8, "ok")
+        self.assertEqual(lage()[1], ["shop.example"])
+        probe(1, "pruefen")                                                      # ein Vorschlag heißt: Der Shop liefert noch
+        self.assertEqual(lage()[1], [])
+        con.execute("DELETE FROM probe WHERE zustand = 'pruefen'")
+        con.execute("UPDATE vorhaben SET status = 'gekauft' WHERE id = ?", (vid,))
+        self.assertEqual(lage()[1], [])
 
     def test_status(self):
         leeren()
