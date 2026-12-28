@@ -79,7 +79,7 @@ Tests als Text zusammen: mit den getesteten Adressen, ohne Vorhaben und ohne Ang
 
 ### Benachrichtigungen aufs Handy
 
-Die Kaufzentrale kann erreichte Zielpreise, eine Wochenübersicht und Störungen über einen eigenen **ntfy**-Server melden. Alles bleibt im
+Die Kaufzentrale kann erreichte Zielpreise, Preisstürze, eine Wochenübersicht und Störungen über einen eigenen **ntfy**-Server melden. Alles bleibt im
 Heimnetz; unterwegs kommt das Handy per VPN heran. Einrichten: [docs/benachrichtigungen.md](docs/benachrichtigungen.md),
 danach *Einstellungen → Benachrichtigungen*. Anfangs ist die Funktion aus, Gäste bekommen keine Nachrichten.
 
