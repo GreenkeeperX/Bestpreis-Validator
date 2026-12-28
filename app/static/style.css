@@ -265,3 +265,4 @@ dl.legend dd{margin:0}
 @media (max-width:600px){header.top h1{flex:1;font-size:17px;margin:0;white-space:nowrap}header.top h1 a{gap:7px}.pille{max-width:90px}header.top .meta{order:3;flex-basis:100%;font-size:12px}}
 #nav:empty{display:none}
 .form label.haken{flex-direction:row;align-items:center;gap:6px;font-size:13px;color:var(--ink)}
+.arten{gap:8px;margin-bottom:8px;font-size:13px}

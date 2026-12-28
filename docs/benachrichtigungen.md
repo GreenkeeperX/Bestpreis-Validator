@@ -97,5 +97,5 @@ ntfy im selben Docker-Netz, geht als Adresse auch `http://ntfy:8080`.
 | Wochenübersicht | einmal je Woche, wenn unter *Zu prüfen* etwas wartet |
 | Störung | wenn der Speicher fast voll ist oder die Sicherung fehlt, einmal je Störung |
 
-Nachts von 22 bis 8 Uhr bleibt es still, abschaltbar. Kommt eine Nachricht nicht an, steht der Grund in den Einstellungen, und die nächste Runde versucht
+Jede Art lässt sich einzeln abschalten. Nachts von 22 bis 8 Uhr bleibt es still, abschaltbar. Kommt eine Nachricht nicht an, steht der Grund in den Einstellungen, und die nächste Runde versucht
 es wieder. Das Token liegt in der Datenbank und damit auch in deinen Sicherungen; es darf nur senden, nicht lesen.

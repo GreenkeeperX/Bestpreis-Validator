@@ -1709,6 +1709,21 @@ class MeldenTest(unittest.TestCase):
         (_, text, _), = self.runde()
         self.assertEqual(text, "Ein Vorhaben hat seinen Zielpreis erreicht.")
 
+    def test_zielpreise_abschaltbar(self):
+        con = db.connect()                                                       # Stand vor 0.7.1: den Haken gab es noch nicht
+        self.assertEqual(con.execute("SELECT count(*) FROM einstellung WHERE schluessel = 'melde_ziel'").fetchone()[0], 0)
+        con.close()
+        self.assertIs(melden.zeigen()["ziel"], True)
+        vid = self.treffer()
+        self.assertEqual(len(self.runde()), 1)
+        melden.einstellen({"ziel": False})
+        self.preis(vid, 12000)
+        self.assertEqual(self.runde(), [])
+        self.preis(vid, 9000)
+        self.assertEqual(self.runde(), [])
+        melden.einstellen({"ziel": True})                                        # war zwischendurch über dem Ziel: meldet sich wieder
+        self.assertEqual(len(self.runde()), 1)
+
     def test_was_nicht_gemeldet_wird(self):
         self.treffer(quelle="")                                                  # von Hand eingetragen
         self.treffer("Zu teuer", 11000)

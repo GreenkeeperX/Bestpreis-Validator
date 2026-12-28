@@ -1,5 +1,6 @@
 """Benachrichtigungen des Betreibers über einen eigenen ntfy-Server (Entscheidung 28.12.2026). Versand: app/ntfy.py.
 
+- Welche Art sich meldet, ist einstellbar (SCHALTER: ziel, woche, stoerung).
 - Zielpreis: alle Treffer des automatischen Abrufs seit der letzten Runde in einer Nachricht. Es gilt die Regel des Preisweckers; was
   schon gemeldet ist, kommt erst bei einem noch niedrigeren Preis wieder oder wenn der Preis zwischendurch über dem Ziel lag.
   Von Hand eingetragene Preise melden sich nicht: Wer sie einträgt, kennt sie.
@@ -17,7 +18,7 @@ from . import betrieb, db, geld, ntfy, sources, vorhaben
 RUNDE = 1800                          # Sekunden zwischen zwei Runden; so sammeln sich Treffer in einer Nachricht
 NACHT = (22, 8)                       # Uhrzeiten, dazwischen bleibt es still
 ZEILEN = 10                           # so viele Treffer nennt eine Nachricht einzeln
-SCHALTER = {"an": False, "inhalt": True, "woche": True, "stoerung": True, "nacht": True}
+SCHALTER = {"an": False, "ziel": True, "inhalt": True, "woche": True, "stoerung": True, "nacht": True}
 _lock = threading.Lock()
 
 
@@ -108,7 +109,7 @@ def _zielpreise(s):
         vorhaben._write(lambda con: con.executemany("DELETE FROM meldung WHERE vorhaben = ?", vorbei))
     treffer = [v for v in alle.values() if v["klingelt"] and v["bester"]["quelle"] == "abruf"
                and (v["id"] not in gemeldet or v["bester"]["gesamt"] < gemeldet[v["id"]])]
-    if not treffer:
+    if not treffer or not s["ziel"]:                    # abgeschaltet: Das Aufräumen oben läuft weiter, damit der Stand stimmt
         return
     n = len(treffer)
     if s["inhalt"]:
