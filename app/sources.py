@@ -1,9 +1,10 @@
 """Version und Neuigkeiten. Jede Version bekommt eine neue Nummer und einen Eintrag oben in NEUIGKEITEN."""
 
-VERSION = "0.7.0"
+VERSION = "0.7.1"
 
 # (Version, Datum, Text): die Oberfläche zeigt die Einträge seit dem letzten Besuch unter „Was ist neu?“
 NEUIGKEITEN = [
+    ("0.7.1", "2026-12-28", "Benachrichtigungen: je Art ein Haken, jetzt auch für erreichte Zielpreise. Bisherige Einstellungen bleiben."),
     ("0.7.0", "2026-12-28", "Benachrichtigungen aufs Handy über einen eigenen ntfy-Server: erreichte Zielpreise, Wochenübersicht und Störungen, "
                             "nachts still. Einzurichten unter Einstellungen, anfangs aus. Datum und Uhrzeit im Container folgen jetzt der "
                             "deutschen Zeit."),
