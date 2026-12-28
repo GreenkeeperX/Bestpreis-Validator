@@ -74,6 +74,9 @@ const statusChip = (s) => `<span class="chip${s === "eingang" ? " w" : s === "ge
 const prioMark = (p) => `<span class="prio p${p}" data-tip="Priorität ${["", "hoch", "mittel", "niedrig"][p]}">${["", "▲", "•", "▽"][p]}</span>`;
 
 const zustandChip = (z) => z && z !== "neu" ? ` <span class="chip" data-tip="Keine Neuware: zählt nur als bester Preis, wenn es keinen Neupreis gibt, und wird nie golden">${esc(S.stand.zustand[z])}</span>` : "";
+const altName = (v, p) => { const a = p.alternative && v.alternativen.find((x) => x.id === p.alternative); return a ? a.name : ""; };
+// Tatsächliche Kosten: bezahlt abzüglich Cashback; null, solange kein Betrag bekannt ist
+const kosten = (v) => v.bezahlt == null ? null : v.bezahlt - (v.cashback || 0);
 const tagChips = (tags) => tags.map((t) => `<button class="chip tag" data-act="tagfilter" data-v="${esc(t)}" data-tip="Nur Vorhaben mit diesem Tag">#${esc(t)}</button>`).join(" ");
 // Belegter bester Preis: Neuware, Versand bekannt, nicht veraltet, lieferbar. Nur der wird golden
 const belegt = (v, p) => !!v.bester && p.id === v.bester.id && !p.versand_offen && !p.veraltet && !p.nicht_lieferbar && p.zustand === "neu";
@@ -86,11 +89,12 @@ function preisZelle(v, mitShop = true) {
   if (!b && v.schaetz != null) return `<span class="unk" data-tip="Dein Schätzpreis; noch kein Preis erfasst">geschätzt ${eur(v.schaetz)}</span>`;
   if (!b) return `<span class="unk" data-tip="Noch kein Preis erfasst">–</span>`;
   const cls = b.veraltet ? "old" : belegt(v, b) ? "best" : "";
-  const tip = [`${b.shop}: ${eur(b.betrag)}${b.versand == null ? " + Versand unbekannt" : b.versand ? ` + ${eur(b.versand)} Versand` : " inkl. Versand"}${b.zustand !== "neu" ? ` (${S.stand.zustand[b.zustand]})` : ""}`,
+  const an = altName(v, b);
+  const tip = [an, `${b.shop}: ${eur(b.betrag)}${b.versand == null ? " + Versand unbekannt" : b.versand ? ` + ${eur(b.versand)} Versand` : " inkl. Versand"}${b.zustand !== "neu" ? ` (${S.stand.zustand[b.zustand]})` : ""}`,
     `Stand ${day(b.am)} (${ago(b.alter)})${b.veraltet ? ", veraltet" : ""}`,
     v.preise.length > 1 ? `Günstigster von ${v.preise.length} aktuellen Preisen` : "Einziger aktueller Preis",
     v.tief != null && v.tief < b.gesamt ? `Bisheriges Tief: ${eur(v.tief)}` : ""].filter(Boolean).join("\n");
-  return `<span class="money ${cls}" data-tip="${esc(tip)}">${b.versand_offen ? "≈ " : belegt(v, b) ? "★ " : ""}${eur(b.gesamt)}</span>${mitShop ? `<div class="sub">${esc(b.shop)}${zustandChip(b.zustand)}${b.veraltet ? ` · <span class="old">${esc(ago(b.alter))}</span>` : ""}</div>` : ""}`;
+  return `<span class="money ${cls}" data-tip="${esc(tip)}">${b.versand_offen ? "≈ " : belegt(v, b) ? "★ " : ""}${eur(b.gesamt)}</span>${mitShop ? `<div class="sub">${esc(b.shop)}${an ? ` · ${esc(an)}` : ""}${zustandChip(b.zustand)}${b.veraltet ? ` · <span class="old">${esc(ago(b.alter))}</span>` : ""}</div>` : ""}`;
 }
 /* Preis jetzt gegenüber dem Preis bei Aufnahme, in Prozent; null, wenn sich beides nicht vergleichen lässt */
 function seitAufnahme(v) {
@@ -160,8 +164,8 @@ function zeigeKarte(el) {
   place(box, el);
 }
 function karteHtml(v) {
-  const rows = v.preise.map((p) => `<tr><td>${esc(p.shop)}${p.zustand !== "neu" ? ` <span class="muted">${esc(S.stand.zustand[p.zustand])}</span>` : ""}</td><td class="r"><span class="${belegt(v, p) ? "best" : p.veraltet ? "old" : ""}">${eur(p.gesamt)}</span>${p.versand_offen ? " <span class=muted>+ Versand?</span>" : ""}</td><td class="muted">${esc(ago(p.alter))}</td></tr>`).join("");
-  return `<b>${esc(v.titel)}</b><div class="muted">${esc(S.stand.status[v.status])} · Priorität ${["", "hoch", "mittel", "niedrig"][v.prio]}${v.kategorie ? " · " + esc(v.kategorie) : ""}${v.menge > 1 ? ` · ${v.menge} Stück` : ""}${v.tags.length ? " · " + v.tags.map((t) => "#" + esc(t)).join(" ") : ""}</div>
+  const rows = v.preise.map((p) => `<tr><td>${esc(p.shop)}${altName(v, p) ? ` <span class="muted">${esc(altName(v, p))}</span>` : ""}${p.zustand !== "neu" ? ` <span class="muted">${esc(S.stand.zustand[p.zustand])}</span>` : ""}</td><td class="r"><span class="${belegt(v, p) ? "best" : p.veraltet ? "old" : ""}">${eur(p.gesamt)}</span>${p.versand_offen ? " <span class=muted>+ Versand?</span>" : ""}</td><td class="muted">${esc(ago(p.alter))}</td></tr>`).join("");
+  return `<b>${esc(v.titel)}</b><div class="muted">${esc(S.stand.status[v.status])} · Priorität ${["", "hoch", "mittel", "niedrig"][v.prio]}${v.kategorie ? " · " + esc(v.kategorie) : ""}${v.menge > 1 ? ` · ${v.gekauft ? `noch ${v.rest} von ` : ""}${v.menge} Stück` : ""}${v.tags.length ? " · " + v.tags.map((t) => "#" + esc(t)).join(" ") : ""}</div>
     ${rows ? `<table>${rows}</table>` : `<p class="muted">Noch kein Preis erfasst.</p>`}
     ${kleineLinie(v)}
     ${[v.ziel != null ? `Ziel ${eur(v.ziel)}` : "", v.start ? `bei Aufnahme ${eur(v.start.gesamt)}` : "", v.tief90 ? `Tief ${S.stand.tief_tage} Tage ${eur(v.tief90.gesamt)}` : "", v.kaufmonat ? `geplant ${monat(v.kaufmonat)}` : ""].filter(Boolean).map((x) => `<div>${esc(x)}</div>`).join("")}

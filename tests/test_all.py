@@ -939,6 +939,149 @@ class WeckerTest(unittest.TestCase):
                 vorhaben.speichern({"id": self.vid, "kaufmonat": falsch})
 
 
+class AlternativenTest(unittest.TestCase):
+    """0.5.1: Alternativen mit eigenen Links und Preisen."""
+    def setUp(self):
+        leeren()
+        self.vid = vorhaben.speichern({"titel": "Kaffeemühle", "status": "aktiv", "ziel": "100", "url": "https://shop.example/a"})["id"]
+        self.alt = vorhaben.alternative_speichern({"vorhaben": self.vid, "name": "Modell B", "url": "https://shop.example/b"})["id"]
+
+    def preis(self, betrag, **mehr):
+        return vorhaben.preis_neu({"vorhaben": self.vid, "shop": "A", "betrag": betrag, "versand": "0", **mehr})["id"]
+
+    def test_vorhaben_zaehlt_einmal(self):
+        self.preis("120")
+        self.preis("90", url="https://shop.example/b")                         # gehört über den Link zu Modell B
+        liste = vorhaben.alle()
+        self.assertEqual(len(liste), 1)
+        self.assertEqual((liste[0]["bester"]["gesamt"], liste[0]["bester"]["alternative"], len(liste[0]["preise"])), (9000, self.alt, 2))
+        self.assertTrue(liste[0]["klingelt"])
+        self.assertEqual(vorhaben.eins(self.vid)["alternativen"][0]["bester"]["gesamt"], 9000)
+
+    def test_ausscheiden(self):
+        self.preis("120")
+        self.preis("90", alternative=self.alt)
+        vorhaben.wecker_abhaken({"id": self.vid})
+        marke = vorhaben.alternative_speichern({"id": self.alt, "zaehlt": False})["zurueck"]
+        v = vorhaben.eins(self.vid)
+        self.assertEqual((v["bester"]["gesamt"], v["tief"], [p["gesamt"] for p in v["preise_aus"]]), (12000, 12000, [9000]))
+        self.assertEqual((vorhaben.alle()[0]["bester"]["gesamt"], v["wecker"]), (12000, None))
+        self.assertEqual(abruf.jetzt_pruefen({"vorhaben": self.vid})["links"], 1)          # ausgeschiedene nicht mehr abrufen
+        con = db.connect()
+        con.execute("UPDATE pruefung SET faellig = '2999-01-01'")
+        self.assertIsNone(abruf._naechster(con, 5))
+        con.close()
+        vorhaben.zurueck({"marke": marke})
+        self.assertEqual(vorhaben.eins(self.vid)["bester"]["gesamt"], 9000)
+
+    def test_abruf_traegt_bei_der_alternative_ein(self):
+        lid = vorhaben.eins(self.vid)["links"][1]["id"]
+        abruf.HOLEN = lambda url: (url, seite("jsonld-einfach.html"))
+        try:
+            abruf.link_pruefen(lid)
+        finally:
+            abruf.HOLEN = abruf.holen
+        v = vorhaben.eins(self.vid)
+        self.assertEqual((v["verlauf"][0]["alternative"], v["ean"]), (self.alt, ""))
+        marke = vorhaben.link_alternative({"id": lid, "alternative": None})["zurueck"]     # Preise gehen mit
+        self.assertIsNone(vorhaben.eins(self.vid)["verlauf"][0]["alternative"])
+        vorhaben.zurueck({"marke": marke})
+        self.assertEqual(vorhaben.eins(self.vid)["verlauf"][0]["alternative"], self.alt)
+
+    def test_loeschen_zurueck(self):
+        self.preis("90", url="https://shop.example/b")
+        vorher = vorhaben.eins(self.vid)
+        marke = vorhaben.alternative_weg({"id": self.alt})["zurueck"]
+        v = vorhaben.eins(self.vid)
+        self.assertEqual((v["alternativen"], len(v["links"]), v["verlauf"]), ([], 1, []))
+        vorhaben.zurueck({"marke": marke})
+        self.assertEqual(vorhaben.eins(self.vid), vorher)
+        marke = vorhaben.alternative_weg({"id": self.alt})["zurueck"]
+        neu = vorhaben.alternative_speichern({"vorhaben": self.vid, "name": "C"})["id"]     # Nummer inzwischen vergeben
+        self.assertEqual(neu, self.alt)
+        vorhaben.zurueck({"marke": marke})
+        v = vorhaben.eins(self.vid)
+        nummer = {a["name"]: a["id"] for a in v["alternativen"]}
+        self.assertEqual(v["verlauf"][0]["alternative"], nummer["Modell B"])
+        marke = vorhaben.loeschen({"id": self.vid})["zurueck"]
+        vorhaben.zurueck({"marke": marke})
+        self.assertEqual(vorhaben.eins(self.vid), v)
+
+    def test_fehler(self):
+        fremd = vorhaben.speichern({"titel": "Anderes"})["id"]
+        for body in ({"vorhaben": self.vid, "name": "modell b"}, {"vorhaben": self.vid, "name": " "},
+                     {"vorhaben": self.vid, "name": "D", "url": "https://shop.example/a"}):
+            with self.assertRaises(ValueError):
+                vorhaben.alternative_speichern(body)
+        self.assertEqual(len(vorhaben.eins(self.vid)["alternativen"]), 1)
+        with self.assertRaises(ValueError):
+            vorhaben.preis_neu({"vorhaben": fremd, "shop": "A", "betrag": "1", "alternative": self.alt})
+        with self.assertRaises(LookupError):
+            vorhaben.alternative_speichern({"vorhaben": 999999, "name": "X"})
+
+
+class KaufTest(unittest.TestCase):
+    """0.5.1: mehrere Käufe, Restmenge, Cashback."""
+    def setUp(self):
+        leeren()
+        self.vid = vorhaben.speichern({"titel": "Lampe", "status": "aktiv", "menge": 3})["id"]
+
+    def test_teilkaeufe(self):
+        r = vorhaben.kauf_speichern({"vorhaben": self.vid, "menge": 2, "betrag": "50", "cashback": "4,50", "shop": "A"})
+        self.assertEqual((r["fertig"], r["rest"]), (False, 1))
+        v = vorhaben.alle()[0]
+        self.assertEqual((v["status"], v["gekauft"], v["rest"], v["bezahlt"], v["cashback"]), ("aktiv", 2, 1, 5000, 450))
+        r = vorhaben.kauf_speichern({"vorhaben": self.vid, "menge": 1})
+        v = vorhaben.eins(self.vid)
+        self.assertEqual((r["fertig"], v["status"], v["rest"], v["bezahlt"], v["betrag_offen"]), (True, "gekauft", 0, 5000, 1))
+        vorhaben.zurueck({"marke": r["zurueck"]})
+        v = vorhaben.eins(self.vid)
+        self.assertEqual((v["status"], len(v["kaeufe"])), ("aktiv", 1))
+
+    def test_status_gekauft_ergaenzt_kauf(self):
+        marke = vorhaben.speichern({"id": self.vid, "status": "gekauft"})["zurueck"]
+        v = vorhaben.eins(self.vid)
+        self.assertEqual((v["gekauft"], v["bezahlt"], v["gekauft_am"]), (3, None, vorhaben._today()))      # unbekannt ist nicht 0
+        vorhaben.zurueck({"marke": marke})
+        self.assertEqual(vorhaben.eins(self.vid)["kaeufe"], [])
+        vorhaben.kauf_speichern({"vorhaben": self.vid, "menge": 1})
+        r = vorhaben.sammel({"ids": [self.vid, vorhaben.speichern({"titel": "B"})["id"]], "aktion": "status", "wert": "gekauft"})
+        self.assertEqual([v["gekauft"] for v in vorhaben.alle()], [1, 1])                       # Teilkauf bleibt, wie er ist
+        vorhaben.zurueck({"marke": r["zurueck"]})
+        self.assertEqual([(v["status"], v["gekauft"]) for v in vorhaben.alle()], [("aktiv", 1), ("eingang", 0)])
+
+    def test_aendern_und_fehler(self):
+        kid = vorhaben.kauf_speichern({"vorhaben": self.vid, "menge": 1, "betrag": "20"})["id"]
+        marke = vorhaben.kauf_speichern({"id": kid, "cashback": "2"})["zurueck"]
+        self.assertEqual((vorhaben.eins(self.vid)["bezahlt"], vorhaben.eins(self.vid)["cashback"]), (2000, 200))
+        vorhaben.zurueck({"marke": marke})
+        self.assertIsNone(vorhaben.eins(self.vid)["cashback"])
+        for falsch in ({"cashback": "21"}, {"menge": -1}, {"am": "2999-01-01"}):
+            with self.assertRaises(ValueError):
+                vorhaben.kauf_speichern({"id": kid, **falsch})
+        marke = vorhaben.kauf_weg({"id": kid})["zurueck"]
+        self.assertIsNone(vorhaben.eins(self.vid)["bezahlt"])
+        vorhaben.zurueck({"marke": marke})
+        self.assertEqual(vorhaben.eins(self.vid)["kaeufe"][0]["id"], kid)
+
+    def test_alte_kaeufe_werden_uebernommen(self):
+        with tempfile.TemporaryDirectory() as ordner:
+            alt = os.path.join(ordner, "alt.db")
+            con = db.connect(alt)
+            for sql in db.SCHEMA[:5]:
+                con.execute(sql)
+            t = "2026-12-03T00:00:00+00:00"
+            con.executemany("INSERT INTO vorhaben (titel, status, menge, bezahlt, gekauft_am, angelegt, geaendert) VALUES (?,?,?,?,?,?,?)",
+                            [("A", "gekauft", 2, 1500, "2026-12-01", t, t), ("B", "gekauft", 1, None, None, t, t), ("C", "aktiv", 1, None, "2026-12-01", t, t)])
+            con.close()
+            for _ in range(2):                                                 # der zweite Start legt nichts doppelt an
+                db.migrate(alt)
+            con = db.connect(alt)
+            self.assertEqual([tuple(r) for r in con.execute("SELECT vorhaben, am, menge, betrag FROM kauf ORDER BY id")],
+                             [(1, "2026-12-01", 2, 1500), (2, "2026-12-03", 1, None)])
+            con.close()
+
+
 class WiederherstellenTest(unittest.TestCase):
     def setUp(self):
         leeren()

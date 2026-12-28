@@ -8,17 +8,17 @@ import secrets
 import threading
 
 MERKEN = 30
-_eintraege = collections.OrderedDict()       # Marke -> (Änderungen, gelöschte Zeilen)
+_eintraege = collections.OrderedDict()       # Marke -> (Änderungen, gelöschte Zeilen, neue Zeilen)
 _lock = threading.Lock()
 
 
-def merken(aendern=(), geloescht=None):
-    """aendern: [(Tabelle, id, alt, neu)], geloescht: {Tabelle: [Zeilen]}. Gibt die Marke für den Knopf zurück."""
-    if not aendern and not any((geloescht or {}).values()):
+def merken(aendern=(), geloescht=None, neu=()):
+    """aendern: [(Tabelle, id, alt, neu)], geloescht: {Tabelle: [Zeilen]}, neu: [(Tabelle, Zeile)]. Gibt die Marke für den Knopf zurück."""
+    if not aendern and not neu and not any((geloescht or {}).values()):
         return None
     marke = secrets.token_urlsafe(12)
     with _lock:
-        _eintraege[marke] = (list(aendern), geloescht or {})
+        _eintraege[marke] = (list(aendern), geloescht or {}, list(neu))
         while len(_eintraege) > MERKEN:
             _eintraege.popitem(last=False)
     return marke
@@ -66,8 +66,13 @@ def _einfuegen(con, tabelle, zeile):
 
 def anwenden(con, eintrag):
     """Gibt zurück, wie viele Zeilen zurückgenommen wurden."""
-    aendern, geloescht = eintrag
+    aendern, geloescht, angelegt = eintrag
     n = 0
+    for tabelle, zeile in angelegt:              # nur löschen, was seitdem niemand bearbeitet hat
+        r = con.execute(f"SELECT * FROM {tabelle} WHERE id = ?", (zeile["id"],)).fetchone()
+        if r and dict(r) == zeile:
+            con.execute(f"DELETE FROM {tabelle} WHERE id = ?", (zeile["id"],))
+            n += 1
     for tabelle, rid, alt, neu in aendern:
         r = con.execute(f"SELECT * FROM {tabelle} WHERE id = ?", (rid,)).fetchone()
         if not r or any(r[k] != neu[k] for k in alt if k != "geaendert"):
@@ -75,17 +80,21 @@ def anwenden(con, eintrag):
         setzen = {k: v for k, v in alt.items() if r[k] == neu[k]}
         con.execute(f"UPDATE {tabelle} SET {', '.join(k + ' = ?' for k in setzen)} WHERE id = ?", (*setzen.values(), rid))
         n += 1
-    nummer = {"vorhaben": {}, "link": {}}
+    nummer = {"vorhaben": {}, "alternative": {}, "link": {}}
     for z in geloescht.get("vorhaben", ()):
         nummer["vorhaben"][z["id"]] = _einfuegen(con, "vorhaben", z)
         n += 1
-    for tabelle, eltern in (("link", "vorhaben"), ("preis", "vorhaben"), ("pruefung", "link")):
+    for tabelle, eltern in (("alternative", "vorhaben"), ("kauf", "vorhaben"), ("link", "vorhaben"), ("preis", "vorhaben"), ("pruefung", "link")):
         for z in geloescht.get(tabelle, ()):
             ziel = nummer[eltern].get(z[eltern], z[eltern])
             if ziel is None or not con.execute(f"SELECT 1 FROM {eltern} WHERE id = ?", (ziel,)).fetchone():
                 continue
-            neu = _einfuegen(con, tabelle, {**z, eltern: ziel})
-            if tabelle == "link":
-                nummer["link"][z["id"]] = neu
+            z = {**z, eltern: ziel}
+            if z.get("alternative") is not None:
+                a = nummer["alternative"].get(z["alternative"], z["alternative"])
+                z["alternative"] = a if con.execute("SELECT 1 FROM alternative WHERE id = ? AND vorhaben = ?", (a, ziel)).fetchone() else None
+            neu = _einfuegen(con, tabelle, z)
+            if tabelle in nummer:
+                nummer[tabelle][z["id"]] = neu
             n += tabelle != "pruefung" and neu is not None
     return n

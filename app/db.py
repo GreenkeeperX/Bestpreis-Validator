@@ -83,6 +83,25 @@ SCHEMA = (
         verfuegbar INTEGER,
         titel TEXT NOT NULL DEFAULT '',
         ean TEXT NOT NULL DEFAULT '')""",
+    # Alternativen und Käufe (0.5.1). Links und Preise ohne Alternative gehören zum Vorhaben selbst
+    """CREATE TABLE IF NOT EXISTS alternative (
+        id INTEGER PRIMARY KEY,
+        vorhaben INTEGER NOT NULL REFERENCES vorhaben(id) ON DELETE CASCADE,
+        name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+        zaehlt INTEGER NOT NULL DEFAULT 1,
+        angelegt TEXT NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS kauf (
+        id INTEGER PRIMARY KEY,
+        vorhaben INTEGER NOT NULL REFERENCES vorhaben(id) ON DELETE CASCADE,
+        am TEXT NOT NULL,
+        menge INTEGER NOT NULL DEFAULT 1 CHECK (menge >= 1),
+        betrag INTEGER CHECK (betrag IS NULL OR betrag >= 0),
+        cashback INTEGER CHECK (cashback IS NULL OR cashback >= 0),
+        shop TEXT NOT NULL DEFAULT '',
+        artikel TEXT NOT NULL DEFAULT '',
+        notiz TEXT NOT NULL DEFAULT '',
+        angelegt TEXT NOT NULL)""",
+    "CREATE INDEX IF NOT EXISTS kauf_vorhaben ON kauf(vorhaben)",
 )
 # Spalten, die später dazukommen: (Tabelle, Spalte, Typ). Alte Dateien bekommen sie beim Start
 COLUMNS = (
@@ -100,6 +119,8 @@ COLUMNS = (
     ("vorhaben", "wecker", "INTEGER"),                     # Gesamtpreis, zu dem der Preiswecker abgehakt wurde (0.5)
     ("vorhaben", "kaufmonat", "TEXT"),                     # geplant, JJJJ-MM (0.5)
     ("vorhaben", "schaetz", "INTEGER"),                    # Schätzpreis je Stück, solange kein Preis da ist (0.5)
+    ("link", "alternative", "INTEGER REFERENCES alternative(id) ON DELETE SET NULL"),     # (0.5.1)
+    ("preis", "alternative", "INTEGER REFERENCES alternative(id) ON DELETE SET NULL"),    # (0.5.1)
 )
 
 
@@ -120,7 +141,7 @@ def connect(p=None):
 
 def _needs_migration(con):
     have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    if not {"vorhaben", "link", "preis", "einstellung", "sitzung", "quelle", "pruefung"} <= have:
+    if not {"vorhaben", "link", "preis", "einstellung", "sitzung", "quelle", "pruefung", "alternative", "kauf"} <= have:
         return True
     return any(col not in [r[1] for r in con.execute(f"PRAGMA table_info({t})")] for t, col, _ in COLUMNS)
 
@@ -135,6 +156,7 @@ def migrate(p=None):
             if _needs_migration(con):
                 if p is None and con.execute("SELECT count(*) FROM sqlite_master WHERE name='vorhaben'").fetchone()[0]:
                     backup("vor-update")
+                ohne_kauf = not con.execute("SELECT 1 FROM sqlite_master WHERE name = 'kauf'").fetchone()
                 con.execute("BEGIN")
                 for sql in SCHEMA:
                     con.execute(sql)
@@ -143,6 +165,9 @@ def migrate(p=None):
                         con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
                 for lid, url in con.execute("SELECT id, url FROM link WHERE host = ''").fetchall():
                     con.execute("UPDATE link SET host = ? WHERE id = ?", (links.hauptdomain(url), lid))
+                if ohne_kauf:       # bis 0.5.0 stand der eine Kauf am Vorhaben; die Spalten bezahlt und gekauft_am ruhen seitdem
+                    con.execute("INSERT INTO kauf (vorhaben, am, menge, betrag, angelegt) SELECT id, coalesce(gekauft_am, substr(geaendert, 1, 10)), "
+                                "menge, bezahlt, geaendert FROM vorhaben WHERE status = 'gekauft' OR bezahlt IS NOT NULL")
                 con.execute("COMMIT")
         finally:
             con.close()

@@ -1,9 +1,12 @@
 """Version und Neuigkeiten. Jede Version bekommt eine neue Nummer und einen Eintrag oben in NEUIGKEITEN."""
 
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 
 # (Version, Datum, Text): die Oberfläche zeigt die Einträge seit dem letzten Besuch unter „Was ist neu?“
 NEUIGKEITEN = [
+    ("0.5.1", "2026-12-28", "Alternativen: mehrere Produkte je Vorhaben mit eigenen Links und Preisen, das Vorhaben zählt einmal. "
+                            "Mehrere Käufe je Vorhaben mit Menge, Betrag und Cashback; die Liste zeigt, was noch fehlt. Bisherige "
+                            "Käufe sind übernommen."),
     ("0.5.0", "2026-12-28", "Preiswecker: erreicht ein Preis dein Ziel, steht es oben in der Liste und unter „Zu prüfen“, bis du "
                             "es abhakst. Verlaufslinie, Preis bei Aufnahme und Tief der letzten 90 Tage. Kaufmonat und "
                             "Schätzpreis am Vorhaben; die Liste lässt sich nach Kaufmonat gruppieren. Beim Tief zählen Preise "

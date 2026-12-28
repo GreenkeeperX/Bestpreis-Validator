@@ -99,14 +99,15 @@ def stand():
 def export_csv():
     out = io.StringIO()
     w = csv.writer(out, delimiter=";")
-    w.writerow(["Titel", "Status", "Priorität", "Kategorie", "Tags", "Menge", "Zielpreis", "Schätzpreis", "Bester Preis", "Shop", "Zustand", "Preis vom",
-                "Preis bei Aufnahme", "Tief 90 Tage", "Kaufmonat", "Wiedervorlage", "Bezahlt", "Gekauft am", "Links", "Herkunft", "Notiz"])
+    w.writerow(["Titel", "Status", "Priorität", "Kategorie", "Tags", "Menge", "Restmenge", "Zielpreis", "Schätzpreis", "Bester Preis", "Shop", "Zustand", "Preis vom",
+                "Preis bei Aufnahme", "Tief 90 Tage", "Kaufmonat", "Wiedervorlage", "Bezahlt", "Cashback", "Gekauft am", "Alternativen", "Links", "Herkunft", "Notiz"])
     for v in vorhaben.alle():
         b = v["bester"] or {}
-        w.writerow([v["titel"], vorhaben.STATUS[v["status"]], vorhaben.PRIO[v["prio"]], v["kategorie"], ", ".join(v["tags"]), v["menge"],
+        w.writerow([v["titel"], vorhaben.STATUS[v["status"]], vorhaben.PRIO[v["prio"]], v["kategorie"], ", ".join(v["tags"]), v["menge"], v["rest"],
                     geld.text(v["ziel"], ""), geld.text(v["schaetz"], ""), geld.text(b.get("gesamt"), ""), b.get("shop", ""), vorhaben.ZUSTAND.get(b.get("zustand"), ""), b.get("am", ""),
                     geld.text((v["start"] or {}).get("gesamt"), ""), geld.text((v["tief90"] or {}).get("gesamt"), ""), v["kaufmonat"] or "",
-                    v["wieder"] or "", geld.text(v["bezahlt"], ""), v["gekauft_am"] or "",
+                    v["wieder"] or "", geld.text(v["bezahlt"], ""), geld.text(v["cashback"], ""), v["gekauft_am"] or "",
+                    ", ".join(a["name"] for a in v["alternativen"]),
                     " ".join(l["url"] for l in v["links"]), v["herkunft"], v["notiz"]])
     return ("﻿" + out.getvalue()).encode("utf-8")      # BOM: Excel erkennt sonst die Umlaute nicht
 
@@ -151,6 +152,11 @@ class Handler(BaseHTTPRequestHandler):
         "/api/vorhaben/sammel": vorhaben.sammel,
         "/api/link/neu": vorhaben.link_neu,
         "/api/link/weg": vorhaben.link_weg,
+        "/api/link/alternative": vorhaben.link_alternative,
+        "/api/alternative/speichern": vorhaben.alternative_speichern,
+        "/api/alternative/weg": vorhaben.alternative_weg,
+        "/api/kauf/speichern": vorhaben.kauf_speichern,
+        "/api/kauf/weg": vorhaben.kauf_weg,
         "/api/preis/neu": vorhaben.preis_neu,
         "/api/preis/aendern": vorhaben.preis_aendern,
         "/api/preis/weg": vorhaben.preis_weg,
