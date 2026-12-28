@@ -17,7 +17,8 @@ die Excel-Liste. Läuft als kleiner Container im Heimnetz (Portainer), ohne Kont
 4. **Preise.** Die Kaufzentrale ruft die Links offener Vorhaben etwa einmal am Tag selbst ab (siehe unten). Von Hand
    geht es in den Einzelheiten: Preis, Versand, Datum und Zustand je Shop; ✎ berichtigt einen Preis. Je Shop zählt der
    jüngste Preis. Gebrauchtes und B-Ware zählen nur, wenn es keinen Neupreis gibt.
-   Die Links „Suchen bei“ öffnen Geizhals, Idealo, Amazon, mydealz und Google Shopping mit dem Titel.
+   Die Links „Suchen bei“ öffnen Geizhals, Idealo, Amazon, mydealz und Google Shopping mit dem Titel und, wenn bekannt,
+   mit der EAN.
 5. **Zielpreis erreicht.** Der **Preiswecker** meldet sich oben in der Liste, unter *Zu prüfen* und im Titel des
    Browser-Tabs, bis du ihn mit *Gesehen* abhakst. Danach erst wieder, wenn der Preis noch weiter fällt oder zwischendurch
    über dem Ziel lag. Eine offene Seite lädt dafür alle zehn Minuten nach. Er meldet sich nicht bei veralteten Preisen
@@ -46,7 +47,13 @@ für diesen Link. Automatische Preise tragen ein ⟳, höchstens einer je Link u
 - Streichpreise, UVP und Mitgliederpreise zählen nicht. Weicht ein Preis um mehr als das Dreifache vom letzten ab,
   wird er ein Vorschlag.
 - Meldet die Seite „nicht lieferbar“ (schema.org), zählt der Shop nicht als bester Preis.
-- Bei Vergleichsseiten mit Angebotsliste (AggregateOffer) wird der „ab“-Preis eingetragen.
+- Bei **Geizhals** (Seiten einzelner Artikel) zählt das günstigste Neuware-Angebot inklusive Versand, mit dem Namen des
+  Händlers. Der Versand gilt für die günstigste Zahlungsart ohne Vorkasse-Rabatt; Angaben wie „ab 2,99 €“ gelten als
+  unbekannt. Alle Angebote stehen aufklappbar beim Link. Seiten mit mehreren Varianten ergeben nur einen Vorschlag.
+- Bei anderen Vergleichsseiten wird der „ab“-Preis eingetragen, der Versand bleibt unbekannt.
+- Nennt ein Shop den Versand nicht, hilft eine **Versandregel** (*Einstellungen → Automatischer Abruf*, ✎): Pauschale und
+  „frei ab“. Sie gilt auch für „Seite lesen“ und gleich für den jüngsten automatischen Preis; solche Beträge tragen ein *.
+  Die Angabe der Seite geht immer vor.
 - Findet der Abruf eine EAN, steht sie am Vorhaben; zwei Vorhaben mit derselben EAN bekommen einen Hinweis.
 
 Schonend und ehrlich: Die Kaufzentrale meldet sich als `Kaufzentrale/<Version> (privater Preisvergleich, selbst
@@ -57,8 +64,10 @@ solche Shops (oft Amazon) bleibt das Lesezeichen. Abgerufen wird nur das öffent
 Heimnetz, auch nicht über Weiterleitungen.
 
 Unter *Einstellungen → Automatischer Abruf* stehen je Shop Status, letzter Erfolg, letzter Versuch und Grund. Ein
-Shop lässt sich dort ganz abschalten. Der **Verbindungstest** ruft eine Adresse ab und zeigt, was jeder Leser findet,
-ohne etwas zu speichern. In den Einzelheiten holt *Jetzt abrufen* die Links eines Vorhabens nach vorn.
+Shop lässt sich dort ganz abschalten. Die **Trefferquote** sagt, wie viele Abrufe und Tests der letzten 30 Tage einen
+eindeutigen Preis brachten. Der **Verbindungstest** ruft bis zu 20 Adressen nacheinander ab, mit dem üblichen Abstand je Shop,
+und zeigt, was jeder Leser findet, ohne einen Preis zu speichern. *Protokoll kopieren* fasst Trefferquoten und die letzten
+Tests als Text zusammen: mit den getesteten Adressen, ohne Vorhaben und ohne Angaben zum eigenen Server. In den Einzelheiten holt *Jetzt abrufen* die Links eines Vorhabens nach vorn.
 
 | Variable | Wirkung |
 |---|---|

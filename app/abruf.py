@@ -13,6 +13,7 @@ Regeln (CLAUDE.md, wie im eShopKompass):
 import datetime
 import gzip
 import ipaddress
+import json
 import os
 import random
 import re
@@ -24,7 +25,7 @@ import urllib.parse
 import urllib.request
 import zlib
 
-from . import db, lesen, links, sources
+from . import db, geld, lesen, links, sources
 
 USER_AGENT = f"Kaufzentrale/{sources.VERSION} (privater Preisvergleich, selbst gehostet)"
 MAX_BYTES = 3_000_000
@@ -38,6 +39,8 @@ _PRUEFSEITE = re.compile(r"(?i)(/cdn-cgi/challenge-platform|cf-browser-verificat
                          r"api-services-support@amazon)")
 _PRUEFSEITE_KLEIN = re.compile(r"(?i)(captcha|are you a robot|are you human|unusual traffic|automated access|"
                                r"bist du ein mensch|sind sie ein mensch|kein roboter|just a moment|checking your browser)")
+PROBE_TAGE = 30                    # so lange zählt ein Abruf für die Trefferquote
+PROTOKOLL_TESTS = 40               # so viele Verbindungstests stehen im Protokoll
 _wecker = threading.Event()
 _zustand = {"laeuft": None, "seit": None}
 
@@ -226,12 +229,22 @@ def quellen():
             "SELECT count(*) FROM link l JOIN vorhaben v ON v.id = l.vorhaben LEFT JOIN pruefung p ON p.link = l.id "
             "LEFT JOIN alternative a ON a.id = l.alternative "
             f"WHERE v.status IN ('eingang','aktiv','spaeter') AND coalesce(a.zaehlt, 1) = 1 AND (p.faellig IS NULL OR p.faellig <= ?)", (_iso(_jetzt()),)).fetchone()[0]
+        bekannt = {q["host"] for q in rows}         # noch nie abgerufene Shops, damit sie schon eine Versandregel bekommen können
+        for r in con.execute("SELECT host, count(*) AS links FROM link WHERE host != '' GROUP BY host"):
+            if r["host"] not in bekannt:
+                rows.append({"host": r["host"], "aus": 0, "ruhe_bis": None, "versuch": None, "erfolg": None, "status": "", "grund": "",
+                             "versand": None, "versand_frei": None, "links": r["links"]})
+        quoten = _quoten(con)
+        tests = con.execute("SELECT count(*) FROM probe WHERE art = 'test'").fetchone()[0]
     finally:
         con.close()
+    rows.sort(key=lambda q: q["host"])
     for q in rows:
         q["ruht"] = ruht(q)
+        q["quote"] = quoten.get(q["host"])
+        q["vergleich"] = links.vergleichsseite(q["host"])
     return {"an": s["an"], "stunden": s["stunden"], "abstand": s["abstand"], "faellig": warte,
-            "laeuft": _zustand["laeuft"], "kennung": USER_AGENT, "quellen": rows}
+            "tests": tests, "probe_tage": PROBE_TAGE, "laeuft": _zustand["laeuft"], "kennung": USER_AGENT, "quellen": rows}
 
 
 def quelle_schalten(body):
@@ -247,6 +260,95 @@ def quelle_schalten(body):
     return {"ok": True}
 
 
+def versandregel_setzen(body):
+    """Pauschale und „frei ab“ eines Shops; beides leer löscht die Regel. Gilt für neue Preise ohne bekannten Versand und
+    gleich für den jüngsten automatischen Preis jedes Links. Ältere Preise bleiben, wie sie waren."""
+    host = links.hauptdomain(str(body.get("host") or "").strip().lower())
+    if not host:
+        raise ValueError("Shop fehlt")
+    if links.vergleichsseite(host):
+        raise ValueError("Bei einem Preisvergleich hat jeder Händler eigenen Versand")
+    pauschale, frei = geld.wert(body.get("versand")), geld.wert(body.get("frei_ab"))
+    from .vorhaben import _write, versand_regel
+
+    def run(con):
+        _quelle(con, host)
+        con.execute("UPDATE quelle SET versand = ?, versand_frei = ? WHERE host = ?", (pauschale, frei, host))
+        n = 0
+        for l in con.execute("SELECT vorhaben, url FROM link WHERE host = ?", (host,)).fetchall():
+            p = con.execute("SELECT id, betrag, versand, versand_regel, methode FROM preis WHERE vorhaben = ? AND url = ? AND quelle = 'abruf' "
+                            "ORDER BY am DESC, id DESC LIMIT 1", (l["vorhaben"], l["url"])).fetchone()
+            if p and (p["versand"] is None or p["versand_regel"]):
+                v = versand_regel(con, l["url"], p["betrag"])
+                con.execute("UPDATE preis SET versand = ?, versand_regel = ? WHERE id = ?", (v, int(v is not None), p["id"]))
+                n += v != p["versand"]
+        return n
+    return {"ok": True, "preise": _write(run)}
+
+
+# ------------------------------------------------------------------ Trefferquote und Protokoll
+
+def _probe_merken(con, host, art, zustand, grund="", methode="", ms=None, einzel=None):
+    """Ergebnis eines Abrufs oder Tests festhalten; was älter als PROBE_TAGE ist, fällt weg."""
+    con.execute("DELETE FROM probe WHERE am < ?", (_iso(_jetzt() - datetime.timedelta(days=PROBE_TAGE)),))
+    con.execute("INSERT INTO probe (am, host, art, zustand, grund, methode, ms, einzel) VALUES (?,?,?,?,?,?,?,?)",
+                (_iso(_jetzt()), host, art, zustand, grund, methode, ms, json.dumps(einzel, ensure_ascii=False) if einzel else ""))
+
+
+def _quoten(con):
+    """Je Shop: wie viele Abrufe und Tests der letzten PROBE_TAGE einen eindeutigen Preis brachten."""
+    out = {}
+    for r in con.execute("SELECT host, zustand, count(*) AS n FROM probe WHERE am >= ? GROUP BY host, zustand",
+                         (_iso(_jetzt() - datetime.timedelta(days=PROBE_TAGE)),)):
+        q = out.setdefault(r["host"], {"alle": 0, "ok": 0, "pruefen": 0, "nichts": 0, "gesperrt": 0, "fehler": 0})
+        q["alle"] += r["n"]
+        q[r["zustand"]] += r["n"]
+    return out
+
+
+_ZUSTAND_TEXT = {"ok": "eindeutig", "pruefen": "Vorschlag", "nichts": "kein Preis", "gesperrt": "gesperrt", "fehler": "Fehler"}
+
+
+def protokoll():
+    """Trefferquote je Shop und die letzten Verbindungstests als Text zum Weitergeben. Enthält nur die getesteten Adressen
+    und was dort gelesen wurde: keine Vorhaben, keine Adressen aus der Liste, nichts über den eigenen Server."""
+    con = db.connect()
+    try:
+        quoten = _quoten(con)
+        tests = con.execute("SELECT * FROM probe WHERE art = 'test' ORDER BY id DESC LIMIT ?", (PROTOKOLL_TESTS,)).fetchall()[::-1]
+    finally:
+        con.close()
+    z = [f"Kaufzentrale {sources.VERSION}, Protokoll des Abrufs vom {_iso(_jetzt())[:16].replace('T', ' ')} UTC", "",
+         f"Trefferquote je Shop, Abrufe und Tests der letzten {PROBE_TAGE} Tage:"]
+    for host, q in sorted(quoten.items()):
+        rest = ", ".join(f"{q[k]} {t}" for k, t in _ZUSTAND_TEXT.items() if q[k])
+        z.append(f"- {host}: {q['ok']} von {q['alle']} ({rest})")
+    if not quoten:
+        z.append("- noch keine Abrufe")
+    z += ["", f"Verbindungstests ({len(tests)}):" if tests else "Noch kein Verbindungstest."]
+    for i, t in enumerate(tests, 1):
+        e = json.loads(t["einzel"] or "{}")
+        z += ["", f"{i}. {e.get('url') or t['host']}",
+              f"   {_ZUSTAND_TEXT[t['zustand']]}{': ' + t['grund'] if t['grund'] else ''} · {t['ms']} ms"
+              + (f" · {e['kb']} KB" if "kb" in e else "") + f" · {t['am'][:16].replace('T', ' ')} UTC"]
+        if e.get("ende"):
+            z.append(f"   weitergeleitet nach {e['ende']}")
+        if "titel" in e:
+            liefer = {True: "ja", False: "nein"}.get(e["verfuegbar"], "unbekannt")
+            z.append(f"   Titel: {e['titel'] or '-'} · EAN: {e['ean'] or '-'} · lieferbar: {liefer}")
+            for k in e["kandidaten"]:
+                versand = "unbekannt" if k["versand"] is None else geld.text(k["versand"])
+                haendler = f", {k['haendler']}" if k.get("haendler") else ""
+                betrag = geld.text(k["betrag"]) if k["waehrung"] == "EUR" else f"{k['betrag'] / 100:.2f} {k['waehrung']}"
+                z.append(f"   {k['methode']}: {betrag}, Versand {versand}, {k['art']}{haendler}")
+            for h in e["hinweise"]:
+                z.append(f"   Hinweis: {h}")
+            s = e["spuren"]
+            z.append(f"   Aufbau: JSON-LD {s['ldbloecke']} ({', '.join(s['jsonld']) or '-'}) · Microdata {', '.join(s['microdata']) or '-'}"
+                     f" · Meta {', '.join(s['meta']) or '-'} · Muster {s['muster']} · Angebote {s['angebote']}")
+    return {"text": "\n".join(z) + "\n", "tests": len(tests)}
+
+
 # ------------------------------------------------------------------ einen Link prüfen
 
 def _bewerten(url, html, bevorzugt=None, zuletzt=None):
@@ -257,24 +359,48 @@ def _bewerten(url, html, bevorzugt=None, zuletzt=None):
 
 def test(body):
     """Verbindungstest: eine Adresse abrufen und zeigen, was die Leser finden. Speichert keinen Preis; der Abruf
-    zählt aber für die Quelle (eine Sperre lässt sie ruhen)."""
+    zählt aber für die Quelle (eine Sperre lässt sie ruhen) und die Trefferquote. War der Shop gerade erst dran, steht in
+    „warten“, nach wie vielen Sekunden der Test wieder darf."""
     url = links.clean(str(body.get("url") or ""))[0]
     host = links.hauptdomain(url)
     from .vorhaben import _write
-    q = _write(lambda con: _quelle(con, host))
+    abstand = einstellungen()["abstand"]
+
+    def anmelden(con):
+        """Shop belegen, damit Test und Warteschlange den Abstand einhalten. Gibt Quelle und Wartezeit zurück."""
+        q = _quelle(con, host)
+        seit = (_jetzt() - datetime.datetime.fromisoformat(q["versuch"])).total_seconds() if q["versuch"] else abstand
+        warten = max(0, int(abstand - seit + 0.999))
+        if not ruht(q) and not warten:
+            con.execute("UPDATE quelle SET versuch = ? WHERE host = ?", (_iso(_jetzt()), host))
+        return q, warten
+    q, warten = _write(anmelden)
     if ruht(q):
         return {"url": url, "host": host, "ok": False, "fehler": f"Quelle {ruht(q)}; der Test wartet wie der Abruf."}
+    if warten:
+        return {"url": url, "host": host, "ok": False, "warten": warten, "fehler": f"Der Shop war gerade dran, noch {warten} Sekunden Pause"}
     start = time.monotonic()
     try:
         ende, html = HOLEN(url)
     except Fehler as e:
+        ms = round((time.monotonic() - start) * 1000)
+
+        def gescheitert(con):
+            _quelle_merken(con, host, e)
+            _probe_merken(con, host, "test", "gesperrt" if e.art == "gesperrt" else "fehler", str(e), ms=ms, einzel={"url": url})
         if e.art != "adresse":
-            _write(lambda con: _quelle_merken(con, host, e))
-        return {"url": url, "host": host, "ok": False, "fehler": str(e), "art": e.art,
-                "ms": round((time.monotonic() - start) * 1000)}
-    _write(lambda con: _quelle_merken(con, host))
+            _write(gescheitert)
+        return {"url": url, "host": host, "ok": False, "fehler": str(e), "art": e.art, "ms": ms}
+    ms = round((time.monotonic() - start) * 1000)
     ergebnis, zustand, kandidat, grund = _bewerten(ende, html)
-    return {"url": url, "host": host, "ok": True, "ende": ende, "ms": round((time.monotonic() - start) * 1000),
+
+    def merken(con):
+        _quelle_merken(con, host)
+        _probe_merken(con, host, "test", zustand, grund, kandidat["methode"] if kandidat else "", ms,
+                      {"url": url, "ende": ende if ende != url else "", "kb": round(len(html) / 1024), "titel": ergebnis["titel"][:120],
+                       **{k: ergebnis[k] for k in ("ean", "verfuegbar", "kandidaten", "hinweise", "spuren")}})
+    _write(merken)
+    return {"url": url, "host": host, "ok": True, "ende": ende, "ms": ms,
             "bytes": len(html), "ergebnis": ergebnis, "zustand": zustand, "kandidat": kandidat, "grund": grund}
 
 
@@ -312,11 +438,13 @@ def link_pruefen(lid):
     s = einstellungen()
     jetzt = _jetzt()
     naechste = _iso(jetzt + datetime.timedelta(hours=s["stunden"], minutes=random.randint(0, 90)))
+    start = time.monotonic()
     try:
         ende, html = HOLEN(l["url"])
         fehler = None
     except Fehler as e:
         fehler, html, ende = e, "", l["url"]
+    ms = round((time.monotonic() - start) * 1000)
     if fehler is None:
         ergebnis, zustand, kandidat, grund = _bewerten(ende, html, l["methode"] or None, letzter and letzter[0])
         if (links.clean(ende)[1] != l["schluessel"] and links.hauptdomain(ende) == l["host"]
@@ -333,11 +461,13 @@ def link_pruefen(lid):
             return
         if fehler is None or fehler.art != "adresse":
             _quelle_merken(con, l["host"], fehler)
+            _probe_merken(con, l["host"], "abruf", zustand, grund, kandidat["methode"] if kandidat else "", ms)
         werte = {"versuch": _iso(jetzt), "zustand": zustand, "grund": grund, "faellig": naechste,
-                 "betrag": None, "versand": None, "methode": "", "art": ""}
+                 "betrag": None, "versand": None, "methode": "", "art": "", "angebote": ""}
         if ergebnis:
             werte.update(titel=ergebnis["titel"][:300], ean=ergebnis["ean"],
-                         verfuegbar=None if ergebnis["verfuegbar"] is None else int(ergebnis["verfuegbar"]))
+                         verfuegbar=None if ergebnis["verfuegbar"] is None else int(ergebnis["verfuegbar"]),
+                         angebote=json.dumps(ergebnis["angebote"], ensure_ascii=False) if ergebnis["angebote"] else "")
         if kandidat:
             werte.update(betrag=kandidat["betrag"], versand=kandidat["versand"], methode=kandidat["methode"], art=kandidat["art"])
         if zustand == "ok":
@@ -356,6 +486,8 @@ def link_pruefen(lid):
 
 def _anderes_produkt(alt, neu):
     """Leitet die Adresse auf einen anderen Pfad um (nicht nur http -> https, www oder ein Schrägstrich)?"""
+    if lesen.artikelnummer(alt) and lesen.artikelnummer(alt) == lesen.artikelnummer(neu):
+        return False
     pfad = lambda u: urllib.parse.urlsplit(u).path.rstrip("/").lower()
     return pfad(alt) != pfad(neu) and pfad(neu) not in ("", "/")
 
@@ -363,15 +495,20 @@ def _anderes_produkt(alt, neu):
 def _preis_eintragen(con, l, kandidat, verfuegbar, heute):
     """Höchstens ein automatischer Preis je Link und Tag: gibt es heute schon einen, wird er aktualisiert."""
     notiz = "automatisch, Bestpreis laut Vergleichsseite" if kandidat["art"] == "ab" else "automatisch"
+    versand, haendler = kandidat["versand"], kandidat.get("haendler") or ""
+    if versand is None:
+        from .vorhaben import versand_regel
+        versand = versand_regel(con, l["url"], kandidat["betrag"])
+    regel = int(versand is not None and kandidat["versand"] is None)
     r = con.execute("SELECT id FROM preis WHERE vorhaben = ? AND url = ? AND quelle = 'abruf' AND am = ?",
                     (l["vorhaben"], l["url"], heute)).fetchone()
     if r:
-        con.execute("UPDATE preis SET betrag = ?, versand = ?, lieferbar = ?, methode = ?, notiz = ? WHERE id = ?",
-                    (kandidat["betrag"], kandidat["versand"], verfuegbar, kandidat["methode"], notiz, r[0]))
+        con.execute("UPDATE preis SET betrag = ?, versand = ?, versand_regel = ?, haendler = ?, lieferbar = ?, methode = ?, notiz = ? WHERE id = ?",
+                    (kandidat["betrag"], versand, regel, haendler, verfuegbar, kandidat["methode"], notiz, r[0]))
     else:
-        con.execute("INSERT INTO preis (vorhaben, shop, betrag, versand, url, notiz, am, angelegt, quelle, lieferbar, methode, zustand, alternative) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,(SELECT alternative FROM link WHERE id = ?))",
-                    (l["vorhaben"], l["shop"], kandidat["betrag"], kandidat["versand"], l["url"], notiz, heute, db.now(),
+        con.execute("INSERT INTO preis (vorhaben, shop, betrag, versand, versand_regel, haendler, url, notiz, am, angelegt, quelle, lieferbar, methode, zustand, alternative) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,(SELECT alternative FROM link WHERE id = ?))",
+                    (l["vorhaben"], l["shop"], kandidat["betrag"], versand, regel, haendler, l["url"], notiz, heute, db.now(),
                      "abruf", verfuegbar, kandidat["methode"], l["zustand"], l["id"]))
 
 
@@ -388,6 +525,8 @@ def vorschlag(body):
             raise LookupError("Kein Vorschlag für diesen Link")
         if nehmen:
             k = {"betrag": p["betrag"], "versand": p["versand"], "methode": p["methode"], "art": p["art"] or "preis"}
+            if p["art"] == "angebot" and p["angebote"]:
+                k["haendler"] = json.loads(p["angebote"])[0]["shop"]
             _preis_eintragen(con, dict(l), k, p["verfuegbar"], _today())
             con.execute("UPDATE link SET methode = ? WHERE id = ?", (p["methode"], lid))
         con.execute("UPDATE pruefung SET zustand = ?, grund = ?, erfolg = coalesce(?, erfolg) WHERE link = ?",

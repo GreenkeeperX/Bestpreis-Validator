@@ -144,6 +144,7 @@ class Handler(BaseHTTPRequestHandler):
         "/api/stand": stand,
         "/api/sicherungen": lambda: {"sicherungen": db.backups(), "keep": db.BACKUP_KEEP},
         "/api/quellen": abruf.quellen,
+        "/api/abruf/protokoll": abruf.protokoll,
     }
     POST = {
         "/api/vorhaben/speichern": vorhaben.speichern,
@@ -172,6 +173,7 @@ class Handler(BaseHTTPRequestHandler):
         "/api/abruf/test": abruf.test,
         "/api/abruf/vorschlag": abruf.vorschlag,
         "/api/quelle": abruf.quelle_schalten,
+        "/api/quelle/versand": abruf.versandregel_setzen,
     }
     BODY_MAX = {"/api/einlesen/vorschau": 7_500_000, "/api/einlesen/uebernehmen": 6_000_000}
 

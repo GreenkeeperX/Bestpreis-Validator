@@ -153,8 +153,7 @@ document.addEventListener("click", async (e) => {
   else if (act === "dateiweg") { EIN.datei = null; EIN.text = $("#eintext").value; einlesenZeichnen(); }
   else if (act === "nobm") { e.preventDefault(); hinweis("Nicht hier klicken: in die Lesezeichenleiste ziehen und auf der Shopseite anklicken", "err"); }
   else if (act === "bmcopy") {
-    try { await navigator.clipboard.writeText(bookmarklet()); hinweis("Code kopiert"); }
-    catch (err) { prompt("Code kopieren:", bookmarklet()); }
+    if (await kopieren(bookmarklet())) hinweis("Code kopiert"); else prompt("Code kopieren:", bookmarklet());
   }
   else if (act === "abmelden" || act === "alleab") {
     if (act === "alleab" && !confirm("Alle Geräte abmelden, auch dieses?")) return;
@@ -173,6 +172,8 @@ document.addEventListener("click", async (e) => {
   else if (act === "quelleaus") {
     try { await api("/api/quelle", {host: b.dataset.host, aus: b.dataset.v === "1"}); einstellungenZeichnen(); } catch (err) { fehler("Quelle")(err); }
   }
+  else if (act === "protokoll") { protokollKopieren(); }
+  else if (act === "versandedit") { versandEdit = b.dataset.host || null; await einstellungenZeichnen(); const f = $('form[data-form="versandregel"]'); if (f) { f.scrollIntoView({block: "center"}); f.versand.focus(); } }
   else if (act === "sichern") {
     try { const r = await api("/api/sicherung/jetzt", {}); hinweis(`Gesichert: ${r.name}`); einstellungenZeichnen(); } catch (err) { fehler("Sicherung")(err); }
   }
@@ -259,6 +260,8 @@ document.addEventListener("submit", async (e) => {
     try { await api("/api/alternative/speichern", {vorhaben: S.arg, name: form.name.value, url: form.url.value}); await laden(); hinweis("Alternative hinzugefügt"); detailZeichnen(S.arg); } catch (err) { fehler("Alternative")(err); }
   } else if (form.dataset.form === "abruftest") {
     abrufTest(form);
+  } else if (form.dataset.form === "versandregel") {
+    versandregelSpeichern(form);
   } else if (form.dataset.form === "link") {
     try { const r = await api("/api/link/neu", {vorhaben: S.arg, url: form.url.value}); await laden(); hinweis(r.neu ? "Link hinzugefügt" : "Den Link gibt es hier schon"); detailZeichnen(S.arg); } catch (err) { fehler("Link")(err); }
   }

@@ -102,6 +102,18 @@ SCHEMA = (
         notiz TEXT NOT NULL DEFAULT '',
         angelegt TEXT NOT NULL)""",
     "CREATE INDEX IF NOT EXISTS kauf_vorhaben ON kauf(vorhaben)",
+    # Ergebnis jedes Abrufs und jedes Verbindungstests, für Trefferquote und Protokoll (0.5.2); nach 30 Tagen gelöscht
+    """CREATE TABLE IF NOT EXISTS probe (
+        id INTEGER PRIMARY KEY,
+        am TEXT NOT NULL,
+        host TEXT NOT NULL,
+        art TEXT NOT NULL,
+        zustand TEXT NOT NULL,
+        grund TEXT NOT NULL DEFAULT '',
+        methode TEXT NOT NULL DEFAULT '',
+        ms INTEGER,
+        einzel TEXT NOT NULL DEFAULT '')""",
+    "CREATE INDEX IF NOT EXISTS probe_am ON probe(am)",
 )
 # Spalten, die später dazukommen: (Tabelle, Spalte, Typ). Alte Dateien bekommen sie beim Start
 COLUMNS = (
@@ -121,6 +133,11 @@ COLUMNS = (
     ("vorhaben", "schaetz", "INTEGER"),                    # Schätzpreis je Stück, solange kein Preis da ist (0.5)
     ("link", "alternative", "INTEGER REFERENCES alternative(id) ON DELETE SET NULL"),     # (0.5.1)
     ("preis", "alternative", "INTEGER REFERENCES alternative(id) ON DELETE SET NULL"),    # (0.5.1)
+    ("quelle", "versand", "INTEGER"),                      # Versandregel: Pauschale, NULL unbekannt (0.5.2)
+    ("quelle", "versand_frei", "INTEGER"),                 # Versandregel: frei ab diesem Preis (0.5.2)
+    ("preis", "versand_regel", "INTEGER NOT NULL DEFAULT 0"),   # 1: Versand stammt aus der Regel des Shops (0.5.2)
+    ("preis", "haendler", "TEXT NOT NULL DEFAULT ''"),     # Anbieter hinter dem Preis einer Vergleichsseite (0.5.2)
+    ("pruefung", "angebote", "TEXT NOT NULL DEFAULT ''"),  # Angebotsliste der Vergleichsseite als JSON, bestes zuerst (0.5.2)
 )
 
 
@@ -141,7 +158,7 @@ def connect(p=None):
 
 def _needs_migration(con):
     have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    if not {"vorhaben", "link", "preis", "einstellung", "sitzung", "quelle", "pruefung", "alternative", "kauf"} <= have:
+    if not {"vorhaben", "link", "preis", "einstellung", "sitzung", "quelle", "pruefung", "alternative", "kauf", "probe"} <= have:
         return True
     return any(col not in [r[1] for r in con.execute(f"PRAGMA table_info({t})")] for t, col, _ in COLUMNS)
 
@@ -240,7 +257,7 @@ def wiederherstellen(name):
             jetzt, neu = connect(), connect(tmp)
             try:
                 neu.execute("BEGIN")
-                for tabelle, wo in (("einstellung", "WHERE schluessel = 'passwort'"), ("sitzung", ""), ("quelle", "")):
+                for tabelle, wo in (("einstellung", "WHERE schluessel = 'passwort'"), ("sitzung", ""), ("quelle", ""), ("probe", "")):
                     neu.execute(f"DELETE FROM {tabelle} {wo}")
                     for r in jetzt.execute(f"SELECT * FROM {tabelle} {wo}").fetchall():
                         neu.execute(f"INSERT INTO {tabelle} ({', '.join(r.keys())}) VALUES ({', '.join('?' * len(r))})", tuple(r))

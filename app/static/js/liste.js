@@ -148,7 +148,7 @@ function weckerHtml() {
   const l = S.stand.vorhaben.filter((v) => v.klingelt).sort((a, b) => a.prio - b.prio || COLL.compare(a.titel, b.titel));
   if (!l.length) return "";
   return `<div class="banner ok wecker"><b>🔔 Zielpreis erreicht</b><ul>${l.slice(0, 5).map((v) => `<li><a href="#v/${v.id}">${esc(v.titel)}</a>
-      <span>${eur(v.bester.gesamt)} bei ${esc(v.bester.shop)}${altName(v, v.bester) ? ` (${esc(altName(v, v.bester))})` : ""}${zustandChip(v.bester.zustand)} · Ziel ${eur(v.ziel)}</span>
+      <span>${eur(v.bester.gesamt)} bei ${esc(shopName(v.bester))}${altName(v, v.bester) ? ` (${esc(altName(v, v.bester))})` : ""}${zustandChip(v.bester.zustand)} · Ziel ${eur(v.ziel)}</span>
       <button class="small" data-act="wecker" data-id="${v.id}" data-tip="${esc(WECKER_TIP)}">Gesehen</button></li>`).join("")}</ul>
     ${l.length > 5 ? `<a href="#eingang" data-act="zuziel">alle ${l.length} ansehen</a>` : ""}</div>`;
 }
