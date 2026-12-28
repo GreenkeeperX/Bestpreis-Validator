@@ -55,6 +55,11 @@ def shop(url):
     return labels[-1].capitalize() if labels else host
 
 
+def vergleichsseite(host):
+    """Preisvergleich statt Shop: die Preise gehören anderen Händlern."""
+    return bool(re.match(r"(geizhals|idealo|billiger)\.", host or ""))
+
+
 _ZWEITE_EBENE = {"co.uk", "com.au", "co.at", "or.at", "co.jp", "com.br", "co.nz", "com.tr", "com.cn"}
 
 

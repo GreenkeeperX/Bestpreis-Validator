@@ -22,8 +22,21 @@ const seit = (iso) => {
   if (a < 36 * 60) return `${pre} ${Math.round(a / 60)} Std.`;
   return `${pre} ${Math.round(a / 1440)} Tagen`;
 };
-const LESER = {jsonld: "Produktdaten (JSON-LD)", microdata: "Produktdaten (Microdata)", meta: "Meta-Angaben", muster: "Seitenmuster"};
+const LESER = {vergleich: "Angebotsliste", jsonld: "Produktdaten (JSON-LD)", microdata: "Produktdaten (Microdata)", meta: "Meta-Angaben", muster: "Seitenmuster"};
 const ago = (days) => days === 0 ? "heute" : days === 1 ? "gestern" : `vor ${days} Tagen`;
+// In die Zwischenablage. Ohne HTTPS gibt es navigator.clipboard nicht, dann über ein markiertes Textfeld
+async function kopieren(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* unten weiter */ }
+  const t = document.createElement("textarea");
+  t.value = text;
+  t.style.cssText = "position:fixed;opacity:0";
+  document.body.appendChild(t);
+  t.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) { /* dann eben von Hand */ }
+  t.remove();
+  return ok;
+}
 const local = {
   get(k, d) { try { const v = localStorage.getItem("kz." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem("kz." + k, JSON.stringify(v)); } catch (e) { /* privates Fenster: nur nicht merken */ } },
@@ -73,6 +86,8 @@ const STATUS_TIP = {
 const statusChip = (s) => `<span class="chip${s === "eingang" ? " w" : s === "gekauft" ? " go" : ""}" data-tip="${esc(STATUS_TIP[s])}">${esc(S.stand.status[s])}</span>`;
 const prioMark = (p) => `<span class="prio p${p}" data-tip="Priorität ${["", "hoch", "mittel", "niedrig"][p]}">${["", "▲", "•", "▽"][p]}</span>`;
 
+// Preis einer Vergleichsseite: der Händler dahinter gehört dazu
+const shopName = (p) => p.haendler ? `${p.haendler} über ${p.shop}` : p.shop;
 const zustandChip = (z) => z && z !== "neu" ? ` <span class="chip" data-tip="Keine Neuware: zählt nur als bester Preis, wenn es keinen Neupreis gibt, und wird nie golden">${esc(S.stand.zustand[z])}</span>` : "";
 const altName = (v, p) => { const a = p.alternative && v.alternativen.find((x) => x.id === p.alternative); return a ? a.name : ""; };
 // Tatsächliche Kosten: bezahlt abzüglich Cashback; null, solange kein Betrag bekannt ist
@@ -90,11 +105,11 @@ function preisZelle(v, mitShop = true) {
   if (!b) return `<span class="unk" data-tip="Noch kein Preis erfasst">–</span>`;
   const cls = b.veraltet ? "old" : belegt(v, b) ? "best" : "";
   const an = altName(v, b);
-  const tip = [an, `${b.shop}: ${eur(b.betrag)}${b.versand == null ? " + Versand unbekannt" : b.versand ? ` + ${eur(b.versand)} Versand` : " inkl. Versand"}${b.zustand !== "neu" ? ` (${S.stand.zustand[b.zustand]})` : ""}`,
+  const tip = [an, `${shopName(b)}: ${eur(b.betrag)}${b.versand == null ? " + Versand unbekannt" : b.versand ? ` + ${eur(b.versand)} Versand` : " inkl. Versand"}${b.versand_regel ? " (nach Versandregel)" : ""}${b.zustand !== "neu" ? ` (${S.stand.zustand[b.zustand]})` : ""}`,
     `Stand ${day(b.am)} (${ago(b.alter)})${b.veraltet ? ", veraltet" : ""}`,
     v.preise.length > 1 ? `Günstigster von ${v.preise.length} aktuellen Preisen` : "Einziger aktueller Preis",
     v.tief != null && v.tief < b.gesamt ? `Bisheriges Tief: ${eur(v.tief)}` : ""].filter(Boolean).join("\n");
-  return `<span class="money ${cls}" data-tip="${esc(tip)}">${b.versand_offen ? "≈ " : belegt(v, b) ? "★ " : ""}${eur(b.gesamt)}</span>${mitShop ? `<div class="sub">${esc(b.shop)}${an ? ` · ${esc(an)}` : ""}${zustandChip(b.zustand)}${b.veraltet ? ` · <span class="old">${esc(ago(b.alter))}</span>` : ""}</div>` : ""}`;
+  return `<span class="money ${cls}" data-tip="${esc(tip)}">${b.versand_offen ? "≈ " : belegt(v, b) ? "★ " : ""}${eur(b.gesamt)}</span>${mitShop ? `<div class="sub">${esc(shopName(b))}${an ? ` · ${esc(an)}` : ""}${zustandChip(b.zustand)}${b.veraltet ? ` · <span class="old">${esc(ago(b.alter))}</span>` : ""}</div>` : ""}`;
 }
 /* Preis jetzt gegenüber dem Preis bei Aufnahme, in Prozent; null, wenn sich beides nicht vergleichen lässt */
 function seitAufnahme(v) {

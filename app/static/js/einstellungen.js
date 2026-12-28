@@ -37,45 +37,99 @@ function legendeHtml() {
   </dl>`;
 }
 
-/* Automatischer Abruf: Zustand je Shop und Verbindungstest (wie im eShopKompass) */
+/* Automatischer Abruf: Zustand je Shop, Trefferquote, Versandregel und Verbindungstest (wie im eShopKompass) */
 function quellenKarte(qu) {
   const zeit = (iso) => iso ? `<span data-tip="${esc(new Date(iso).toLocaleString("de-DE"))}">${esc(seit(iso))}</span>` : `<span class="unk">–</span>`;
   const status = (q) => q.aus ? `<span class="unk">abgeschaltet</span>`
     : q.ruht ? `<span class="old" data-tip="${esc(q.grund)}">ruht ${esc(seit(q.ruhe_bis).replace(/^in /, "noch "))}</span>`
     : q.status === "ok" ? `<span class="goal-ok">✓ ok</span>`
     : q.status ? `<span class="over" data-tip="${esc(q.grund)}">${q.status === "gesperrt" ? "gesperrt" : "Fehler"}</span>` : `<span class="unk">neu</span>`;
-  const rows = qu.quellen.map((q) => `<tr><td><b>${esc(q.host)}</b></td><td>${status(q)}</td><td class="r">${zeit(q.erfolg)}</td>
-    <td class="r hide-s">${zeit(q.versuch)}</td><td class="r hide-s">${q.links}</td><td class="sub hide-s">${esc(q.grund)}</td>
+  const quote = (q) => q ? `<span data-tip="${esc(`Letzte ${qu.probe_tage} Tage, Abrufe und Tests:\n${[[q.ok, "eindeutig"], [q.pruefen, "Vorschlag"], [q.nichts, "ohne Preis"], [q.gesperrt, "gesperrt"], [q.fehler, "Fehler"]].filter(([n]) => n).map(([n, t]) => `${n} ${t}`).join(", ")}`)}">${Math.round(q.ok / q.alle * 100)} % <span class="muted">von ${q.alle}</span></span>` : `<span class="unk">–</span>`;
+  const rows = qu.quellen.map((q) => `<tr><td><b>${esc(q.host)}</b></td><td>${status(q)}</td><td class="r">${quote(q.quote)}</td><td class="r hide-s">${zeit(q.erfolg)}</td>
+    <td class="r hide-s">${zeit(q.versuch)}</td><td class="r hide-s">${q.links}</td><td class="nowrap">${q.vergleich ? `<span class="muted" data-tip="Jeder Händler hat eigenen Versand; er kommt aus der Angebotsliste">je Händler</span>` : `${regelText(q) || `<span class="unk">–</span>`} <button class="x" data-act="versandedit" data-host="${esc(q.host)}" data-tip="Versandregel: Pauschale und „frei ab“, wenn die Seite den Versand nicht nennt" aria-label="Versandregel für ${esc(q.host)} bearbeiten">✎</button>`}</td><td class="sub hide-s">${esc(q.grund)}</td>
     <td><button class="small" data-act="quelleaus" data-host="${esc(q.host)}" data-v="${q.aus ? 0 : 1}" data-tip="${q.aus ? "Wieder automatisch abrufen" : "Diesen Shop nie automatisch abrufen (etwa wenn er Abrufe ablehnt); das Lesezeichen geht weiter"}">${q.aus ? "einschalten" : "abschalten"}</button></td></tr>`).join("");
   return `<details class="card grp" open data-keep="quellen"><summary><b>Automatischer Abruf</b> ${qu.an ? `<span class="goal-ok">an</span>` : `<span class="unk">aus</span>`}
       <span class="muted">${qu.faellig} ${qu.faellig === 1 ? "Link" : "Links"} fällig${qu.laeuft ? " · ruft gerade ab" : ""}</span></summary>
     <p class="hint">Jeder Link offener Vorhaben wird etwa alle ${qu.stunden} Stunden abgerufen, beim selben Shop mit mindestens ${qu.abstand} Sekunden Abstand. Lehnt ein Shop ab (403, 429 oder eine Prüfseite), ruht er 24 Stunden; nach wiederholten Fehlern 1, 6 oder 24 Stunden. Die Kaufzentrale meldet sich ehrlich als <code>${esc(qu.kennung)}</code> und umgeht keine Sperre. Für gesperrte Shops bleibt das Lesezeichen „Seite lesen“.${qu.an ? "" : " Abgeschaltet über <code>ABRUF=aus</code>."}</p>
-    <form data-form="abruftest" class="row"><input name="url" class="grow" required placeholder="Verbindungstest: Adresse einer Produktseite"><button>Testen</button></form>
+    <form data-form="abruftest" class="row"><textarea name="url" class="grow" rows="2" required aria-label="Adressen für den Verbindungstest" placeholder="Verbindungstest: Adressen von Produktseiten, eine je Zeile"></textarea><button>Testen</button></form>
     <div id="abruftest"></div>
-    ${rows ? `<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Shop</th><th>Status</th><th class="r">Letzter Erfolg</th><th class="r hide-s">Letzter Versuch</th><th class="r hide-s">Links</th><th class="hide-s">Grund</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
-      : `<p class="hint">Noch kein Shop abgerufen.</p>`}
+    <div class="row" id="protokollzeile" style="margin-top:8px"><button data-act="protokoll" class="small">Protokoll kopieren</button><span class="hint">Trefferquote je Shop und die letzten Verbindungstests als Text (${qu.tests} ${qu.tests === 1 ? "Test" : "Tests"}). Enthält die getesteten Adressen, aber keine Vorhaben.</span></div>
+    <div id="protokoll"></div>
+    <div id="quellen">${rows ? `<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Shop</th><th>Status</th><th class="r">Trefferquote</th><th class="r hide-s">Letzter Erfolg</th><th class="r hide-s">Letzter Versuch</th><th class="r hide-s">Links</th><th>Versand</th><th class="hide-s">Grund</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${qu.quellen.filter((q) => q.host === versandEdit).map(regelForm).join("")}`
+      : `<p class="hint">Noch kein Shop abgerufen.</p>`}</div>
   </details>`;
 }
 
+/* Verbindungstest: eine oder mehrere Adressen nacheinander, mit dem Abstand je Shop, den der Server vorgibt */
 async function abrufTest(form) {
-  const box = $("#abruftest");
-  const knopf = $("button", form);
+  const box = $("#abruftest"), knopf = $("button", form);
+  const urls = [...new Set(form.url.value.split(/\s+/).filter(Boolean))];
+  if (!urls.length) return;
+  if (urls.length > 20) return hinweis("Höchstens 20 Adressen auf einmal", "err");
   knopf.disabled = true;
-  box.innerHTML = `<p class="hint">Rufe ab …</p>`;
-  try {
-    const r = await api("/api/abruf/test", {url: form.url.value});
-    if (!r.ok) {
-      box.innerHTML = `<p class="banner err">${esc(r.host)}: ${esc(r.fehler)}</p>`;
-    } else {
-      const e = r.ergebnis;
-      const kand = e.kandidaten.map((k) => `<tr><td>${esc(LESER[k.methode] || k.methode)}</td><td class="r">${k.waehrung === "EUR" ? eur(k.betrag) : `${(k.betrag / 100).toFixed(2)} ${esc(k.waehrung)}`}${k.art === "ab" ? " (ab)" : ""}</td><td class="r">${k.versand == null ? `<span class="unk">?</span>` : eur(k.versand)}</td></tr>`).join("");
-      const urteil = r.zustand === "ok" ? `<span class="goal-ok">✓ eindeutig: ${eur(r.kandidat.betrag)}</span>`
-        : r.zustand === "pruefen" ? `<span class="old">Vorschlag ${eur(r.kandidat.betrag)}: ${esc(r.grund)}</span>` : `<span class="unk">kein Preis: ${esc(r.grund)}</span>`;
-      box.innerHTML = `<div class="testbox"><b>${esc(e.titel || r.host)}</b><br>${urteil}
-        <div class="hint">${r.ms} ms · ${Math.round(r.bytes / 1024)} KB${r.ende !== r.url ? ` · weitergeleitet nach ${esc(r.ende)}` : ""}${e.ean ? ` · EAN ${esc(e.ean)}` : ""}${e.verfuegbar === false ? " · nicht lieferbar" : e.verfuegbar ? " · lieferbar" : ""}${e.hinweise.length ? ` · ${esc(e.hinweise.join("; "))}` : ""}</div>
-        ${kand ? `<table style="margin-top:6px"><thead><tr><th>Leser</th><th class="r">Preis</th><th class="r">Versand</th></tr></thead><tbody>${kand}</tbody></table>` : ""}
-        <p class="hint">Der Test speichert keinen Preis.</p></div>`;
-    }
-  } catch (e) { box.innerHTML = `<p class="banner err">${esc(e.message)}</p>`; }
+  box.innerHTML = `<p class="hint" data-lauf></p>`;
+  const lauf = $("[data-lauf]", box), da = () => document.body.contains(box);      // Seite gewechselt: aufhören
+  for (const [i, url] of urls.entries()) {
+    const wo = urls.length > 1 ? ` (${i + 1} von ${urls.length})` : "";
+    let r;
+    try {
+      for (;;) {
+        lauf.textContent = `Rufe ab${wo} …`;
+        r = await api("/api/abruf/test", {url});
+        if (!r.warten) break;
+        for (let s = r.warten; s > 0 && da(); s--) {
+          lauf.textContent = `${r.host} war gerade dran, noch ${s} s Pause${wo} …`;
+          await new Promise((ok) => setTimeout(ok, 1000));
+        }
+        if (!da()) return;
+      }
+      lauf.insertAdjacentHTML("beforebegin", testErgebnis(r));
+    } catch (e) { lauf.insertAdjacentHTML("beforebegin", `<p class="banner err">${esc(url.slice(0, 120))}: ${esc(e.message)}</p>`); }
+    if (!da()) return;
+  }
+  lauf.innerHTML = `Fertig. Die Tests speichern keinen Preis.`;
+  try {                                                     // Tabelle und Zahl der Tests auffrischen, die Ergebnisse bleiben stehen
+    const neu = new DOMParser().parseFromString(quellenKarte(await api("/api/quellen")), "text/html");
+    for (const id of ["#protokollzeile", "#quellen"]) if (da()) $(id).replaceWith($(id, neu));
+  } catch (e) { fehler("Quellen")(e); }
   knopf.disabled = false;
+}
+
+function testErgebnis(r) {
+  if (!r.ok) return `<p class="banner err">${esc(r.host)}: ${esc(r.fehler)}</p>`;
+  const e = r.ergebnis;
+  const kand = e.kandidaten.map((k) => `<tr><td>${esc(LESER[k.methode] || k.methode)}${k.haendler ? ` <span class="sub">${esc(k.haendler)}</span>` : ""}</td><td class="r">${k.waehrung === "EUR" ? eur(k.betrag) : `${(k.betrag / 100).toFixed(2)} ${esc(k.waehrung)}`}${k.art === "ab" ? " (ab)" : ""}</td><td class="r">${k.versand == null ? `<span class="unk">?</span>` : eur(k.versand)}</td></tr>`).join("");
+  const urteil = r.zustand === "ok" ? `<span class="goal-ok">✓ eindeutig: ${eur(r.kandidat.betrag)}</span>`
+    : r.zustand === "pruefen" ? `<span class="old">Vorschlag ${eur(r.kandidat.betrag)}: ${esc(r.grund)}</span>` : `<span class="unk">kein Preis: ${esc(r.grund)}</span>`;
+  return `<div class="testbox"><b>${esc(e.titel || r.host)}</b><br>${urteil}
+    <div class="hint">${r.ms} ms · ${Math.round(r.bytes / 1024)} KB${r.ende !== r.url ? ` · weitergeleitet nach ${esc(r.ende)}` : ""}${e.ean ? ` · EAN ${esc(e.ean)}` : ""}${e.verfuegbar === false ? " · nicht lieferbar" : e.verfuegbar ? " · lieferbar" : ""}${e.angebote.length ? ` · ${e.angebote.length} Angebote` : ""}${e.hinweise.length ? ` · ${esc(e.hinweise.join("; "))}` : ""}</div>
+    ${kand ? `<table style="margin-top:6px"><thead><tr><th>Leser</th><th class="r">Preis</th><th class="r">Versand</th></tr></thead><tbody>${kand}</tbody></table>` : ""}</div>`;
+}
+
+async function protokollKopieren() {
+  try {
+    const r = await api("/api/abruf/protokoll");
+    const ok = await kopieren(r.text);
+    const box = $("#protokoll");
+    if (box) { box.innerHTML = `<textarea readonly rows="12" aria-label="Protokoll">${esc(r.text)}</textarea>`; if (!ok) $("textarea", box).select(); }
+    hinweis(ok ? "Protokoll kopiert" : "Kopieren ging nicht: der Text ist markiert, mit Strg+C kopieren", ok ? "ok" : "err");
+  } catch (e) { fehler("Protokoll")(e); }
+}
+
+let versandEdit = null;      // Shop, dessen Versandregel gerade im Formular steht
+const regelText = (q) => q.versand == null && q.versand_frei == null ? "" : [q.versand != null ? (q.versand ? eur(q.versand) : "frei") : "", q.versand_frei != null ? `frei ab ${eur(q.versand_frei)}` : ""].filter(Boolean).join(", ");
+const regelForm = (q) => `<form data-form="versandregel" data-host="${esc(q.host)}" class="form edit">
+    <b class="wide">Versandregel für ${esc(q.host)}</b>
+    <label>Pauschale<input name="versand" inputmode="decimal" value="${eurIn(q.versand)}" placeholder="leer = unbekannt" data-tip="0 für immer versandkostenfrei"></label>
+    <label>Frei ab<input name="frei_ab" inputmode="decimal" value="${eurIn(q.versand_frei)}" placeholder="leer = nie" data-tip="Ab diesem Preis eines Stücks ist der Versand frei"></label>
+    <div class="row wide"><button class="primary">Speichern</button><button type="button" data-act="versandedit">Abbrechen</button><span class="hint">Gilt, wenn die Seite den Versand nicht nennt. Beide Felder leer löscht die Regel.</span></div></form>`;
+
+async function versandregelSpeichern(form) {
+  try {
+    const r = await api("/api/quelle/versand", {host: form.dataset.host, versand: form.versand.value, frei_ab: form.frei_ab.value});
+    versandEdit = null;
+    await laden();
+    hinweis(`Versandregel gespeichert${r.preise ? `, ${r.preise} ${r.preise === 1 ? "Preis" : "Preise"} angepasst` : ""}`);
+    einstellungenZeichnen();
+  } catch (e) { fehler("Versandregel")(e); }
 }

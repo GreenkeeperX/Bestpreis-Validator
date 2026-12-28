@@ -14,6 +14,7 @@ Begriffe (siehe README):
 """
 import datetime
 import itertools
+import json
 import re
 import urllib.parse
 
@@ -222,7 +223,7 @@ def alle():
             by_id[r["vorhaben"]]["_kaeufe"].append(_row(r))
         for r in con.execute("SELECT id, vorhaben, url, shop, titel FROM link ORDER BY id"):
             by_id[r["vorhaben"]]["links"].append(_row(r))
-        for r in con.execute("SELECT p.id, p.vorhaben, shop, betrag, versand, url, am, quelle, lieferbar, zustand, alternative FROM preis p "
+        for r in con.execute("SELECT p.id, p.vorhaben, shop, haendler, betrag, versand, versand_regel, url, am, quelle, lieferbar, zustand, alternative FROM preis p "
                              "LEFT JOIN alternative a ON a.id = p.alternative WHERE coalesce(a.zaehlt, 1) = 1"):
             by_id[r["vorhaben"]]["_preise"].append(_row(r))
         for v in items:
@@ -285,7 +286,7 @@ def eins(vid):
         v["links"] = [_row(x) for x in con.execute(
             "SELECT l.*, p.versuch AS p_versuch, p.erfolg AS p_erfolg, p.zustand AS p_zustand, p.grund AS p_grund, "
             "p.betrag AS p_betrag, p.versand AS p_versand, p.methode AS p_methode, p.art AS p_art, p.faellig AS p_faellig, "
-            "p.verfuegbar AS p_verfuegbar, q.aus AS q_aus, q.ruhe_bis AS q_ruhe_bis "
+            "p.verfuegbar AS p_verfuegbar, p.angebote AS p_angebote, q.aus AS q_aus, q.ruhe_bis AS q_ruhe_bis "
             "FROM link l LEFT JOIN pruefung p ON p.link = l.id LEFT JOIN quelle q ON q.host = l.host "
             "WHERE l.vorhaben = ? ORDER BY l.id", (vid,))]
         verlauf = [_row(x) for x in con.execute("SELECT * FROM preis WHERE vorhaben = ? ORDER BY am DESC, id DESC", (vid,))]
@@ -297,6 +298,7 @@ def eins(vid):
         con.close()
     jetzt = db.now()
     for l in v["links"]:
+        l["p_angebote"] = json.loads(l["p_angebote"] or "[]")
         l["q_ruht"] = bool(l["q_aus"]) or bool(l["q_ruhe_bis"] and l["q_ruhe_bis"] > jetzt)
     aus = {a["id"] for a in v["alternativen"] if not a["zaehlt"]}
     b = bewertung([p for p in verlauf if p["alternative"] not in aus], v["ziel"])
@@ -399,8 +401,21 @@ def _preis_felder(body):
     return {"shop": shop, "betrag": betrag, "versand": versand, "url": url, "notiz": _text(body, "notiz"), "am": am, "zustand": zustand}
 
 
-def _add_price(con, vid, body):
+def versand_regel(con, url, betrag):
+    """Versand nach der Regel des Shops (Pauschale, frei ab), sonst None. Der Warenwert ist der Preis eines Stücks."""
+    host = links.hauptdomain(url) if url else ""
+    r = con.execute("SELECT versand, versand_frei FROM quelle WHERE host = ?", (host,)).fetchone()
+    if not r:
+        return None
+    return 0 if r["versand_frei"] is not None and betrag >= r["versand_frei"] else r["versand"]
+
+
+def _add_price(con, vid, body, regel=False):
+    """regel: fehlt der Versand, gilt die Versandregel des Shops. Beim Eintragen von Hand heißt leer unbekannt."""
     f = _preis_felder(body)
+    if regel and f["versand"] is None:
+        f["versand"] = versand_regel(con, f["url"], f["betrag"])
+        f["versand_regel"] = int(f["versand"] is not None)
     if "alternative" in body:
         f["alternative"] = _alternative(con, vid, body["alternative"])
     elif f["url"]:                               # sonst die Alternative, zu der die Seite gehört
@@ -629,12 +644,14 @@ def preis_aendern(body):
         lnk = []
         if alt["quelle"] == "abruf":
             if any(f[k] != alt[k] for k in ("shop", "betrag", "versand", "am")):
-                f.update(quelle="", methode="")
+                f.update(quelle="", methode="", haendler="")
                 if f["notiz"] == alt["notiz"]:
                     f["notiz"] = "abgerufen, von Hand berichtigt"
             if f["zustand"] != alt["zustand"]:       # die Seite verkauft Gebrauchtes: gilt auch für die nächsten Abrufe
                 lnk = [r for r in rueckgaengig.zeilen(con, "link", "vorhaben", [alt["vorhaben"]]) if r["url"] == alt["url"]]
                 con.executemany("UPDATE link SET zustand = ? WHERE id = ?", [(f["zustand"], l["id"]) for l in lnk])
+        if f["versand"] != alt["versand"] or f["betrag"] != alt["betrag"]:
+            f["versand_regel"] = 0
         con.execute(f"UPDATE preis SET {', '.join(k + ' = ?' for k in f)} WHERE id = ?", (*f.values(), pid))
         return (rueckgaengig.unterschied("preis", vorher, rueckgaengig.zeilen(con, "preis", "id", [pid]))
                 + rueckgaengig.unterschied("link", lnk, rueckgaengig.zeilen(con, "link", "id", [l["id"] for l in lnk])))

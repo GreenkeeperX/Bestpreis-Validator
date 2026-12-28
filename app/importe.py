@@ -332,7 +332,7 @@ def uebernehmen(body):
                     hit = con.execute("SELECT vorhaben FROM link WHERE schluessel = ? ORDER BY id LIMIT 1", (item.get("schluessel", ""),)).fetchone()
                     if hit:
                         if item.get("preis") is not None and _neuer_preis(con, hit[0], item):
-                            vorhaben._add_price(con, hit[0], {"shop": item["shop"], "betrag": item["preis"], "versand": item.get("versand"), "url": item["url"]})
+                            vorhaben._add_price(con, hit[0], {"shop": item["shop"], "betrag": item["preis"], "versand": item.get("versand"), "url": item["url"]}, regel=True)
                             ergebnis["preis"] += 1
                         else:
                             ergebnis["uebersprungen"] += 1
@@ -345,7 +345,7 @@ def uebernehmen(body):
                     if item.get("url"):
                         vorhaben._add_link(con, vid, item["url"], item["titel"])
                     if item.get("preis") is not None:
-                        vorhaben._add_price(con, vid, {"shop": item["shop"], "betrag": item["preis"], "versand": item.get("versand"), "url": item.get("url", "")})
+                        vorhaben._add_price(con, vid, {"shop": item["shop"], "betrag": item["preis"], "versand": item.get("versand"), "url": item.get("url", "")}, regel=True)
                     ergebnis["neu"] += 1
                 vorhaben.wecker_abgleichen(con)
             except BaseException:

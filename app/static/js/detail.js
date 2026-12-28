@@ -8,6 +8,17 @@ const SUCHE = [
   ["Google Shopping", (q) => `https://www.google.com/search?tbm=shop&q=${q}`],
 ];
 
+const SUCHE_EAN = SUCHE.filter(([n]) => n !== "mydealz");
+const suchLinks = (liste, q, was) => liste.map(([n, f]) => `<a href="${esc(f(encodeURIComponent(q)))}" target="_blank" rel="noopener noreferrer" data-tip="Öffnet die Suche in einem neuen Tab (${was} geht an diese Seite)">${n}</a>`).join(" · ");
+
+/* Angebotsliste einer Vergleichsseite, so wie sie beim letzten Abruf war */
+function angeboteListe(l) {
+  if (!l.p_angebote.length) return "";
+  const n = l.p_angebote.length;
+  return `<details class="grp angebote"><summary>${n} ${n === 1 ? "Angebot" : "Angebote"}</summary><div class="scroll"><table><thead><tr><th>Händler</th><th class="r">Gesamt</th><th class="r">Preis</th><th class="r">Versand</th></tr></thead><tbody>
+    ${l.p_angebote.map((a) => `<tr><td>${esc(a.shop)}</td><td class="r">${a.versand == null ? "≈ " : ""}${eur(a.betrag + (a.versand || 0))}</td><td class="r">${eur(a.betrag)}</td><td class="r">${a.versand == null ? `<span class="unk" data-tip="Versand unbekannt">?</span>` : eur(a.versand)}</td></tr>`).join("")}</tbody></table></div></details>`;
+}
+
 const altOptionen = (v, akt) => `<option value="">Vorhaben selbst</option>${v.alternativen.map((a) => `<option value="${a.id}"${a.id === akt ? " selected" : ""}>${esc(a.name)}</option>`).join("")}`;
 
 function alternativenKarte(v) {
@@ -90,7 +101,6 @@ async function detailZeichnen(id) {
   }
   if (S.view !== "detail" || S.arg !== id) return;     // inzwischen woanders hin gewechselt
   const shops = [...new Set([...v.links.map((l) => l.shop), ...v.verlauf.map((p) => p.shop)].filter(Boolean))];
-  const q = encodeURIComponent(v.titel);
   const pe = v.verlauf.find((p) => p.id === preisEdit) || null;
   if (!pe) preisEdit = null;
   const urls = v.links.map((l) => [l.url, l.shop]);
@@ -98,13 +108,13 @@ async function detailZeichnen(id) {
   const stift = (p) => `<button class="x" data-act="preisedit" data-id="${p.id}" data-tip="Diesen Preis bearbeiten" aria-label="Preis bearbeiten">✎</button>`;
   const aktuell = v.preise.map((p) => {
     const isBest = belegt(v, p);
-    return `<tr><td><b>${esc(p.shop)}</b>${zustandChip(p.zustand)}${altName(v, p) ? `<div class="sub">${esc(altName(v, p))}</div>` : ""}</td>
+    return `<tr><td><b>${esc(p.shop)}</b>${zustandChip(p.zustand)}${p.haendler ? `<div class="sub">Angebot von ${esc(p.haendler)}</div>` : ""}${altName(v, p) ? `<div class="sub">${esc(altName(v, p))}</div>` : ""}</td>
       <td class="r"><span class="money ${isBest ? "best" : p.veraltet ? "old" : ""}" data-tip="${esc(`${eur(p.betrag)} + ${p.versand == null ? "Versand unbekannt" : eur(p.versand) + " Versand"}${p.veraltet ? `\nÄlter als ${S.stand.veraltet_tage} Tage: prüfen` : ""}`)}">${isBest ? "★ " : p.versand_offen ? "≈ " : ""}${eur(p.gesamt)}</span></td>
-      <td class="r hide-s">${eur(p.betrag)}</td><td class="r hide-s">${p.versand == null ? `<span class="unk" data-tip="Versand unbekannt">?</span>` : eur(p.versand)}</td>
+      <td class="r hide-s">${eur(p.betrag)}</td><td class="r hide-s">${p.versand == null ? `<span class="unk" data-tip="Versand unbekannt">?</span>` : p.versand_regel ? `<span data-tip="Nach der Versandregel des Shops (Einstellungen → Automatischer Abruf)">${eur(p.versand)}*</span>` : eur(p.versand)}</td>
       <td class="r nowrap ${p.veraltet ? "old" : ""}">${p.nicht_lieferbar ? `<span class="unk" data-tip="Der Shop meldet: nicht lieferbar. Zählt nicht als bester Preis.">nicht lieferbar</span> ` : ""}${p.quelle === "abruf" ? `<span class="muted" data-tip="${esc(`Automatisch abgerufen, gelesen aus: ${LESER[p.methode] || p.methode || "?"}`)}">⟳</span> ` : ""}${esc(day(p.am))}</td>
       <td>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">öffnen</a>` : ""} ${stift(p)}</td></tr>`;
   }).join("");
-  const verlauf = v.verlauf.map((p) => `<tr><td class="nowrap">${esc(day(p.am))}</td><td>${esc(p.shop)}${zustandChip(p.zustand)}${altName(v, p) ? ` <span class="sub">${esc(altName(v, p))}</span>` : ""}</td><td class="r">${eur(p.betrag)}</td>
+  const verlauf = v.verlauf.map((p) => `<tr><td class="nowrap">${esc(day(p.am))}</td><td>${esc(shopName(p))}${zustandChip(p.zustand)}${altName(v, p) ? ` <span class="sub">${esc(altName(v, p))}</span>` : ""}</td><td class="r">${eur(p.betrag)}</td>
       <td class="r">${p.versand == null ? `<span class="unk">?</span>` : eur(p.versand)}</td><td class="sub">${esc(p.notiz)}</td>
       <td class="nowrap">${stift(p)}<button class="x" data-act="preisweg" data-id="${p.id}" data-tip="Diesen Preis löschen">×</button></td></tr>`).join("");
   $("#main").innerHTML = `
@@ -136,9 +146,9 @@ async function detailZeichnen(id) {
     ${alternativenKarte(v)}
 
     <div class="card"><h3 style="margin-top:0">Links</h3>
-      ${v.links.length ? `<ul class="links">${v.links.map((l) => `<li><span class="shop">${esc(l.shop)}</span><a class="u" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" data-tip="${esc(l.url)}">${esc(l.titel || l.url)}</a>${v.alternativen.length ? `<select class="klein" data-linkalt="${l.id}" aria-label="Gehört zu" data-tip="Zu welcher Alternative die Seite gehört; ihre Preise gehen mit">${altOptionen(v, l.alternative)}</select>` : ""}<button class="x" data-act="linkweg" data-id="${l.id}" data-tip="Link entfernen">×</button><div class="sub abruf">${abrufZeile(l)}</div></li>`).join("")}</ul>` : `<p class="hint">Noch kein Link.</p>`}
+      ${v.links.length ? `<ul class="links">${v.links.map((l) => `<li><span class="shop">${esc(l.shop)}</span><a class="u" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" data-tip="${esc(l.url)}">${esc(l.titel || l.url)}</a>${v.alternativen.length ? `<select class="klein" data-linkalt="${l.id}" aria-label="Gehört zu" data-tip="Zu welcher Alternative die Seite gehört; ihre Preise gehen mit">${altOptionen(v, l.alternative)}</select>` : ""}<button class="x" data-act="linkweg" data-id="${l.id}" data-tip="Link entfernen">×</button><div class="sub abruf">${abrufZeile(l)}${angeboteListe(l)}</div></li>`).join("")}</ul>` : `<p class="hint">Noch kein Link.</p>`}
       <form data-form="link" class="row" style="margin-top:8px"><input name="url" class="grow" placeholder="https://… (Shop, Preisvergleich, Test)" required><button>Link hinzufügen</button></form>
-      <p class="hint" style="margin-top:8px">Suchen bei: ${SUCHE.map(([n, f]) => `<a href="${esc(f(q))}" target="_blank" rel="noopener noreferrer" data-tip="Öffnet die Suche nach dem Titel in einem neuen Tab (der Titel geht an diese Seite)">${n}</a>`).join(" · ")}</p>
+      <p class="hint" style="margin-top:8px">Suchen bei: ${suchLinks(SUCHE, v.titel, "der Titel")}${v.ean ? `<br>Nach EAN ${esc(v.ean)}: ${suchLinks(SUCHE_EAN, v.ean, "die EAN")}` : ""}</p>
     </div>
 
     ${kaeufeKarte(v)}

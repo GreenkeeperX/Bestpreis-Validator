@@ -26,6 +26,7 @@ def leeren():
     con = db.connect()
     con.execute("DELETE FROM vorhaben")
     con.execute("DELETE FROM quelle")
+    con.execute("DELETE FROM probe")
     con.close()
 
 
@@ -640,6 +641,155 @@ class AbrufTest(unittest.TestCase):
         db.migrate(alt)
         con = db.connect(alt)
         self.assertEqual(con.execute("SELECT host FROM link").fetchone()[0], "shop.example")
+        con.close()
+
+
+GH = "https://geizhals.de/ssd-s1-1tb-a123456.html"
+
+
+class GeizhalsTest(unittest.TestCase):
+    def test_angebotsliste(self):
+        e = lesen.lesen(seite("geizhals.html"), GH)
+        self.assertEqual([(a["shop"], a["betrag"], a["versand"], a["lieferbar"]) for a in e["angebote"]],
+                         [("Laden Süd | Marktplatz", 9200, 0, True), ("Laden Nord", 8990, 599, True), ("Laden West", 109200, 0, None),
+                          ("Laden Ost", 9050, None, True)])                    # Gebrauchtes fehlt, unbekannter Versand zuletzt
+        z, k, _ = lesen.entscheiden(e, bevorzugt="meta")                       # die Angebotsliste geht jedem Anker vor
+        self.assertEqual((z, k["methode"], k["haendler"], k["betrag"], k["versand"]), ("ok", "vergleich", "Laden Süd | Marktplatz", 9200, 0))
+        self.assertEqual((e["ean"], e["verfuegbar"]), ("4011111111118", True))
+
+    def test_versandtexte(self):
+        v = lesen.geizhals_versand
+        self.assertEqual(v("PayPal\nGRATISVERSAND.\n", 100), 0)
+        self.assertEqual(v("Vorkasse € 5,85 minus € 0,21 Rabatt.\nPayPal € 5,85.", 100), 585)
+        self.assertEqual(v("PayPal € 6,99.\nGratisversand ab € 50,- Warenwert.", 4999), 699)
+        self.assertEqual(v("PayPal € 6,99.\nGratisversand ab € 50,- Warenwert.", 5000), 0)
+        self.assertIsNone(v("PayPal ab € 2,99.\nGratisversand ab € 69,- Warenwert, ausgenommen Speditionsware.", 24900))
+        self.assertEqual(v("PayPal € 6,30 (€ 5,94 ab € 53,55 Warenwert).", 5000), 630)
+        self.assertEqual(v("PayPal € 6,30 (€ 5,94 ab € 53,55 Warenwert).", 6000), 594)
+        self.assertIsNone(v("Expressversand ab € 16,90 möglich.\nNachnahme € 9,90.", 5000))
+        self.assertIsNone(v("", 5000))
+
+    def test_ohne_liste_und_varianten(self):
+        nur_meta = seite("geizhals.html").split("<h1>")[0]
+        z, k, _ = lesen.entscheiden(lesen.lesen(nur_meta, GH))
+        self.assertEqual((z, k["art"], k["betrag"]), ("ok", "ab", 8990))
+        z, k, grund = lesen.entscheiden(lesen.lesen(seite("geizhals.html"), "https://geizhals.de/ssd-s1-v1.html"))
+        self.assertEqual(z, "pruefen")
+        self.assertIn("Varianten", grund)
+        self.assertEqual(lesen.lesen(seite("geizhals.html"), "https://geizhals.example/x-a1.html")["angebote"], [])
+
+    def test_abruf(self):
+        leeren()
+        vid = vorhaben.speichern({"titel": "SSD", "status": "aktiv", "url": GH, "ziel": "95"})["id"]
+        lid = vorhaben.eins(vid)["links"][0]["id"]
+        neu = "https://geizhals.de/ssd-s1-1tb-neu-a123456.html"                # umbenannt, gleiche Nummer: dasselbe Produkt
+        abruf.HOLEN = lambda url: (neu, seite("geizhals.html"))
+        try:
+            self.assertEqual(abruf.link_pruefen(lid)["zustand"], "ok")
+        finally:
+            abruf.HOLEN = abruf.holen
+        v = vorhaben.eins(vid)
+        b = v["bester"]
+        self.assertEqual((b["shop"], b["haendler"], b["gesamt"], b["versand_offen"]), ("Geizhals", "Laden Süd | Marktplatz", 9200, False))
+        self.assertTrue(v["ziel_erreicht"])
+        self.assertEqual(len(v["links"][0]["p_angebote"]), 4)
+        self.assertEqual(vorhaben.alle()[0]["bester"]["haendler"], "Laden Süd | Marktplatz")
+        vorhaben.preis_aendern({"id": b["id"], "betrag": "91,00"})
+        self.assertEqual(vorhaben.eins(vid)["bester"]["haendler"], "")
+
+
+class VersandregelTest(unittest.TestCase):
+    URL = "https://shop.example/p/kabel"
+
+    def setUp(self):
+        leeren()
+        self.vid = vorhaben.speichern({"titel": "Kabel K3", "status": "aktiv", "url": self.URL})["id"]
+        self.lid = vorhaben.eins(self.vid)["links"][0]["id"]
+        self.html = seite("meta.html")                                         # 19,99 € ohne Versandangabe
+        abruf.HOLEN = lambda url: (url, self.html)
+
+    def tearDown(self):
+        abruf.HOLEN = abruf.holen
+
+    def preis(self):
+        p = vorhaben.eins(self.vid)["verlauf"][0]
+        return p["versand"], p["versand_regel"]
+
+    def test_gilt_sofort_und_beim_abruf(self):
+        abruf.link_pruefen(self.lid)
+        self.assertEqual(self.preis(), (None, 0))
+        self.assertEqual(abruf.versandregel_setzen({"host": "shop.example", "versand": "4,99", "frei_ab": "29"})["preise"], 1)
+        self.assertEqual(self.preis(), (499, 1))
+        self.html = self.html.replace("19.99", "29.00")
+        abruf.link_pruefen(self.lid)
+        self.assertEqual(self.preis(), (0, 1))
+        abruf.versandregel_setzen({"host": "shop.example", "versand": "", "frei_ab": ""})
+        self.assertEqual(self.preis(), (None, 0))                              # unbekannt, nicht 0
+
+    def test_nur_frei_ab(self):
+        abruf.versandregel_setzen({"host": "shop.example", "versand": "", "frei_ab": "29"})
+        abruf.link_pruefen(self.lid)
+        self.assertEqual(self.preis(), (None, 0))
+
+    def test_seite_geht_vor_und_hand_bleibt(self):
+        abruf.versandregel_setzen({"host": "shop.example", "versand": "9,99"})
+        self.html = seite("jsonld-einfach.html")
+        abruf.link_pruefen(self.lid)
+        self.assertEqual(self.preis(), (499, 0))                               # Versand aus den Produktdaten
+        vorhaben.preis_neu({"vorhaben": self.vid, "shop": "Shop", "betrag": "10", "url": self.URL})
+        self.assertEqual(self.preis(), (None, 0))                              # von Hand leer gelassen heißt unbekannt
+
+    def test_vergleichsseite_und_unsinn(self):
+        for body in ({"host": "geizhals.de", "versand": "5"}, {"versand": "5"}, {"host": "shop.example", "versand": "-5"}):
+            with self.assertRaises(ValueError):
+                abruf.versandregel_setzen(body)
+
+
+class ProtokollTest(unittest.TestCase):
+    def setUp(self):
+        leeren()
+
+    def tearDown(self):
+        abruf.HOLEN = abruf.holen
+
+    def test_quote_und_text(self):
+        vorhaben.speichern({"titel": "Geheimes Vorhaben", "status": "aktiv", "url": "https://shop.example/geheim"})
+        abruf.HOLEN = lambda url: (url, seite("jsonld-einfach.html"))
+        abruf.schritt()
+        abruf.HOLEN = lambda url: (url, seite("geizhals.html"))
+        self.assertTrue(abruf.test({"url": GH})["ok"])
+
+        def sperre(url):
+            raise abruf.Fehler("Shop lehnt ab (403)", "gesperrt", 403)
+        abruf.HOLEN = sperre
+        abruf.test({"url": "https://anderer.example/p"})
+        q = {x["host"]: x["quote"] for x in abruf.quellen()["quellen"]}
+        self.assertEqual((q["shop.example"]["ok"], q["shop.example"]["alle"]), (1, 1))
+        self.assertEqual((q["anderer.example"]["ok"], q["anderer.example"]["gesperrt"]), (0, 1))
+        p = abruf.protokoll()
+        self.assertEqual(p["tests"], 2)
+        for teil in ("shop.example: 1 von 1", "anderer.example: 0 von 1 (1 gesperrt)", GH, "vergleich: 92,00 €, Versand 0,00 €, angebot, Laden Süd",
+                     "Versand unbekannt", "Shop lehnt ab (403)", "Angebote 4"):
+            self.assertIn(teil, p["text"])
+        self.assertNotIn("eheim", p["text"])                                   # weder Titel noch Adresse aus der Liste
+
+    def test_abstand_gilt_auch_im_test(self):
+        abruf.HOLEN = lambda url: (url, seite("jsonld-einfach.html"))
+        self.assertTrue(abruf.test({"url": "https://shop.example/a"})["ok"])
+        r = abruf.test({"url": "https://shop.example/b"})
+        self.assertFalse(r["ok"])
+        self.assertTrue(0 < r["warten"] <= 21)
+        self.assertEqual(abruf.protokoll()["tests"], 1)
+
+    def test_alte_proben_fallen_weg(self):
+        con = db.connect()
+        con.execute("INSERT INTO probe (am, host, art, zustand) VALUES ('2020-01-01T00:00:00+00:00', 'alt.example', 'abruf', 'ok')")
+        con.close()
+        self.assertIn("noch keine Abrufe", abruf.protokoll()["text"])
+        abruf.HOLEN = lambda url: (url, "<html></html>")
+        abruf.test({"url": "https://shop.example/a"})
+        con = db.connect()
+        self.assertEqual([r[0] for r in con.execute("SELECT host FROM probe")], ["shop.example"])
         con.close()
 
 
