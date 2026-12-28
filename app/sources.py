@@ -1,9 +1,13 @@
 """Version und Neuigkeiten. Jede Version bekommt eine neue Nummer und einen Eintrag oben in NEUIGKEITEN."""
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 # (Version, Datum, Text): die Oberfläche zeigt die Einträge seit dem letzten Besuch unter „Was ist neu?“
 NEUIGKEITEN = [
+    ("0.5.0", "2026-12-28", "Preiswecker: erreicht ein Preis dein Ziel, steht es oben in der Liste und unter „Zu prüfen“, bis du "
+                            "es abhakst. Verlaufslinie, Preis bei Aufnahme und Tief der letzten 90 Tage. Kaufmonat und "
+                            "Schätzpreis am Vorhaben; die Liste lässt sich nach Kaufmonat gruppieren. Beim Tief zählen Preise "
+                            "ohne bekannten Versand nur noch, wenn es keine anderen gibt."),
     ("0.4.0", "2026-12-28", "Rückgängig nach Änderungen und Löschen, Preise bearbeiten, Zustand am Preis (Gebrauchtes wird nie "
                             "golden), Tags, Filter „Ziel erreicht“ und Herkunft. Aus dem Eingang wird „Zu prüfen“: dazu kommen "
                             "fällige Wiedervorlagen, Vorschläge und lange nicht Angesehenes. Sicherungen lassen sich in den "

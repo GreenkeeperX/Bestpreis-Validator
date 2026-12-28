@@ -117,6 +117,31 @@ button.chip:hover{color:var(--ink);text-decoration:underline}
 .old{color:var(--warn)}
 .unk{color:var(--muted)}
 .deal{color:var(--deal)}
+/* Verlaufslinie: eine Reihe, deshalb neutrale Tinte; Farbe trägt nur die gestrichelte Ziellinie */
+.spark,.flaeche{position:relative;display:inline-block}
+.spark{width:84px;height:22px;margin:3px 3px 0 0}
+.spark svg,.flaeche svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.spark path,.flaeche path{fill:none;stroke:var(--muted);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.spark i,.flaeche i{position:absolute;left:100%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--ink-hi)}
+#hc .spark{display:block;width:100%;height:34px;margin:8px 0}
+#hc .spark path{stroke:#a6b3b1} #hc .spark i{background:#fff}
+.verlauf{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;max-width:820px;margin:14px 8px 6px 0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.verlauf .achse{display:flex;flex-direction:column;justify-content:space-between;text-align:right;margin:-8px 0}
+.verlauf .flaeche{height:120px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.flaeche path{stroke-width:2;stroke:var(--accent)}
+.flaeche i{width:8px;height:8px;margin:-4px}
+.flaeche .ziel{stroke:var(--go);stroke-width:1.5;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
+.flaeche .zieltext{position:absolute;left:4px;transform:translateY(-100%);color:var(--go)}
+.flaeche .zieltext.unten{transform:none}
+.flaeche b{position:absolute;top:0;bottom:0}
+.flaeche b:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.verlauf .zeit{grid-column:2;display:flex;justify-content:space-between}
+.zahlen{display:flex;flex-wrap:wrap;gap:8px 28px;margin:10px 0 4px}
+.zahlen>div{display:flex;flex-direction:column;font-size:13px}
+.zahlen b{font-size:17px;color:var(--ink-hi);font-variant-numeric:tabular-nums}
+.wecker ul{list-style:none;margin:4px 0 0;padding:0}
+.wecker li{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;padding:3px 0}
+.wecker a{color:inherit;font-weight:600}
 .bulk{position:sticky;bottom:10px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border:1px solid var(--accent);border-radius:10px;padding:8px 12px;margin-top:10px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
 .sum{font-size:13px;color:var(--muted);margin:6px 0}
 .sum b{color:var(--ink-hi)}
@@ -175,6 +200,7 @@ dl.legend{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0}
 dl.legend dt{white-space:nowrap}
 dl.legend dd{margin:0}
 
+@media (max-width:1100px){td.hide-m,th.hide-m{display:none}}
 @media (max-width:700px){
   .wrap{padding:0 10px 60px}
   .filters input[type=search]{min-width:0;flex:1}

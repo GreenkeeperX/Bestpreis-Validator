@@ -96,7 +96,7 @@ class BewertungTest(unittest.TestCase):
         self.assertEqual([p["id"] for p in b["aktuell"]], [3, 2, 4])
         self.assertEqual(b["bester"]["id"], 3)
         self.assertEqual(b["bester"]["gesamt"], 11499)
-        self.assertEqual(b["tief"], 9000)
+        self.assertEqual(b["tief"], 10000)                    # 9000 zählt nicht: Versand unbekannt
         nur_offen = vorhaben.bewertung(self.P[3:], None, "2026-12-01")
         self.assertTrue(nur_offen["bester"]["versand_offen"])
 
@@ -832,6 +832,111 @@ class AlltagTest(unittest.TestCase):
         finally:
             abruf.HOLEN = abruf.holen
         self.assertEqual(self.sql("SELECT * FROM preis"), [])
+
+
+class VerlaufTest(unittest.TestCase):
+    """0.5: Preis bei Aufnahme, Tief der letzten 90 Tage, Verlaufslinie."""
+    @staticmethod
+    def p(nr, am, betrag, shop="A", versand=0, **mehr):
+        return {"id": nr, "shop": shop, "betrag": betrag, "versand": versand, "am": am, "url": "", **mehr}
+
+    def test_linie_start_und_tief(self):
+        b = vorhaben.bewertung([self.p(5, "2026-12-10", 11000), self.p(1, "2026-06-01", 12000), self.p(2, "2026-07-01", 8000),
+                                self.p(3, "2026-11-01", 12500), self.p(4, "2026-11-05", 12500), self.p(6, "2026-12-10", 11500, "B")], None, "2026-12-20")
+        self.assertEqual([(x["am"], x["gesamt"]) for x in b["linie"]],
+                         [("2026-06-01", 12000), ("2026-07-01", 8000), ("2026-11-01", 12500), ("2026-12-10", 11000)])
+        self.assertEqual(b["start"]["gesamt"], 12000)
+        self.assertEqual((b["tief"], b["tief_am"]), (8000, "2026-07-01"))
+        self.assertEqual((b["tief90"]["gesamt"], b["tief90"]["am"]), (11000, "2026-12-10"))
+        self.assertEqual(b["linie"][-1]["gesamt"], b["bester"]["gesamt"])
+        self.assertEqual([(x["am"], x["gesamt"]) for x in vorhaben._fenster(b["linie"], "2026-09-21")],
+                         [("2026-09-21", 8000), ("2026-11-01", 12500), ("2026-12-10", 11000)])
+
+    def test_regeln_des_besten_preises(self):
+        b = vorhaben.bewertung([self.p(1, "2026-12-01", 5000, zustand="gebraucht"), self.p(2, "2026-12-02", 7000, "B", None),
+                                self.p(3, "2026-12-03", 10000, "C"), self.p(4, "2026-12-04", 6000, "C", lieferbar=0),
+                                self.p(5, "2026-12-05", 9000, "D", 500)], None, "2026-12-20")
+        self.assertEqual([x["gesamt"] for x in b["linie"]], [10000, 9500])
+        self.assertEqual((b["start"]["gesamt"], b["tief"], b["tief90"]["gesamt"]), (10000, 9500, 9500))
+
+    def test_nur_unsicher_oder_leer(self):
+        b = vorhaben.bewertung([self.p(1, "2026-12-02", 7000, versand=None)], None, "2026-12-20")
+        self.assertTrue(b["start"]["offen"] and b["tief90"]["offen"])
+        b = vorhaben.bewertung([self.p(1, "2026-12-02", 7000, lieferbar=0)], None, "2026-12-20")
+        self.assertEqual((b["linie"], b["start"], b["tief"], b["tief90"]), ([], None, None, None))
+        self.assertIsNone(vorhaben.bewertung([self.p(1, "2026-01-02", 7000)], None, "2026-12-20")["tief90"])
+
+
+class WeckerTest(unittest.TestCase):
+    """0.5: Preiswecker, Kaufmonat, Schätzpreis."""
+    def setUp(self):
+        leeren()
+        self.vid = vorhaben.speichern({"titel": "Kaffeemühle", "status": "aktiv", "ziel": "100", "url": "https://shop.example/muehle"})["id"]
+
+    def preis(self, betrag, **mehr):
+        return vorhaben.preis_neu({"vorhaben": self.vid, "shop": "A", "betrag": betrag, "versand": "0", **mehr})["id"]
+
+    def klingelt(self):
+        v = vorhaben.alle()[0]
+        self.assertEqual("ziel" in v["pruefen"], v["klingelt"])
+        self.assertEqual(vorhaben.eins(self.vid)["klingelt"], v["klingelt"])
+        return v["klingelt"]
+
+    def test_klingeln_und_abhaken(self):
+        self.preis("110")
+        self.assertFalse(self.klingelt())
+        self.preis("95")
+        self.assertTrue(self.klingelt())
+        marke = vorhaben.wecker_abhaken({"id": self.vid})["zurueck"]
+        self.assertFalse(self.klingelt())
+        vorhaben.zurueck({"marke": marke})
+        self.assertTrue(self.klingelt())
+        vorhaben.wecker_abhaken({"id": self.vid})
+        self.preis("97")                                                       # etwas teurer, noch unter dem Ziel: ruhig
+        self.assertFalse(self.klingelt())
+        self.preis("90")                                                       # noch günstiger
+        self.assertTrue(self.klingelt())
+        vorhaben.wecker_abhaken({"id": self.vid})
+        self.preis("120")                                                      # über dem Ziel: wieder scharf
+        self.preis("99")
+        self.assertTrue(self.klingelt())
+
+    def test_neues_ziel_und_einlesen_stellen_scharf(self):
+        self.preis("95")
+        vorhaben.wecker_abhaken({"id": self.vid})
+        vorhaben.speichern({"id": self.vid, "ziel": "80"})
+        vorhaben.speichern({"id": self.vid, "ziel": "100"})
+        self.assertTrue(self.klingelt())
+        vorhaben.wecker_abhaken({"id": self.vid})
+        importe.uebernehmen({"zeilen": [{"titel": "x", "url": "https://shop.example/muehle", "shop": "A", "preis": 15000, "versand": 0}]})
+        self.preis("95")
+        self.assertTrue(self.klingelt())
+
+    def test_nicht_bei_altem_preis_versand_offen_oder_archiv(self):
+        pid = self.preis("95", am="2026-01-01")
+        self.assertFalse(self.klingelt())
+        vorhaben.preis_aendern({"id": pid, "am": vorhaben._today(), "versand": ""})
+        self.assertFalse(self.klingelt())
+        vorhaben.preis_aendern({"id": pid, "versand": "0"})
+        self.assertTrue(self.klingelt())
+        vorhaben.speichern({"id": self.vid, "status": "gekauft"})
+        self.assertFalse(self.klingelt())
+        with self.assertRaises(LookupError):
+            vorhaben.wecker_abhaken({"id": 999999})
+
+    def test_kaufmonat_und_schaetzpreis(self):
+        vorhaben.speichern({"id": self.vid, "kaufmonat": "2099-01", "schaetz": "120"})
+        v = vorhaben.alle()[0]
+        self.assertEqual((v["kaufmonat"], v["schaetz"], v["pruefen"]), ("2099-01", 12000, []))
+        r = vorhaben.sammel({"ids": [self.vid], "aktion": "kaufmonat", "wert": "2026-01"})
+        self.assertEqual(vorhaben.alle()[0]["pruefen"], ["monat"])
+        vorhaben.zurueck({"marke": r["zurueck"]})
+        vorhaben.speichern({"id": self.vid, "kaufmonat": None, "schaetz": ""})
+        v = vorhaben.eins(self.vid)
+        self.assertEqual((v["kaufmonat"], v["schaetz"]), (None, None))
+        for falsch in ("2026-13", "Januar", "2026-1"):
+            with self.assertRaises(ValueError):
+                vorhaben.speichern({"id": self.vid, "kaufmonat": falsch})
 
 
 class WiederherstellenTest(unittest.TestCase):

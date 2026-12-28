@@ -6,8 +6,11 @@ Begriffe (siehe README):
 - Preis: ein beobachteter Preis in einem Shop an einem Tag, mit Versand, wenn bekannt.
 - Bester Preis: je Shop zählt der jüngste Preis; davon der niedrigste Gesamtpreis (Preis + Versand). Versand
   unbekannt heißt: Gesamtpreis unsicher, nicht „0 €“. Neuware geht vor Gebrauchtem und B-Ware.
+- Preiswecker: klingelt, wenn der beste Preis das Ziel erreicht, bis du ihn abhakst. Danach erst wieder bei einem
+  noch günstigeren Preis oder wenn der Preis zwischendurch über dem Ziel lag.
 """
 import datetime
+import itertools
 import re
 import urllib.parse
 
@@ -18,6 +21,7 @@ OFFEN = ("eingang", "aktiv", "spaeter")
 PRIO = {1: "hoch", 2: "mittel", 3: "niedrig"}
 ZUSTAND = {"neu": "Neu", "gebraucht": "Gebraucht", "bware": "B-Ware"}
 VERALTET_TAGE = 30
+TIEF_TAGE = 90
 PRUEF_TAGE = 30                      # Vorgabe: so lange nicht angesehen, dann „Zu prüfen“
 MAX_TAGS, MAX_TAG = 20, 40
 MAX_TEXT = {"herkunft": 120, "titel": 300, "kategorie": 80, "notiz": 5000, "shop": 80, "url": 2000}
@@ -40,6 +44,14 @@ def _day(v, key):
         return datetime.date.fromisoformat(str(v)).isoformat()
     except ValueError:
         raise ValueError(f"{key}: Datum als JJJJ-MM-TT") from None
+
+
+def _monat(v):
+    if v in (None, ""):
+        return None
+    if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", str(v)):
+        raise ValueError("Kaufmonat als JJJJ-MM")
+    return str(v)
 
 
 def _id(body, key="id"):
@@ -92,32 +104,86 @@ def _latest_per_shop(prices):
     return list(best.values())
 
 
+def _gesamt(p):
+    return p["betrag"] + (p["versand"] or 0)
+
+
+def _verlauf(prices, heute):
+    """Wie sich der beste Preis entwickelt hat: „linie“ mit einem Punkt je Änderung, der Preis bei Aufnahme (start),
+    das Tief insgesamt und das der letzten TIEF_TAGE. Es gelten die Regeln des besten Preises: nur Neuware, wenn es
+    welche gibt, ohne „nicht lieferbar“, und ohne Versand (offen) nur, wenn er nirgends bekannt ist."""
+    prices = [p for p in prices if (p.get("zustand") or "neu") == "neu"] or prices
+    stand, punkte = {}, []
+    for am, gruppe in itertools.groupby(sorted(prices, key=lambda p: (p["am"], p["id"])), key=lambda p: p["am"]):
+        for p in gruppe:
+            stand[p["shop"].casefold(), p.get("zustand") or "neu"] = p
+        frei = [p for p in stand.values() if p.get("lieferbar") != 0]
+        if frei:
+            p = min(frei, key=lambda p: (p["versand"] is None, _gesamt(p)))
+            punkte.append({"am": am, "gesamt": _gesamt(p), "shop": p["shop"], "offen": p["versand"] is None})
+    punkte = [p for p in punkte if not p["offen"]] or punkte
+    linie = [p for i, p in enumerate(punkte) if not i or p["gesamt"] != punkte[i - 1]["gesamt"]]
+
+    def tief(ab):
+        gesehen = [p for p in prices if p.get("lieferbar") != 0 and p["am"] >= ab]
+        gesehen = [p for p in gesehen if p["versand"] is not None] or gesehen
+        if not gesehen:
+            return None
+        n = min(_gesamt(p) for p in gesehen)
+        p = max((p for p in gesehen if _gesamt(p) == n), key=lambda p: (p["am"], p["id"]))
+        return {"am": p["am"], "gesamt": n, "shop": p["shop"], "offen": p["versand"] is None}
+    insgesamt = tief("")
+    return {"start": punkte[0] if punkte else None, "linie": linie, "tief": insgesamt["gesamt"] if insgesamt else None,
+            "tief_am": insgesamt and insgesamt["am"], "tief90": tief((heute - datetime.timedelta(days=TIEF_TAGE)).isoformat())}
+
+
+def _fenster(linie, ab):
+    """Die Linie ab diesem Tag; was davor galt, beginnt am ersten Tag des Fensters."""
+    davor = [p for p in linie if p["am"] <= ab]
+    return ([{**davor[-1], "am": ab}] if davor else []) + [p for p in linie if p["am"] > ab]
+
+
 def bewertung(prices, ziel=None, heute=None):
-    """Aktuelle Preise je Shop, der beste davon, Tiefstpreis und Zielvergleich. prices: Zeilen mit
+    """Aktuelle Preise je Shop, der beste davon, Verlauf und Zielvergleich. prices: Zeilen mit
     shop, betrag, versand, am, id, url."""
     heute = datetime.date.fromisoformat(heute or _today())
     aktuell = []
     for p in _latest_per_shop(prices):
         alter = (heute - datetime.date.fromisoformat(p["am"])).days
-        aktuell.append({**p, "gesamt": p["betrag"] + (p["versand"] or 0), "versand_offen": p["versand"] is None,
+        aktuell.append({**p, "gesamt": _gesamt(p), "versand_offen": p["versand"] is None,
                         "alter": alter, "veraltet": alter > VERALTET_TAGE, "nicht_lieferbar": p.get("lieferbar") == 0,
                         "zustand": p.get("zustand") or "neu"})
     aktuell.sort(key=lambda p: (p["nicht_lieferbar"], p["zustand"] != "neu", p["versand_offen"], p["gesamt"], p["shop"].casefold()))
     # Bester Preis: der günstigste lieferbare mit bekanntem Versand. Nur wenn kein Versand bekannt ist, der günstigste
     # ohne (≈). Ein Shop, der „nicht lieferbar“ meldet, zählt nicht. Gebrauchtes und B-Ware nur, wenn es keinen
-    # Neupreis gibt; auch das Tief vergleicht dann nur Neuware.
+    # Neupreis gibt.
     bester = aktuell[0] if aktuell and not aktuell[0]["nicht_lieferbar"] else None
-    neuware = [p for p in prices if (p.get("zustand") or "neu") == "neu"]
-    tief = min((p["betrag"] + (p["versand"] or 0) for p in neuware or prices), default=None)
-    out = {"aktuell": aktuell, "bester": bester, "tief": tief, "ziel_erreicht": None, "abstand": None}
+    out = {"aktuell": aktuell, "bester": bester, **_verlauf(prices, heute), "ziel_erreicht": None, "abstand": None}
     if bester and ziel is not None:
         out["abstand"] = bester["gesamt"] - ziel
         out["ziel_erreicht"] = bester["gesamt"] <= ziel and not bester["versand_offen"]
     return out
 
 
+def _klingelt(v, b):
+    """Preiswecker: Ziel erreicht, Preis nicht veraltet und noch nicht (oder nur zu einem höheren Preis) abgehakt."""
+    return bool(v["status"] in OFFEN and b["ziel_erreicht"] and not b["bester"]["veraltet"]
+                and (v["wecker"] is None or b["bester"]["gesamt"] < v["wecker"]))
+
+
+def wecker_abgleichen(con):
+    """Abgehakte Wecker wieder scharf stellen, wenn das Ziel nicht mehr erreicht ist. Läuft am Ende jeder Änderung."""
+    for r in con.execute("SELECT id, ziel FROM vorhaben WHERE wecker IS NOT NULL").fetchall():
+        prices = [_row(p) for p in con.execute("SELECT * FROM preis WHERE vorhaben = ?", (r["id"],))]
+        if not bewertung(prices, r["ziel"])["ziel_erreicht"]:
+            con.execute("UPDATE vorhaben SET wecker = NULL WHERE id = ?", (r["id"],))
+
+
 def _row(r):
     return {k: r[k] for k in r.keys()}
+
+
+WERTE = ("bester", "tief", "tief_am", "tief90", "start", "ziel_erreicht", "abstand")      # aus bewertung, für Liste und Einzelheiten
 
 
 def alle():
@@ -141,10 +207,11 @@ def alle():
     finally:
         con.close()
     heute = _today()
+    fenster = (datetime.date.today() - datetime.timedelta(days=TIEF_TAGE)).isoformat()
     for v in items:
         b = bewertung(v.pop("_preise"), v["ziel"], heute)
         v["preise"] = b["aktuell"]
-        v["bester"], v["tief"], v["ziel_erreicht"], v["abstand"] = b["bester"], b["tief"], b["ziel_erreicht"], b["abstand"]
+        v.update({k: b[k] for k in WERTE}, linie=_fenster(b["linie"], fenster), klingelt=_klingelt(v, b))
         v["faellig"] = bool(v["wieder"] and v["wieder"] <= heute and v["status"] in OFFEN)
         v["tags"] = tags_liste(v["tags"])
         v["pruefen"] = _pruefgruende(v, frist)
@@ -152,14 +219,17 @@ def alle():
 
 
 def _pruefgruende(v, frist):
-    """Warum ein Vorhaben unter „Zu prüfen“ steht: eingang, faellig, vorschlag, lange (nicht angesehen)."""
+    """Warum ein Vorhaben unter „Zu prüfen“ steht: eingang, ziel (Preiswecker), faellig, vorschlag,
+    monat (Kaufmonat vorbei), lange (nicht angesehen)."""
     if v["status"] not in OFFEN:
         return []
     zuletzt = datetime.datetime.fromisoformat(max(v["angesehen"] or "", v["geaendert"]))
     ruhig = (datetime.datetime.now(datetime.timezone.utc) - zuletzt).days
-    gruende = [g for g, ja in (("eingang", v["status"] == "eingang"), ("faellig", v["faellig"]), ("vorschlag", v["vorschlaege"] > 0)) if ja]
-    # Wer eine Wiedervorlage in der Zukunft hat, ist schon eingeplant
-    if frist and ruhig >= frist and v["status"] != "eingang" and not v["wieder"]:
+    vorbei = bool(v["kaufmonat"]) and v["kaufmonat"] < _today()[:7]
+    gruende = [g for g, ja in (("eingang", v["status"] == "eingang"), ("ziel", v["klingelt"]), ("faellig", v["faellig"]),
+                               ("vorschlag", v["vorschlaege"] > 0), ("monat", vorbei)) if ja]
+    # Wer eine Wiedervorlage oder einen Kaufmonat vor sich hat, ist schon eingeplant
+    if frist and ruhig >= frist and v["status"] != "eingang" and not v["wieder"] and not v["kaufmonat"]:
         gruende.append("lange")
     return gruende
 
@@ -200,7 +270,7 @@ def eins(vid):
         l["q_ruht"] = bool(l["q_aus"]) or bool(l["q_ruhe_bis"] and l["q_ruhe_bis"] > jetzt)
     b = bewertung(verlauf, v["ziel"])
     v["tags"] = tags_liste(v["tags"])
-    v.update(verlauf=verlauf, preise=b["aktuell"], bester=b["bester"], tief=b["tief"], ziel_erreicht=b["ziel_erreicht"], abstand=b["abstand"])
+    v.update({k: b[k] for k in WERTE}, verlauf=verlauf, preise=b["aktuell"], linie=b["linie"], klingelt=_klingelt(v, b))
     return v
 
 
@@ -221,6 +291,7 @@ def _write(fn):
             con.execute("BEGIN IMMEDIATE")
             try:
                 out = fn(con)
+                wecker_abgleichen(con)
             except BaseException:
                 con.execute("ROLLBACK")
                 raise
@@ -251,6 +322,8 @@ def _felder(body, alt=None):
         "wieder": _day(get("wieder"), "Wiedervorlage"),
         "bezahlt": geld.wert(body["bezahlt"]) if "bezahlt" in body else alt.get("bezahlt"),
         "gekauft_am": _day(get("gekauft_am"), "Kaufdatum"),
+        "kaufmonat": _monat(get("kaufmonat")),
+        "schaetz": geld.wert(body["schaetz"]) if "schaetz" in body else alt.get("schaetz"),
         "tags": tags_liste(get("tags")),
     }
     if f["status"] == "gekauft" and not f["gekauft_am"]:
@@ -384,6 +457,21 @@ def gesehen(body):
     return {"ok": True}
 
 
+def wecker_abhaken(body):
+    """„Gesehen“ am Preiswecker: ruhig, bis der Preis noch weiter fällt oder zwischendurch über dem Ziel lag."""
+    vid = _id(body)
+
+    def run(con):
+        vorher = rueckgaengig.zeilen(con, "vorhaben", "id", [vid])
+        if not vorher:
+            raise LookupError("Vorhaben nicht gefunden")
+        b = bewertung([_row(p) for p in con.execute("SELECT * FROM preis WHERE vorhaben = ?", (vid,))], vorher[0]["ziel"])
+        if b["ziel_erreicht"]:
+            con.execute("UPDATE vorhaben SET wecker = ? WHERE id = ?", (b["bester"]["gesamt"], vid))
+        return rueckgaengig.unterschied("vorhaben", vorher, rueckgaengig.zeilen(con, "vorhaben", "id", [vid]))
+    return {"ok": True, "zurueck": rueckgaengig.merken(_write(run))}
+
+
 def pruef_tage_setzen(body):
     tage = body.get("tage")
     if not isinstance(tage, int) or isinstance(tage, bool) or not 0 <= tage <= 3650:
@@ -393,7 +481,7 @@ def pruef_tage_setzen(body):
 
 
 def sammel(body):
-    """Mehrere Vorhaben auf einmal: Status, Priorität oder Kategorie setzen, Tags dazu oder weg, oder löschen."""
+    """Mehrere Vorhaben auf einmal: Status, Priorität, Kategorie oder Kaufmonat setzen, Tags dazu oder weg, oder löschen."""
     ids = body.get("ids")
     if not isinstance(ids, list) or not ids or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids) or len(ids) > 5000:
         raise ValueError("Auswahl fehlt")
@@ -416,6 +504,8 @@ def sammel(body):
         if aktion == "kategorie":
             wert = _text({"kategorie": body.get("wert")}, "kategorie")
             return con.execute(f"UPDATE vorhaben SET kategorie = ?, geaendert = ? WHERE id IN ({ph})", (wert, db.now(), *ids)).rowcount
+        if aktion == "kaufmonat":
+            return con.execute(f"UPDATE vorhaben SET kaufmonat = ?, geaendert = ? WHERE id IN ({ph})", (_monat(body.get("wert")), db.now(), *ids)).rowcount
         if aktion in ("tag_dazu", "tag_weg"):
             tags = tags_liste(body.get("wert"))
             if not tags:

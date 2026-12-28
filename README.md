@@ -18,7 +18,13 @@ die Excel-Liste. Läuft als kleiner Container im Heimnetz (Portainer), ohne Kont
    geht es in den Einzelheiten: Preis, Versand, Datum und Zustand je Shop; ✎ berichtigt einen Preis. Je Shop zählt der
    jüngste Preis. Gebrauchtes und B-Ware zählen nur, wenn es keinen Neupreis gibt.
    Die Links „Suchen bei“ öffnen Geizhals, Idealo, Amazon, mydealz und Google Shopping mit dem Titel.
-5. **Kaufen.** Status *Gekauft* mit bezahltem Preis; das Vorhaben wandert ins Archiv.
+5. **Zielpreis erreicht.** Der **Preiswecker** meldet sich oben in der Liste, unter *Zu prüfen* und im Titel des
+   Browser-Tabs, bis du ihn mit *Gesehen* abhakst. Danach erst wieder, wenn der Preis noch weiter fällt oder zwischendurch
+   über dem Ziel lag. Eine offene Seite lädt dafür alle zehn Minuten nach. Er meldet sich nicht bei veralteten Preisen
+   und nicht, solange der Versand unbekannt ist.
+6. **Planen.** Ein **Kaufmonat** sagt, wann du kaufen willst; die Liste lässt sich danach sortieren und gruppieren. Ist er
+   vorbei, steht das Vorhaben unter *Zu prüfen*. Der **Schätzpreis** zählt in der Summe, solange kein Preis da ist.
+7. **Kaufen.** Status *Gekauft* mit bezahltem Preis; das Vorhaben wandert ins Archiv.
 
 Vorhaben können neben der Kategorie mehrere **Tags** tragen (etwa „Umzug“). Die Liste filtert nach Tag, Kategorie,
 Priorität, Herkunft und *Ziel erreicht*. Nach jeder Änderung und jedem Löschen steht einige Sekunden **Rückgängig** im
@@ -78,6 +84,9 @@ Dann hilft „Als Datei sichern“ und eine Meldung mit der Datei.
 | Veraltet (violett) | Preis älter als 30 Tage |
 | Vorschlag (violett) | vom Abruf gefunden, aber nicht eindeutig; übernehmen oder verwerfen |
 | ⟳ | automatisch abgerufener Preis |
+| Bei Aufnahme | bester Preis am ersten Tag, für den es einen Preis gibt |
+| Tief der letzten 90 Tage | niedrigster erfasster Preis in dieser Zeit, nach den Regeln des besten Preises |
+| Verlaufslinie | bester Preis im Lauf der Zeit; ein Preis gilt, bis im selben Shop ein neuer erfasst ist |
 | Zielpreis | ab diesem Gesamtpreis inklusive Versand würdest du kaufen |
 | Wiedervorlage | Tag, an dem das Vorhaben als fällig erscheint |
 
