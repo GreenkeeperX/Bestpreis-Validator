@@ -7,7 +7,9 @@ function route() {
   const m = h.match(/^v\/(\d+)$/);
   S.view = m ? "detail" : VIEWS.some(([k]) => k === h) ? h : "liste";
   S.arg = m ? +m[1] : null;
+  preisEdit = null;
   schliessen();
+  if (m) gesehen(S.arg);
   zeichnen();
   window.scrollTo(0, 0);
 }
@@ -20,11 +22,29 @@ function zeichnen() {
   listeZeichnen(S.view);
 }
 
+// Geöffnet heißt angesehen: zählt für „lange nicht angesehen“. Höchstens einmal am Tag je Vorhaben melden
+async function gesehen(id) {
+  const v = S.byId.get(id);
+  if (!v || (v.angesehen && new Date(v.angesehen).toLocaleDateString("sv-SE") === today())) return;
+  try {
+    await api("/api/vorhaben/gesehen", {id});
+    v.angesehen = new Date().toISOString();
+    v.pruefen = v.pruefen.filter((g) => g !== "lange");
+    navZeichnen();
+  } catch (e) { fehler("Ansehen")(e); }
+}
+
+function filterSetzen(werte) {
+  Object.assign(listState(S.view), werte);
+  saveState(S.view);
+  listeZeichnen(S.view);
+}
+
 async function setStatus(id, status) {
   try {
-    await api("/api/vorhaben/speichern", {id, status});
+    const r = await api("/api/vorhaben/speichern", {id, status});
     await laden();
-    hinweis(`„${S.byId.get(id).titel.slice(0, 50)}“: ${S.stand.status[status]}`);
+    hinweis(`„${S.byId.get(id).titel.slice(0, 50)}“: ${S.stand.status[status]}`, "ok", 3500, r.zurueck);
     zeichnen();
   } catch (e) { fehler("Status")(e); }
 }
@@ -36,7 +56,48 @@ document.addEventListener("click", async (e) => {
     return;
   }
   const act = b.dataset.act, id = +b.dataset.id;
-  if (act === "thm") { const m = $("#thmMenu"); m.hidden = !m.hidden; b.setAttribute("aria-expanded", String(!m.hidden)); }
+  if (act === "zurueck") {
+    try { await api("/api/zurueck", {marke: b.dataset.marke}); await laden(); hinweis("Zurückgenommen"); zeichnen(); } catch (err) { fehler("Rückgängig")(err); }
+  }
+  else if (act === "filterweg") { filterSetzen(FILTER_LEER); }
+  else if (act === "tagfilter") {
+    schliessen();
+    filterSetzen({tag: listState(S.view).tag === b.dataset.v ? "" : b.dataset.v});
+  }
+  else if (act === "zufaellig") { listState("eingang").sub = "faellig"; }
+  else if (act === "gesehen") { await gesehen(id); zeichnen(); }
+  else if (act === "wieder") {
+    const d = new Date();
+    d.setDate(d.getDate() + (+b.dataset.v || 0));
+    const wieder = b.dataset.v ? d.toLocaleDateString("sv-SE") : null;
+    try {
+      const r = await api("/api/vorhaben/speichern", {id, wieder});
+      await laden();
+      hinweis(wieder ? `Wiedervorlage am ${day(wieder)}` : "Wiedervorlage erledigt", "ok", 3500, r.zurueck);
+      zeichnen();
+    } catch (err) { fehler("Wiedervorlage")(err); }
+  }
+  else if (act === "bulktag") {
+    const wert = $("[data-bulk-tag]").value;
+    if (wert.trim()) sammel(b.dataset.v, wert); else hinweis("Erst einen Tag eingeben", "err");
+  }
+  else if (act === "preisedit" || act === "preiseditweg") {
+    preisEdit = act === "preisedit" ? id : null;
+    await detailZeichnen(S.arg);
+    const f = $('form[data-form="preis"]');
+    if (preisEdit && f) { f.scrollIntoView({block: "center"}); f.betrag.focus(); f.betrag.select(); }
+  }
+  else if (act === "restore") {
+    if (!confirm(`Alle Vorhaben, Links und Preise auf den Stand dieser Sicherung setzen?\n\n${b.dataset.name}\n\nDer jetzige Stand wird vorher gesichert.`)) return;
+    try {
+      const r = await api("/api/sicherung/wiederherstellen", {name: b.dataset.name});
+      SEL.clear();
+      await laden();
+      hinweis(`Wiederhergestellt. Der Stand davor liegt in ${r.davor}`, "ok", 12000);
+      zeichnen();
+    } catch (err) { fehler("Wiederherstellen")(err); }
+  }
+  else if (act === "thm") { const m = $("#thmMenu"); m.hidden = !m.hidden; b.setAttribute("aria-expanded", String(!m.hidden)); }
   else if (act === "thmset") { themeSetzen(b.dataset.v); $("#thmMenu").hidden = true; }
   else if (act === "legende") { location.hash = "#einstellungen"; }
   else if (act === "sub") { const st = listState(S.view); st.sub = b.dataset.v; saveState(S.view); listeZeichnen(S.view); }
@@ -52,10 +113,10 @@ document.addEventListener("click", async (e) => {
   else if (act === "angabenspeichern") { angabenSpeichern(id); }
   else if (act === "vorhabenweg") {
     if (!confirm("Dieses Vorhaben mit allen Links und Preisen löschen?")) return;
-    try { await api("/api/vorhaben/loeschen", {id}); await laden(); hinweis("Gelöscht"); location.hash = "#liste"; } catch (err) { fehler("Löschen")(err); }
+    try { const r = await api("/api/vorhaben/loeschen", {id}); await laden(); hinweis("Gelöscht", "ok", 3500, r.zurueck); location.hash = "#liste"; } catch (err) { fehler("Löschen")(err); }
   }
   else if (act === "linkweg" || act === "preisweg") {
-    try { await api(act === "linkweg" ? "/api/link/weg" : "/api/preis/weg", {id}); await laden(); detailZeichnen(S.arg); } catch (err) { fehler("Entfernen")(err); }
+    try { const r = await api(act === "linkweg" ? "/api/link/weg" : "/api/preis/weg", {id}); await laden(); hinweis(act === "linkweg" ? "Link entfernt" : "Preis gelöscht", "ok", 3500, r.zurueck); detailZeichnen(S.arg); } catch (err) { fehler("Entfernen")(err); }
   }
   else if (act === "vorschau") { vorschau(); }
   else if (act === "uebernehmen") { uebernehmen(); }
@@ -115,7 +176,7 @@ document.addEventListener("change", (e) => {
   const t = e.target, f = t.dataset.f;
   if (f && f !== "q") {
     const st = listState(S.view);
-    st[f] = f === "prio" ? +t.value : f === "gruppen" ? t.checked : t.value;
+    st[f] = f === "prio" ? +t.value : f === "gruppen" || f === "zielok" ? t.checked : t.value;
     saveState(S.view);
     listeZeichnen(S.view);
   } else if (t.dataset.sel) {
@@ -126,6 +187,8 @@ document.addEventListener("change", (e) => {
     bulkZeichnen(S.view);
   } else if (t.dataset.bulk) {
     if (t.value) sammel(t.dataset.bulk, t.dataset.bulk === "prio" ? +t.value : t.value);
+  } else if (t.matches("[data-pruef]")) {
+    api("/api/einstellung/pruefen", {tage: +t.value}).then(laden).then(zeichnen).catch(fehler("Frist"));
   } else if (t.matches("[data-einall]")) {
     $$("input[data-ein]:not(:disabled)").forEach((c) => { c.checked = t.checked; });
   } else if (t.id === "einfile" && t.files[0]) {
@@ -150,7 +213,7 @@ document.addEventListener("submit", async (e) => {
     try {
       const r = await api("/api/vorhaben/schnell", {text});
       await laden();
-      hinweis(`Notiert im ${S.view === "eingang" ? "Eingang" : "Eingang (bis du es sichtest)"}`);
+      hinweis("Notiert im Eingang, unter „Zu prüfen“");
       zeichnen();
       $('[data-form="schnell"] input').focus();
       return r;

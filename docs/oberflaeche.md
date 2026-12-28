@@ -6,13 +6,13 @@ Jede Farbe hat genau eine Bedeutung. Wer eine neue Stelle einfärbt, nimmt die p
 
 | Klasse | Farbe | Bedeutung |
 |---|---|---|
-| `.best` | Gold | belegter bester Preis (jüngster je Shop, günstigster mit bekanntem Versand); sonst nirgends |
+| `.best` | Gold | belegter bester Preis (jüngster je Shop, günstigster mit bekanntem Versand, nur Neuware); sonst nirgends |
 | `.goal-ok` | Grün | Ziel erreicht, etwas ist in Ordnung |
 | `.over` | Rot | über dem Ziel, Fehler |
-| `.old` | Violett | prüfen: veralteter Preis, Eingang, fällige Wiedervorlage |
+| `.old` | Violett | prüfen: veralteter Preis, Eingang, fällige Wiedervorlage, lange nicht angesehen |
 | `.unk` | Grau | unbekannt oder nicht vorhanden |
 
-Gold gibt es nie für einen Preis mit unbekanntem Versand (dann „≈“) oder einen veralteten Preis.
+Gold gibt es nie für einen Preis mit unbekanntem Versand (dann „≈“), einen veralteten Preis, Gebrauchtes oder B-Ware.
 
 Das dunkle Blaugrau der Kopfleiste (`--kopf`) ist Rahmen und keine Signalfarbe; es steht nur dort und am aktiven Reiter.
 
@@ -29,6 +29,12 @@ Das dunkle Blaugrau der Kopfleiste (`--kopf`) ist Rahmen und keine Signalfarbe; 
   auf dem Telefon beim Antippen. Esc oder Scrollen schließt.
 - `data-hc="<id>"` an einem Vorhaben zeigt nach 350 ms eine Karte mit allen aktuellen Preisen, Ziel, Tief und Notiz.
 - Jede Zahl, die nicht für sich spricht, bekommt einen Tooltip mit ihrer Herkunft (Shop, Datum, Versand).
+
+## Hinweise und Rückgängig
+
+- Jede Aktion, die Daten ändert oder löscht, gibt vom Server eine Marke (`zurueck`) zurück; `hinweis(…, marke)` zeigt
+  dann 12 Sekunden lang „Rückgängig“.
+- Zurückgenommen wird nur, was die Aktion geändert hat und was seitdem niemand anders geändert hat.
 
 ## Texte
 

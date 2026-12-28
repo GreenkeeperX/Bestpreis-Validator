@@ -5,19 +5,22 @@ Begriffe (siehe README):
 - Link: eine Seite dazu (Shop, Preisvergleich, Test). Dieselbe Seite steht je Vorhaben nur einmal.
 - Preis: ein beobachteter Preis in einem Shop an einem Tag, mit Versand, wenn bekannt.
 - Bester Preis: je Shop zählt der jüngste Preis; davon der niedrigste Gesamtpreis (Preis + Versand). Versand
-  unbekannt heißt: Gesamtpreis unsicher, nicht „0 €“.
+  unbekannt heißt: Gesamtpreis unsicher, nicht „0 €“. Neuware geht vor Gebrauchtem und B-Ware.
 """
 import datetime
 import re
 import urllib.parse
 
-from . import db, geld, links
+from . import db, geld, links, rueckgaengig
 
 STATUS = {"eingang": "Eingang", "aktiv": "Aktiv", "spaeter": "Zurückgestellt", "gekauft": "Gekauft", "verworfen": "Verworfen"}
 OFFEN = ("eingang", "aktiv", "spaeter")
 PRIO = {1: "hoch", 2: "mittel", 3: "niedrig"}
+ZUSTAND = {"neu": "Neu", "gebraucht": "Gebraucht", "bware": "B-Ware"}
 VERALTET_TAGE = 30
-MAX_TEXT = {"titel": 300, "kategorie": 80, "notiz": 5000, "shop": 80, "url": 2000}
+PRUEF_TAGE = 30                      # Vorgabe: so lange nicht angesehen, dann „Zu prüfen“
+MAX_TAGS, MAX_TAG = 20, 40
+MAX_TEXT = {"herkunft": 120, "titel": 300, "kategorie": 80, "notiz": 5000, "shop": 80, "url": 2000}
 
 
 def _text(body, key, required=False):
@@ -50,13 +53,40 @@ def _today():
     return datetime.date.today().isoformat()
 
 
+def tags_liste(v):
+    """„Umzug, #Bad“ oder Liste -> ["Umzug", "Bad"]; ohne Doppelte (Groß und klein gilt gleich)."""
+    if isinstance(v, list):
+        v = ",".join(str(x) for x in v)
+    out = {}
+    for t in re.split(r"[,;\n]", str(v or "")):
+        t = re.sub(r"\s+", " ", t).strip().lstrip("#").strip()
+        if len(t) > MAX_TAG:
+            raise ValueError(f"Tag ist zu lang (höchstens {MAX_TAG} Zeichen): {t[:MAX_TAG]} …")
+        if t:
+            out.setdefault(t.casefold(), t)
+    if len(out) > MAX_TAGS:
+        raise ValueError(f"Höchstens {MAX_TAGS} Tags je Vorhaben")
+    return list(out.values())
+
+
+def _tags_text(con, tags):
+    """Für die Datenbank; ein Tag, den es schon gibt, behält seine Schreibweise."""
+    if not tags:
+        return ""
+    bekannt = {}
+    for r in con.execute("SELECT DISTINCT tags FROM vorhaben WHERE tags != '' ORDER BY id"):
+        for t in tags_liste(r[0]):
+            bekannt.setdefault(t.casefold(), t)
+    return ", ".join(bekannt.get(t.casefold(), t) for t in tags)
+
+
 # ------------------------------------------------------------------ lesen
 
 def _latest_per_shop(prices):
-    """Jüngster Preis je Shop (bei gleichem Tag der zuletzt erfasste)."""
+    """Jüngster Preis je Shop und Zustand (bei gleichem Tag der zuletzt erfasste)."""
     best = {}
     for p in prices:
-        k = p["shop"].casefold()
+        k = (p["shop"].casefold(), p.get("zustand") or "neu")
         if k not in best or (p["am"], p["id"]) > (best[k]["am"], best[k]["id"]):
             best[k] = p
     return list(best.values())
@@ -70,12 +100,15 @@ def bewertung(prices, ziel=None, heute=None):
     for p in _latest_per_shop(prices):
         alter = (heute - datetime.date.fromisoformat(p["am"])).days
         aktuell.append({**p, "gesamt": p["betrag"] + (p["versand"] or 0), "versand_offen": p["versand"] is None,
-                        "alter": alter, "veraltet": alter > VERALTET_TAGE, "nicht_lieferbar": p.get("lieferbar") == 0})
-    aktuell.sort(key=lambda p: (p["nicht_lieferbar"], p["versand_offen"], p["gesamt"], p["shop"].casefold()))
+                        "alter": alter, "veraltet": alter > VERALTET_TAGE, "nicht_lieferbar": p.get("lieferbar") == 0,
+                        "zustand": p.get("zustand") or "neu"})
+    aktuell.sort(key=lambda p: (p["nicht_lieferbar"], p["zustand"] != "neu", p["versand_offen"], p["gesamt"], p["shop"].casefold()))
     # Bester Preis: der günstigste lieferbare mit bekanntem Versand. Nur wenn kein Versand bekannt ist, der günstigste
-    # ohne (≈). Ein Shop, der „nicht lieferbar“ meldet, zählt nicht.
+    # ohne (≈). Ein Shop, der „nicht lieferbar“ meldet, zählt nicht. Gebrauchtes und B-Ware nur, wenn es keinen
+    # Neupreis gibt; auch das Tief vergleicht dann nur Neuware.
     bester = aktuell[0] if aktuell and not aktuell[0]["nicht_lieferbar"] else None
-    tief = min((p["betrag"] + (p["versand"] or 0) for p in prices), default=None)
+    neuware = [p for p in prices if (p.get("zustand") or "neu") == "neu"]
+    tief = min((p["betrag"] + (p["versand"] or 0) for p in neuware or prices), default=None)
     out = {"aktuell": aktuell, "bester": bester, "tief": tief, "ziel_erreicht": None, "abstand": None}
     if bester and ziel is not None:
         out["abstand"] = bester["gesamt"] - ziel
@@ -97,13 +130,14 @@ def alle():
             v["links"], v["_preise"] = [], []
         for r in con.execute("SELECT id, vorhaben, url, shop, titel FROM link ORDER BY id"):
             by_id[r["vorhaben"]]["links"].append(_row(r))
-        for r in con.execute("SELECT id, vorhaben, shop, betrag, versand, url, am, quelle, lieferbar FROM preis"):
+        for r in con.execute("SELECT id, vorhaben, shop, betrag, versand, url, am, quelle, lieferbar, zustand FROM preis"):
             by_id[r["vorhaben"]]["_preise"].append(_row(r))
         for v in items:
             v["vorschlaege"] = 0
         for r in con.execute("SELECT l.vorhaben, count(*) FROM pruefung p JOIN link l ON l.id = p.link "
                              "WHERE p.zustand = 'pruefen' AND p.betrag IS NOT NULL GROUP BY l.vorhaben"):
             by_id[r[0]]["vorschlaege"] = r[1]
+        frist = _pruef_tage(con)
     finally:
         con.close()
     heute = _today()
@@ -112,7 +146,35 @@ def alle():
         v["preise"] = b["aktuell"]
         v["bester"], v["tief"], v["ziel_erreicht"], v["abstand"] = b["bester"], b["tief"], b["ziel_erreicht"], b["abstand"]
         v["faellig"] = bool(v["wieder"] and v["wieder"] <= heute and v["status"] in OFFEN)
+        v["tags"] = tags_liste(v["tags"])
+        v["pruefen"] = _pruefgruende(v, frist)
     return items
+
+
+def _pruefgruende(v, frist):
+    """Warum ein Vorhaben unter „Zu prüfen“ steht: eingang, faellig, vorschlag, lange (nicht angesehen)."""
+    if v["status"] not in OFFEN:
+        return []
+    zuletzt = datetime.datetime.fromisoformat(max(v["angesehen"] or "", v["geaendert"]))
+    ruhig = (datetime.datetime.now(datetime.timezone.utc) - zuletzt).days
+    gruende = [g for g, ja in (("eingang", v["status"] == "eingang"), ("faellig", v["faellig"]), ("vorschlag", v["vorschlaege"] > 0)) if ja]
+    # Wer eine Wiedervorlage in der Zukunft hat, ist schon eingeplant
+    if frist and ruhig >= frist and v["status"] != "eingang" and not v["wieder"]:
+        gruende.append("lange")
+    return gruende
+
+
+def _pruef_tage(con):
+    r = con.execute("SELECT wert FROM einstellung WHERE schluessel = 'pruef_tage'").fetchone()
+    return int(r[0]) if r else PRUEF_TAGE
+
+
+def pruef_tage():
+    con = db.connect()
+    try:
+        return _pruef_tage(con)
+    finally:
+        con.close()
 
 
 def eins(vid):
@@ -137,6 +199,7 @@ def eins(vid):
     for l in v["links"]:
         l["q_ruht"] = bool(l["q_aus"]) or bool(l["q_ruhe_bis"] and l["q_ruhe_bis"] > jetzt)
     b = bewertung(verlauf, v["ziel"])
+    v["tags"] = tags_liste(v["tags"])
     v.update(verlauf=verlauf, preise=b["aktuell"], bester=b["bester"], tief=b["tief"], ziel_erreicht=b["ziel_erreicht"], abstand=b["abstand"])
     return v
 
@@ -188,6 +251,7 @@ def _felder(body, alt=None):
         "wieder": _day(get("wieder"), "Wiedervorlage"),
         "bezahlt": geld.wert(body["bezahlt"]) if "bezahlt" in body else alt.get("bezahlt"),
         "gekauft_am": _day(get("gekauft_am"), "Kaufdatum"),
+        "tags": tags_liste(get("tags")),
     }
     if f["status"] == "gekauft" and not f["gekauft_am"]:
         f["gekauft_am"] = _today()
@@ -201,7 +265,7 @@ def _add_link(con, vid, url, titel=""):
     return cur.rowcount == 1
 
 
-def _add_price(con, vid, body):
+def _preis_felder(body):
     shop = _text(body, "shop")
     url = _text(body, "url")
     if url:
@@ -216,9 +280,16 @@ def _add_price(con, vid, body):
     am = _day(body.get("am"), "Datum") or _today()
     if am > _today():
         raise ValueError("Datum liegt in der Zukunft")
-    cur = con.execute("INSERT INTO preis (vorhaben, shop, betrag, versand, url, notiz, am, angelegt) VALUES (?,?,?,?,?,?,?,?)",
-                      (vid, shop, betrag, versand, url, _text(body, "notiz"), am, db.now()))
-    return cur.lastrowid
+    zustand = body.get("zustand") or "neu"
+    if zustand not in ZUSTAND:
+        raise ValueError("unbekannter Zustand")
+    return {"shop": shop, "betrag": betrag, "versand": versand, "url": url, "notiz": _text(body, "notiz"), "am": am, "zustand": zustand}
+
+
+def _add_price(con, vid, body):
+    f = _preis_felder(body)
+    return con.execute(f"INSERT INTO preis (vorhaben, {', '.join(f)}, angelegt) VALUES (?, {', '.join('?' * len(f))}, ?)",
+                       (vid, *f.values(), db.now())).lastrowid
 
 
 def speichern(body):
@@ -229,18 +300,23 @@ def speichern(body):
             r = con.execute("SELECT * FROM vorhaben WHERE id = ?", (vid,)).fetchone()
             if not r:
                 raise LookupError("Vorhaben nicht gefunden")
-            f = _felder(body, _row(r))
+            alt = _row(r)
+            f = _felder(body, alt)
+            f["tags"] = _tags_text(con, f["tags"])
             con.execute(f"UPDATE vorhaben SET {', '.join(k + ' = ?' for k in f)}, geaendert = ? WHERE id = ?",
                         (*f.values(), db.now(), vid))
         else:
+            alt = None
             f = _felder(body)
+            f["tags"] = _tags_text(con, f["tags"])
             t = db.now()
             vid = con.execute(f"INSERT INTO vorhaben ({', '.join(f)}, angelegt, geaendert) VALUES ({', '.join('?' * len(f))}, ?, ?)",
                               (*f.values(), t, t)).lastrowid
         if body.get("url"):
             _add_link(con, vid, body["url"])
-        return vid
-    return {"id": _write(run)}
+        return vid, rueckgaengig.unterschied("vorhaben", [alt], rueckgaengig.zeilen(con, "vorhaben", "id", [vid])) if alt else []
+    vid, aendern = _write(run)
+    return {"id": vid, "zurueck": rueckgaengig.merken(aendern)}
 
 
 def schnell(text):
@@ -272,21 +348,59 @@ def titel_aus_url(url):
     return words[:120] or f"Artikel bei {links.shop(pretty)}"
 
 
+def _mit_anhang(con, ids):
+    """Alles, was mit diesen Vorhaben gelöscht wird, für „Rückgängig“."""
+    lnk = rueckgaengig.zeilen(con, "link", "vorhaben", ids)
+    return {"vorhaben": rueckgaengig.zeilen(con, "vorhaben", "id", ids), "link": lnk,
+            "preis": rueckgaengig.zeilen(con, "preis", "vorhaben", ids),
+            "pruefung": rueckgaengig.zeilen(con, "pruefung", "link", [l["id"] for l in lnk])}
+
+
 def loeschen(body):
     vid = _id(body)
-    _write(lambda con: con.execute("DELETE FROM vorhaben WHERE id = ?", (vid,)))
+
+    def run(con):
+        weg = _mit_anhang(con, [vid])
+        con.execute("DELETE FROM vorhaben WHERE id = ?", (vid,))
+        return weg
+    return {"ok": True, "zurueck": rueckgaengig.merken(geloescht=_write(run))}
+
+
+def zurueck(body):
+    """Die Aktion zu dieser Marke zurücknehmen (einmal)."""
+    marke = str(body.get("marke") or "")
+    eintrag = rueckgaengig.holen(marke)
+    n = _write(lambda con: rueckgaengig.anwenden(con, eintrag))
+    rueckgaengig.vergessen(marke)
+    if not n:
+        raise ValueError("Inzwischen wieder geändert, nichts zurückgenommen")
+    return {"zurueckgenommen": n}
+
+
+def gesehen(body):
+    """Vorhaben wurde geöffnet oder abgehakt: zählt für „lange nicht angesehen“, ist aber keine Änderung."""
+    vid = _id(body)
+    _write(lambda con: con.execute("UPDATE vorhaben SET angesehen = ? WHERE id = ?", (db.now(), vid)))
     return {"ok": True}
 
 
+def pruef_tage_setzen(body):
+    tage = body.get("tage")
+    if not isinstance(tage, int) or isinstance(tage, bool) or not 0 <= tage <= 3650:
+        raise ValueError("Tage von 0 (aus) bis 3650")
+    _write(lambda con: con.execute("INSERT OR REPLACE INTO einstellung (schluessel, wert) VALUES ('pruef_tage', ?)", (str(tage),)))
+    return {"tage": tage}
+
+
 def sammel(body):
-    """Mehrere Vorhaben auf einmal: Status, Priorität oder Kategorie setzen, oder löschen."""
+    """Mehrere Vorhaben auf einmal: Status, Priorität oder Kategorie setzen, Tags dazu oder weg, oder löschen."""
     ids = body.get("ids")
     if not isinstance(ids, list) or not ids or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids) or len(ids) > 5000:
         raise ValueError("Auswahl fehlt")
     aktion = body.get("aktion")
     ph = ", ".join("?" * len(ids))
 
-    def run(con):
+    def setzen(con):
         if aktion == "loeschen":
             return con.execute(f"DELETE FROM vorhaben WHERE id IN ({ph})", ids).rowcount
         if aktion == "status":
@@ -302,8 +416,28 @@ def sammel(body):
         if aktion == "kategorie":
             wert = _text({"kategorie": body.get("wert")}, "kategorie")
             return con.execute(f"UPDATE vorhaben SET kategorie = ?, geaendert = ? WHERE id IN ({ph})", (wert, db.now(), *ids)).rowcount
+        if aktion in ("tag_dazu", "tag_weg"):
+            tags = tags_liste(body.get("wert"))
+            if not tags:
+                raise ValueError("Tag fehlt")
+            weg = {t.casefold() for t in tags}
+            n = 0
+            for r in con.execute(f"SELECT id, tags FROM vorhaben WHERE id IN ({ph})", ids).fetchall():
+                alt = tags_liste(r["tags"])
+                neu = tags_liste(alt + tags) if aktion == "tag_dazu" else [t for t in alt if t.casefold() not in weg]
+                if neu != alt:
+                    con.execute("UPDATE vorhaben SET tags = ?, geaendert = ? WHERE id = ?", (_tags_text(con, neu), db.now(), r["id"]))
+                    n += 1
+            return n
         raise ValueError("unbekannte Aktion")
-    return {"geaendert": _write(run)}
+
+    def run(con):
+        weg = _mit_anhang(con, ids) if aktion == "loeschen" else None
+        vorher = [] if weg else rueckgaengig.zeilen(con, "vorhaben", "id", ids)
+        n = setzen(con)
+        return n, rueckgaengig.unterschied("vorhaben", vorher, [] if weg else rueckgaengig.zeilen(con, "vorhaben", "id", ids)), weg
+    n, aendern, weg = _write(run)
+    return {"geaendert": n, "zurueck": rueckgaengig.merken(aendern, weg)}
 
 
 def link_neu(body):
@@ -314,8 +448,12 @@ def link_neu(body):
 
 def link_weg(body):
     lid = _id(body)
-    _write(lambda con: con.execute("DELETE FROM link WHERE id = ?", (lid,)))
-    return {"ok": True}
+
+    def run(con):
+        weg = {"link": rueckgaengig.zeilen(con, "link", "id", [lid]), "pruefung": rueckgaengig.zeilen(con, "pruefung", "link", [lid])}
+        con.execute("DELETE FROM link WHERE id = ?", (lid,))
+        return weg
+    return {"ok": True, "zurueck": rueckgaengig.merken(geloescht=_write(run))}
 
 
 def preis_neu(body):
@@ -323,7 +461,43 @@ def preis_neu(body):
     return {"id": _write(lambda con: _add_price(con, vid, body))}
 
 
+def preis_aendern(body):
+    """Einen erfassten Preis berichtigen; fehlende Felder bleiben. Ein automatischer Preis mit neuem Betrag, Versand, Shop
+    oder Datum gilt danach als von Hand erfasst, damit der nächste Abruf die Berichtigung nicht überschreibt."""
+    pid = _id(body)
+
+    def run(con):
+        vorher = rueckgaengig.zeilen(con, "preis", "id", [pid])
+        if not vorher:
+            raise LookupError("Preis nicht gefunden")
+        alt = vorher[0]
+        f = _preis_felder({**alt, **{k: body[k] for k in ("shop", "betrag", "versand", "url", "notiz", "am", "zustand") if k in body}})
+        lnk = []
+        if alt["quelle"] == "abruf":
+            if any(f[k] != alt[k] for k in ("shop", "betrag", "versand", "am")):
+                f.update(quelle="", methode="")
+                if f["notiz"] == alt["notiz"]:
+                    f["notiz"] = "abgerufen, von Hand berichtigt"
+            if f["zustand"] != alt["zustand"]:       # die Seite verkauft Gebrauchtes: gilt auch für die nächsten Abrufe
+                lnk = [r for r in rueckgaengig.zeilen(con, "link", "vorhaben", [alt["vorhaben"]]) if r["url"] == alt["url"]]
+                con.executemany("UPDATE link SET zustand = ? WHERE id = ?", [(f["zustand"], l["id"]) for l in lnk])
+        con.execute(f"UPDATE preis SET {', '.join(k + ' = ?' for k in f)} WHERE id = ?", (*f.values(), pid))
+        return (rueckgaengig.unterschied("preis", vorher, rueckgaengig.zeilen(con, "preis", "id", [pid]))
+                + rueckgaengig.unterschied("link", lnk, rueckgaengig.zeilen(con, "link", "id", [l["id"] for l in lnk])))
+    return {"id": pid, "zurueck": rueckgaengig.merken(_write(run))}
+
+
 def preis_weg(body):
     pid = _id(body)
-    _write(lambda con: con.execute("DELETE FROM preis WHERE id = ?", (pid,)))
-    return {"ok": True}
+
+    def run(con):
+        weg = {"preis": rueckgaengig.zeilen(con, "preis", "id", [pid])}
+        con.execute("DELETE FROM preis WHERE id = ?", (pid,))
+        return weg
+    return {"ok": True, "zurueck": rueckgaengig.merken(geloescht=_write(run))}
+
+
+def wiederherstellen(body):
+    davor = db.wiederherstellen(str(body.get("name") or ""))
+    rueckgaengig.vergessen()                 # die Marken gehören zum alten Stand
+    return {"ok": True, "davor": davor}

@@ -1,0 +1,91 @@
+"""Rückgängig: merkt sich zu den letzten Änderungen, was vorher in der Datenbank stand. Nur im Speicher, denn der Knopf
+steht nur ein paar Sekunden im Hinweis; nach einem Neustart ist nichts mehr zurückzunehmen.
+
+Zurückgenommen werden nur die Spalten, die die Aktion geändert hat, und nur, wenn sie seitdem unverändert sind. Preise,
+die der Abruf inzwischen eingetragen hat, bleiben."""
+import collections
+import secrets
+import threading
+
+MERKEN = 30
+_eintraege = collections.OrderedDict()       # Marke -> (Änderungen, gelöschte Zeilen)
+_lock = threading.Lock()
+
+
+def merken(aendern=(), geloescht=None):
+    """aendern: [(Tabelle, id, alt, neu)], geloescht: {Tabelle: [Zeilen]}. Gibt die Marke für den Knopf zurück."""
+    if not aendern and not any((geloescht or {}).values()):
+        return None
+    marke = secrets.token_urlsafe(12)
+    with _lock:
+        _eintraege[marke] = (list(aendern), geloescht or {})
+        while len(_eintraege) > MERKEN:
+            _eintraege.popitem(last=False)
+    return marke
+
+
+def holen(marke):
+    with _lock:
+        if marke not in _eintraege:
+            raise LookupError("Lässt sich nicht mehr zurücknehmen")
+        return _eintraege[marke]
+
+
+def vergessen(marke=None):
+    with _lock:
+        if marke is None:
+            _eintraege.clear()
+        else:
+            _eintraege.pop(marke, None)
+
+
+def unterschied(tabelle, vorher, nachher):
+    """Zeilen vor und nach der Aktion -> [(Tabelle, id, alt, neu)] mit nur den geänderten Spalten."""
+    neu = {r["id"]: r for r in nachher}
+    out = []
+    for a in vorher:
+        n = neu.get(a["id"])
+        spalten = [k for k in a if n and a[k] != n[k]]
+        if any(k != "geaendert" for k in spalten):
+            out.append((tabelle, a["id"], {k: a[k] for k in spalten}, {k: n[k] for k in spalten}))
+    return out
+
+
+def zeilen(con, tabelle, spalte, ids):
+    ids = list(ids)
+    return [dict(r) for r in con.execute(f"SELECT * FROM {tabelle} WHERE {spalte} IN ({', '.join('?' * len(ids))})", ids)]
+
+
+def _einfuegen(con, tabelle, zeile):
+    """Zeile wieder anlegen, mit ihrer alten Nummer, wenn die noch frei ist. Gibt die Nummer oder None zurück."""
+    if "id" in zeile and con.execute(f"SELECT 1 FROM {tabelle} WHERE id = ?", (zeile["id"],)).fetchone():
+        zeile = {k: v for k, v in zeile.items() if k != "id"}
+    cur = con.execute(f"INSERT OR IGNORE INTO {tabelle} ({', '.join(zeile)}) VALUES ({', '.join('?' * len(zeile))})", tuple(zeile.values()))
+    return cur.lastrowid if cur.rowcount == 1 else None
+
+
+def anwenden(con, eintrag):
+    """Gibt zurück, wie viele Zeilen zurückgenommen wurden."""
+    aendern, geloescht = eintrag
+    n = 0
+    for tabelle, rid, alt, neu in aendern:
+        r = con.execute(f"SELECT * FROM {tabelle} WHERE id = ?", (rid,)).fetchone()
+        if not r or any(r[k] != neu[k] for k in alt if k != "geaendert"):
+            continue
+        setzen = {k: v for k, v in alt.items() if r[k] == neu[k]}
+        con.execute(f"UPDATE {tabelle} SET {', '.join(k + ' = ?' for k in setzen)} WHERE id = ?", (*setzen.values(), rid))
+        n += 1
+    nummer = {"vorhaben": {}, "link": {}}
+    for z in geloescht.get("vorhaben", ()):
+        nummer["vorhaben"][z["id"]] = _einfuegen(con, "vorhaben", z)
+        n += 1
+    for tabelle, eltern in (("link", "vorhaben"), ("preis", "vorhaben"), ("pruefung", "link")):
+        for z in geloescht.get(tabelle, ()):
+            ziel = nummer[eltern].get(z[eltern], z[eltern])
+            if ziel is None or not con.execute(f"SELECT 1 FROM {eltern} WHERE id = ?", (ziel,)).fetchone():
+                continue
+            neu = _einfuegen(con, tabelle, {**z, eltern: ziel})
+            if tabelle == "link":
+                nummer["link"][z["id"]] = neu
+            n += tabelle != "pruefung" and neu is not None
+    return n

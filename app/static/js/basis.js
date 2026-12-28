@@ -40,9 +40,11 @@ async function api(path, body) {
   return data;
 }
 
-function hinweis(text, art = "ok", ms = 3500) {
+// marke: vom Server zu einer Änderung; dann steht „Rückgängig“ daneben und der Hinweis bleibt länger
+function hinweis(text, art = "ok", ms = 3500, marke = null) {
   const box = $("#hinweis");
-  box.innerHTML = `<div class="banner ${art}">${esc(text)}</div>`;
+  box.innerHTML = `<div class="banner ${art}">${esc(text)}${marke ? ` <button class="small" data-act="zurueck" data-marke="${esc(marke)}">Rückgängig</button>` : ""}</div>`;
+  if (marke) ms = 12000;
   clearTimeout(hinweis.t);
   hinweis.t = setTimeout(() => { box.innerHTML = ""; }, ms);
 }
@@ -66,18 +68,23 @@ const STATUS_TIP = {
 const statusChip = (s) => `<span class="chip${s === "eingang" ? " w" : s === "gekauft" ? " go" : ""}" data-tip="${esc(STATUS_TIP[s])}">${esc(S.stand.status[s])}</span>`;
 const prioMark = (p) => `<span class="prio p${p}" data-tip="Priorität ${["", "hoch", "mittel", "niedrig"][p]}">${["", "▲", "•", "▽"][p]}</span>`;
 
+const zustandChip = (z) => z && z !== "neu" ? ` <span class="chip" data-tip="Keine Neuware: zählt nur als bester Preis, wenn es keinen Neupreis gibt, und wird nie golden">${esc(S.stand.zustand[z])}</span>` : "";
+const tagChips = (tags) => tags.map((t) => `<button class="chip tag" data-act="tagfilter" data-v="${esc(t)}" data-tip="Nur Vorhaben mit diesem Tag">#${esc(t)}</button>`).join(" ");
+// Belegter bester Preis: Neuware, Versand bekannt, nicht veraltet, lieferbar. Nur der wird golden
+const belegt = (v, p) => !!v.bester && p.id === v.bester.id && !p.versand_offen && !p.veraltet && !p.nicht_lieferbar && p.zustand === "neu";
+
 /* Preis einer Zeile: Gold nur für den belegten besten Preis (jüngster Preis je Shop, davon der günstigste mit bekanntem
-   Versand). Violett: älter als VERALTET_TAGE. Rot/Grün: Abstand zum Zielpreis */
+   Versand, nur Neuware). Violett: älter als VERALTET_TAGE. Rot/Grün: Abstand zum Zielpreis */
 function preisZelle(v, mitShop = true) {
   const b = v.bester;
   if (!b && v.preise && v.preise.length) return `<span class="unk" data-tip="Alle Shops mit Preis melden „nicht lieferbar“">nicht lieferbar</span>`;
   if (!b) return `<span class="unk" data-tip="Noch kein Preis erfasst">–</span>`;
-  const cls = b.veraltet ? "old" : b.versand_offen ? "" : "best";
-  const tip = [`${b.shop}: ${eur(b.betrag)}${b.versand == null ? " + Versand unbekannt" : b.versand ? ` + ${eur(b.versand)} Versand` : " inkl. Versand"}`,
+  const cls = b.veraltet ? "old" : belegt(v, b) ? "best" : "";
+  const tip = [`${b.shop}: ${eur(b.betrag)}${b.versand == null ? " + Versand unbekannt" : b.versand ? ` + ${eur(b.versand)} Versand` : " inkl. Versand"}${b.zustand !== "neu" ? ` (${S.stand.zustand[b.zustand]})` : ""}`,
     `Stand ${day(b.am)} (${ago(b.alter)})${b.veraltet ? ", veraltet" : ""}`,
-    v.preise.length > 1 ? `Günstigster von ${v.preise.length} Shops` : "Einziger Shop mit Preis",
+    v.preise.length > 1 ? `Günstigster von ${v.preise.length} aktuellen Preisen` : "Einziger aktueller Preis",
     v.tief != null && v.tief < b.gesamt ? `Bisheriges Tief: ${eur(v.tief)}` : ""].filter(Boolean).join("\n");
-  return `<span class="money ${cls}" data-tip="${esc(tip)}">${b.versand_offen ? "≈ " : b.veraltet ? "" : "★ "}${eur(b.gesamt)}</span>${mitShop ? `<div class="sub">${esc(b.shop)}${b.veraltet ? ` · <span class="old">${esc(ago(b.alter))}</span>` : ""}</div>` : ""}`;
+  return `<span class="money ${cls}" data-tip="${esc(tip)}">${b.versand_offen ? "≈ " : belegt(v, b) ? "★ " : ""}${eur(b.gesamt)}</span>${mitShop ? `<div class="sub">${esc(b.shop)}${zustandChip(b.zustand)}${b.veraltet ? ` · <span class="old">${esc(ago(b.alter))}</span>` : ""}</div>` : ""}`;
 }
 function zielZelle(v) {
   if (v.ziel == null) return `<span class="unk">–</span>`;
@@ -117,8 +124,8 @@ function zeigeKarte(el) {
   place(box, el);
 }
 function karteHtml(v) {
-  const rows = v.preise.map((p) => `<tr><td>${esc(p.shop)}</td><td class="r"><span class="${v.bester && p.id === v.bester.id && !p.versand_offen && !p.veraltet ? "best" : p.veraltet ? "old" : ""}">${eur(p.gesamt)}</span>${p.versand_offen ? " <span class=muted>+ Versand?</span>" : ""}</td><td class="muted">${esc(ago(p.alter))}</td></tr>`).join("");
-  return `<b>${esc(v.titel)}</b><div class="muted">${esc(S.stand.status[v.status])} · Priorität ${["", "hoch", "mittel", "niedrig"][v.prio]}${v.kategorie ? " · " + esc(v.kategorie) : ""}${v.menge > 1 ? ` · ${v.menge} Stück` : ""}</div>
+  const rows = v.preise.map((p) => `<tr><td>${esc(p.shop)}${p.zustand !== "neu" ? ` <span class="muted">${esc(S.stand.zustand[p.zustand])}</span>` : ""}</td><td class="r"><span class="${belegt(v, p) ? "best" : p.veraltet ? "old" : ""}">${eur(p.gesamt)}</span>${p.versand_offen ? " <span class=muted>+ Versand?</span>" : ""}</td><td class="muted">${esc(ago(p.alter))}</td></tr>`).join("");
+  return `<b>${esc(v.titel)}</b><div class="muted">${esc(S.stand.status[v.status])} · Priorität ${["", "hoch", "mittel", "niedrig"][v.prio]}${v.kategorie ? " · " + esc(v.kategorie) : ""}${v.menge > 1 ? ` · ${v.menge} Stück` : ""}${v.tags.length ? " · " + v.tags.map((t) => "#" + esc(t)).join(" ") : ""}</div>
     ${rows ? `<table>${rows}</table>` : `<p class="muted">Noch kein Preis erfasst.</p>`}
     ${v.ziel != null ? `<div>Ziel ${eur(v.ziel)}${v.tief != null ? ` · Tief ${eur(v.tief)}` : ""}</div>` : ""}
     ${v.notiz ? `<p class="muted">${esc(v.notiz.slice(0, 240))}${v.notiz.length > 240 ? " …" : ""}</p>` : ""}
@@ -166,12 +173,12 @@ function themeSetzen(k) {
 }
 
 /* ------------------------------------------------------------------ Navigation */
-const VIEWS = [["liste", "Vorhaben"], ["eingang", "Eingang"], ["archiv", "Archiv"], ["einlesen", "Einlesen"], ["einstellungen", "Einstellungen"]];
+const VIEWS = [["liste", "Vorhaben"], ["eingang", "Zu prüfen"], ["archiv", "Archiv"], ["einlesen", "Einlesen"], ["einstellungen", "Einstellungen"]];
 function navZeichnen() {
   const vs = S.stand ? S.stand.vorhaben : [];
   const n = {
     liste: vs.filter((v) => v.status === "aktiv" || v.status === "spaeter").length,
-    eingang: vs.filter((v) => v.status === "eingang").length,
+    eingang: vs.filter((v) => v.pruefen.length).length,
     archiv: vs.filter((v) => !OFFEN.includes(v.status)).length,
   };
   const active = S.view === "detail" ? "liste" : S.view;

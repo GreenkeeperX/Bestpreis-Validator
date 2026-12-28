@@ -34,6 +34,7 @@ Feste Regeln (wie im eShopKompass, VR-Navigator und Pokédex):
 - `app/server.py`: Webserver, JSON-Schnittstelle, Host- und Origin-Prüfung, Sperre ohne Sitzung, Export
 - `app/anmeldung.py`: Passwort (scrypt), Sitzungen, Sperre nach Fehlversuchen
 - `app/vorhaben.py`: Vorhaben, Links, Preise; `bewertung` legt fest, was „bester Preis“ heißt
+- `app/rueckgaengig.py`: merkt sich die letzten Änderungen (nur im Speicher) und nimmt sie zurück
 - `app/importe.py`: Leser für Text, CSV, xlsx, Browser-Lesezeichen und „Seite lesen“; Vorschau und Übernahme
 - `app/lesen.py`: Leser für Produktseiten (JSON-LD, Microdata, Meta, Muster) und `entscheiden` (eindeutig oder Vorschlag)
 - `app/abruf.py`: Warteschlange, Abruf nur ins öffentliche Internet, Ruhezeiten je Shop, Quellenstatus, Verbindungstest;

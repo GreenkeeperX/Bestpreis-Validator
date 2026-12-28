@@ -11,8 +11,8 @@ async function einstellungenZeichnen() {
     <details class="card grp" open data-keep="sich"><summary><b>Sicherung</b> <span class="${last && ageDays <= 2 ? "goal-ok" : "old"}">${last ? `letzte ${ago(ageDays)}` : "noch keine"}</span></summary>
       <p class="hint">Einmal am Tag (wenn es Vorhaben gibt) und vor jedem Update der Datenbank entsteht eine Kopie im Datenordner unter <code>backups/</code>; die letzten ${sich.keep} bleiben. Eine Kopie auf einem anderen Gerät ersetzt das nicht: ab und zu herunterladen.</p>
       <div class="row"><button data-act="sichern">Jetzt sichern</button><a class="btn" href="/api/export.csv" data-tip="Alle Vorhaben als Tabelle (für Excel, Semikolon getrennt)">Export CSV</a><a class="btn" href="/api/export.json" data-tip="Alle Vorhaben mit Links und allen Preisen">Export JSON</a></div>
-      ${sich.sicherungen.length ? `<table style="margin-top:8px"><tbody>${sich.sicherungen.map((b) => `<tr><td><a href="/api/sicherung/${esc(b.name)}">${esc(b.name)}</a></td><td class="r">${(b.bytes / 1024).toFixed(0)} KB</td></tr>`).join("")}</tbody></table>` : ""}
-      <p class="hint">Wiederherstellen: Container stoppen, die gewünschte Datei als <code>kaufzentrale.db</code> in den Datenordner legen, starten (siehe README).</p>
+      ${sich.sicherungen.length ? `<table style="margin-top:8px"><tbody>${sich.sicherungen.map((b) => `<tr><td><a href="/api/sicherung/${esc(b.name)}">${esc(b.name)}</a></td><td class="r">${(b.bytes / 1024).toFixed(0)} KB</td><td class="r"><button class="small" data-act="restore" data-name="${esc(b.name)}" data-tip="Alle Daten auf diesen Stand setzen; der jetzige wird vorher gesichert">Wiederherstellen</button></td></tr>`).join("")}</tbody></table>` : ""}
+      <p class="hint">Wiederherstellen setzt alle Vorhaben, Links und Preise zurück. Der jetzige Stand wird vorher gesichert; Passwort, angemeldete Geräte und Ruhezeiten der Shops bleiben. Eine heruntergeladene Datei einspielen: siehe README.</p>
     </details>
     ${anm.aktiv ? anmeldungKarte() : ""}
     <details class="card grp" open><summary><b>Farben und Zeichen</b></summary>${legendeHtml()}</details>
@@ -22,13 +22,14 @@ async function einstellungenZeichnen() {
 
 function legendeHtml() {
   return `<dl class="legend">
-    <dt><span class="best">★ 129,99 €</span></dt><dd>Bester Preis: jüngster Preis je Shop, davon der günstigste mit bekanntem Versand. Gold gibt es nur dafür.</dd>
+    <dt><span class="best">★ 129,99 €</span></dt><dd>Bester Preis: jüngster Preis je Shop, davon der günstigste mit bekanntem Versand, nur Neuware. Gold gibt es nur dafür.</dd>
     <dt><span>≈ 129,99 €</span></dt><dd>Versand unbekannt: Gesamtpreis ist unsicher.</dd>
-    <dt><span class="old">129,99 €</span></dt><dd>Violett: älter als ${S.stand.veraltet_tage} Tage, prüfen. Auch: Eingang, fällige Wiedervorlage.</dd>
+    <dt><span class="old">129,99 €</span></dt><dd>Violett: älter als ${S.stand.veraltet_tage} Tage, prüfen. Auch: Eingang, fällige Wiedervorlage, lange nicht angesehen.</dd>
     <dt><span class="goal-ok">✓ erreicht</span></dt><dd>Grün: bester Preis liegt beim oder unter deinem Zielpreis.</dd>
     <dt><span class="over">+12,00 €</span></dt><dd>Rot: so viel liegt der beste Preis über dem Ziel. Auch Fehler.</dd>
     <dt><span class="muted">⟳</span> <span class="unk">nicht lieferbar</span></dt><dd>Automatisch abgerufener Preis; ein Shop, der „nicht lieferbar“ meldet, zählt nicht als bester Preis.</dd>
     <dt><span class="chip w">Vorschlag</span></dt><dd>Der Abruf hat einen Preis gefunden, war sich aber nicht sicher. In den Einzelheiten übernehmen oder verwerfen.</dd>
+    <dt><span class="chip">Gebraucht</span> <span class="chip">B-Ware</span></dt><dd>Keine Neuware: zählt nur als bester Preis, wenn es keinen Neupreis gibt, und wird nie golden.</dd>
     <dt><span class="unk">–</span></dt><dd>Grau: unbekannt. Unbekannt ist nie 0 € und steht beim Sortieren immer zuletzt.</dd>
     <dt>${prioMark(1)} ${prioMark(2)} ${prioMark(3)}</dt><dd>Priorität hoch, mittel, niedrig.</dd>
   </dl>`;

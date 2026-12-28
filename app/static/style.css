@@ -46,6 +46,7 @@ button.small,a.btn.small{font-size:13px;padding:2px 9px}
 button.link{border:0;background:none;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer}
 button.x{border:0;background:none;padding:0 4px;color:var(--muted);font-size:15px;line-height:1}
 button.x:hover{color:var(--stop)}
+button.x[data-act=preisedit]:hover{color:var(--ink)}
 button:disabled{opacity:.5;cursor:default}
 a{color:var(--accent)}
 input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 7px;max-width:100%}
@@ -98,6 +99,11 @@ td.cb,th.cb{width:28px;padding-right:0}
 .chip{font-size:11px;border-radius:999px;padding:0 7px;background:var(--chip);color:var(--muted);white-space:nowrap;display:inline-block}
 .chip.w{background:var(--warn-bg);color:var(--warn)}
 .chip.go{background:var(--go-bg);color:var(--go)}
+button.chip{border:0;cursor:pointer}
+button.chip:hover{color:var(--ink);text-decoration:underline}
+.form.edit{border:1px solid var(--accent);border-radius:10px;padding:10px 12px}
+.form .wide{grid-column:1/-1}
+#hinweis button{margin-left:10px}
 .chip.st{background:var(--stop-bg);color:var(--stop)}
 .prio{display:inline-block;width:16px;text-align:center;font-weight:700}
 .prio.p1{color:var(--stop)} .prio.p2{color:var(--muted)} .prio.p3{color:var(--muted);opacity:.55}

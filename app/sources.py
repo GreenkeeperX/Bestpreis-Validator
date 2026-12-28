@@ -1,9 +1,13 @@
 """Version und Neuigkeiten. Jede Version bekommt eine neue Nummer und einen Eintrag oben in NEUIGKEITEN."""
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 # (Version, Datum, Text): die Oberfläche zeigt die Einträge seit dem letzten Besuch unter „Was ist neu?“
 NEUIGKEITEN = [
+    ("0.4.0", "2026-12-28", "Rückgängig nach Änderungen und Löschen, Preise bearbeiten, Zustand am Preis (Gebrauchtes wird nie "
+                            "golden), Tags, Filter „Ziel erreicht“ und Herkunft. Aus dem Eingang wird „Zu prüfen“: dazu kommen "
+                            "fällige Wiedervorlagen, Vorschläge und lange nicht Angesehenes. Sicherungen lassen sich in den "
+                            "Einstellungen wiederherstellen."),
     ("0.3.0", "2026-12-14", "Automatischer Preisabruf: Links offener Vorhaben werden etwa täglich abgerufen. Eindeutige "
                             "Preise kommen von selbst (⟳), unklare als Vorschlag. Shops, die ablehnen, ruhen 24 Stunden. "
                             "Unter Einstellungen: Zustand je Shop und Verbindungstest. „Nicht lieferbar“ zählt nicht als "

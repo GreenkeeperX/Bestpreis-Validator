@@ -1,5 +1,5 @@
 "use strict";
-/* Reiter Vorhaben, Eingang und Archiv: eine Tabelle, sortierbar über den ganzen gefilterten Bestand, unbekannte Werte
+/* Reiter Vorhaben, Zu prüfen (#eingang) und Archiv: eine Tabelle, sortierbar über den ganzen gefilterten Bestand, unbekannte Werte
    immer zuletzt, gleiche Werte nach Titel. Auswahl für Sammelaktionen, Gruppen nach Kategorie klappbar (gemerkt). */
 const SEL = new Set();
 const STATUS_ORDER = {eingang: 0, aktiv: 1, spaeter: 2, gekauft: 3, verworfen: 4};
@@ -18,11 +18,20 @@ const SORT_KEYS = {
   gekauft_am: (v) => v.gekauft_am,
 };
 
+const PRUEFGRUND = {
+  eingang: ["Eingang", "Neu, noch nicht gesichtet"],
+  faellig: ["Fällig", "Wiedervorlage erreicht"],
+  vorschlag: ["Vorschlag", "Der Abruf hat einen Preis gefunden, der nicht eindeutig war"],
+  lange: ["Lange nicht angesehen", "Seit der eingestellten Frist weder geöffnet noch geändert"],
+};
+const FILTER_LEER = {q: "", prio: 0, kat: "", tag: "", her: "", zielok: false};
+
 function listState(view) {
-  const def = {q: "", prio: 0, kat: "", sort: view === "archiv" ? "gekauft_am" : "prio", dir: view === "archiv" ? -1 : 1,
-               gruppen: false, sub: view === "archiv" ? "alle" : view === "liste" ? "aktiv" : ""};
+  const def = {...FILTER_LEER, sort: view === "archiv" ? "gekauft_am" : "prio", dir: view === "archiv" ? -1 : 1,
+               gruppen: false, sub: view === "archiv" ? "alle" : view === "liste" ? "aktiv" : "alle"};
   S.ls = S.ls || {};
   S.ls[view] = S.ls[view] || Object.assign(def, local.get("ls." + view, {}), {q: ""});
+  S.ls[view].sub = S.ls[view].sub || "alle";
   return S.ls[view];
 }
 const saveState = (view) => { const {q, ...rest} = S.ls[view]; local.set("ls." + view, rest); };
@@ -30,12 +39,15 @@ const saveState = (view) => { const {q, ...rest} = S.ls[view]; local.set("ls." +
 function filtered(view, st) {
   const q = st.q.trim().toLocaleLowerCase("de");
   return S.stand.vorhaben.filter((v) => {
-    if (view === "eingang" && v.status !== "eingang") return false;
+    if (view === "eingang" && !(st.sub === "alle" ? v.pruefen.length : v.pruefen.includes(st.sub))) return false;
     if (view === "liste" && !(st.sub === "alle" ? ["aktiv", "spaeter"] : [st.sub]).includes(v.status)) return false;
     if (view === "archiv" && (OFFEN.includes(v.status) || (st.sub !== "alle" && v.status !== st.sub))) return false;
     if (st.prio && v.prio !== st.prio) return false;
     if (st.kat && (v.kategorie || "—") !== st.kat) return false;
-    if (q && ![v.titel, v.notiz, v.kategorie, ...v.links.map((l) => l.url + " " + l.shop)].join(" ").toLocaleLowerCase("de").includes(q)) return false;
+    if (st.tag && !v.tags.includes(st.tag)) return false;
+    if (st.her && (v.herkunft || "—") !== st.her) return false;
+    if (st.zielok && view !== "archiv" && !v.ziel_erreicht) return false;
+    if (q && ![v.titel, v.notiz, v.kategorie, v.tags.map((t) => "#" + t).join(" "), ...v.links.map((l) => l.url + " " + l.shop)].join(" ").toLocaleLowerCase("de").includes(q)) return false;
     return true;
   });
 }
@@ -67,11 +79,20 @@ function rowHtml(v, view) {
     + (v.links.length > 4 ? `<span class="sub">+${v.links.length - 4}</span>` : "");
   const chips = [v.faellig ? `<span class="chip w" data-tip="Wiedervorlage ${esc(day(v.wieder))} erreicht">fällig</span>` : "",
     v.menge > 1 ? `<span class="chip">${v.menge}×</span>` : "",
-    v.vorschlaege ? `<span class="chip w" data-tip="Der automatische Abruf hat einen Preis gefunden, der nicht eindeutig war: in den Einzelheiten übernehmen oder verwerfen">Vorschlag</span>` : ""].join(" ");
-  const quick = view === "eingang" ? `<div class="row" style="margin-top:4px">
+    v.vorschlaege ? `<span class="chip w" data-tip="Der automatische Abruf hat einen Preis gefunden, der nicht eindeutig war: in den Einzelheiten übernehmen oder verwerfen">Vorschlag</span>` : "",
+    view === "eingang" && v.pruefen.includes("lange") ? `<span class="chip w" data-tip="${esc(PRUEFGRUND.lange[1])}">lange nicht angesehen</span>` : "",
+    tagChips(v.tags)].join(" ");
+  const grund = view === "eingang" ? v.pruefen : [];
+  const quick = grund.includes("eingang") ? `<div class="row" style="margin-top:4px">
       <button class="small" data-act="setstatus" data-id="${v.id}" data-v="aktiv" data-tip="Übernehmen: willst du kaufen">✓ Aktiv</button>
       <button class="small" data-act="setstatus" data-id="${v.id}" data-v="spaeter" data-tip="Zurückstellen">Später</button>
-      <button class="small" data-act="setstatus" data-id="${v.id}" data-v="verworfen" data-tip="Willst du nicht; ins Archiv">Verwerfen</button></div>` : "";
+      <button class="small" data-act="setstatus" data-id="${v.id}" data-v="verworfen" data-tip="Willst du nicht; ins Archiv">Verwerfen</button></div>`
+    : grund.length ? `<div class="row" style="margin-top:4px">${grund.includes("faellig") ? `
+      <button class="small" data-act="wieder" data-id="${v.id}" data-v="" data-tip="Wiedervorlage löschen">✓ Erledigt</button>
+      <button class="small" data-act="wieder" data-id="${v.id}" data-v="30" data-tip="Wiedervorlage in 30 Tagen">In 30 Tagen</button>` : ""}${grund.includes("lange") ? `
+      <button class="small" data-act="gesehen" data-id="${v.id}" data-tip="Passt noch so; die Frist beginnt neu">✓ Passt noch</button>
+      <button class="small" data-act="setstatus" data-id="${v.id}" data-v="verworfen" data-tip="Willst du nicht mehr; ins Archiv">Verwerfen</button>` : ""}${grund.includes("vorschlag") ? `
+      <a class="btn small" href="#v/${v.id}" data-tip="In den Einzelheiten übernehmen oder verwerfen">Vorschlag ansehen</a>` : ""}</div>` : "";
   const cells = [
     `<td class="cb"><input type="checkbox" data-sel="${v.id}" aria-label="Auswählen"${SEL.has(v.id) ? " checked" : ""}></td>`,
     `<td>${prioMark(v.prio)}</td>`,
@@ -103,7 +124,7 @@ function summeHtml(list, view) {
     const paid = list.filter((v) => v.status === "gekauft" && v.bezahlt != null);
     return `<p class="sum">${list.length} Einträge · bezahlt bekannt: <b>${eur(paid.reduce((s, v) => s + v.bezahlt, 0))}</b> (${paid.length} von ${list.filter((v) => v.status === "gekauft").length} Käufen)</p>`;
   }
-  if (view === "eingang") return `<p class="sum">${list.length} ${list.length === 1 ? "Eintrag" : "Einträge"} zum Sichten</p>`;
+  if (view === "eingang") return `<p class="sum">${list.length} Vorhaben zu prüfen</p>`;
   const act = list.filter((v) => v.status === "aktiv");
   let known = 0, unknown = 0;
   for (const v of act) {
@@ -115,14 +136,23 @@ function summeHtml(list, view) {
 
 function listeZeichnen(view) {
   const st = listState(view);
-  const list = sorted(filtered(view, st), st);
   const kats = [...new Set(S.stand.vorhaben.map((v) => v.kategorie || "—"))].sort(COLL.compare);
   const subs = view === "liste" ? [["aktiv", "Aktiv"], ["spaeter", "Zurückgestellt"], ["alle", "Beide"]]
-    : view === "archiv" ? [["alle", "Alle"], ["gekauft", "Gekauft"], ["verworfen", "Verworfen"]] : [];
+    : view === "archiv" ? [["alle", "Alle"], ["gekauft", "Gekauft"], ["verworfen", "Verworfen"]]
+    : [["alle", "Alle"], ...Object.entries(PRUEFGRUND).map(([k, [n]]) => [k, `${n} ${S.stand.vorhaben.filter((v) => v.pruefen.includes(k)).length}`])];
+  const tags = [...new Set(S.stand.vorhaben.flatMap((v) => v.tags))].sort(COLL.compare);
+  const her = [...new Set(S.stand.vorhaben.map((v) => v.herkunft || "—"))].sort(COLL.compare);
+  // Ein gemerkter Filter, dessen Tag, Kategorie oder Herkunft es nicht mehr gibt, würde sonst unsichtbar alles ausblenden
+  if (st.tag && !tags.includes(st.tag)) st.tag = "";
+  if (st.kat && !kats.includes(st.kat)) st.kat = "";
+  if (st.her && !her.includes(st.her)) st.her = "";
+  const list = sorted(filtered(view, st), st);
+  const nZiel = filtered(view, {...st, zielok: true}).length;
+  const gefiltert = Object.keys(FILTER_LEER).some((k) => st[k]);
   const faellig = S.stand.vorhaben.filter((v) => v.faellig).length;
   let body;
   if (!list.length) {
-    body = `<p class="hint">${S.stand.vorhaben.length ? "Nichts passt zu den Filtern." : view === "archiv" ? "Noch nichts gekauft oder verworfen." : "Noch keine Vorhaben. Oben eintippen oder einen Link einfügen, oder unter „Einlesen“ eine Liste übernehmen."}</p>`;
+    body = `<p class="hint">${gefiltert ? "Nichts passt zu den Filtern." : view === "eingang" ? "Nichts zu prüfen." : S.stand.vorhaben.length && view === "liste" ? "Hier steht gerade nichts." : view === "archiv" ? "Noch nichts gekauft oder verworfen." : "Noch keine Vorhaben. Oben eintippen oder einen Link einfügen, oder unter „Einlesen“ eine Liste übernehmen."}</p>`;
   } else if (st.gruppen) {
     const groups = new Map();
     list.forEach((v) => { const k = v.kategorie || "—"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(v); });
@@ -135,13 +165,18 @@ function listeZeichnen(view) {
   }
   $("#main").innerHTML = `
     ${view !== "archiv" ? `<form class="quick" data-form="schnell"><input name="text" placeholder="Neues Vorhaben oder Link einfügen und Enter …" aria-label="Neues Vorhaben" autocomplete="off"><button class="primary">Notieren</button></form>` : ""}
-    ${view === "liste" && faellig ? `<p class="banner">${faellig} Vorhaben ${faellig === 1 ? "ist" : "sind"} zur Wiedervorlage fällig (Chip „fällig“).</p>` : ""}
+    ${view === "liste" && faellig ? `<p class="banner">${faellig} Vorhaben ${faellig === 1 ? "ist" : "sind"} zur Wiedervorlage fällig: <a href="#eingang" data-act="zufaellig">ansehen</a></p>` : ""}
     <div class="filters">
       <input type="search" data-f="q" placeholder="Suchen …" value="${esc(st.q)}" aria-label="Suchen">
       ${subs.length ? `<span class="seg">${subs.map(([k, n]) => `<button data-act="sub" data-v="${k}" class="${st.sub === k ? "on" : ""}">${n}</button>`).join("")}</span>` : ""}
       <select data-f="prio" aria-label="Priorität"><option value="0">jede Priorität</option>${[1, 2, 3].map((p) => `<option value="${p}"${st.prio === p ? " selected" : ""}>${["", "hoch", "mittel", "niedrig"][p]}</option>`).join("")}</select>
       <select data-f="kat" aria-label="Kategorie"><option value="">jede Kategorie</option>${kats.map((k) => `<option${st.kat === k ? " selected" : ""}>${esc(k)}</option>`).join("")}</select>
+      ${tags.length ? `<select data-f="tag" aria-label="Tag"><option value="">jeder Tag</option>${tags.map((t) => `<option value="${esc(t)}"${st.tag === t ? " selected" : ""}>#${esc(t)}</option>`).join("")}</select>` : ""}
+      ${her.length > 1 ? `<select data-f="her" aria-label="Herkunft"><option value="">jede Herkunft</option>${her.map((h) => `<option value="${esc(h)}"${st.her === h ? " selected" : ""}>${esc(h === "—" ? "von Hand" : h)}</option>`).join("")}</select>` : ""}
+      ${view !== "archiv" ? `<label class="hint" data-tip="Bester Preis mit bekanntem Versand liegt beim oder unter dem Zielpreis"><input type="checkbox" data-f="zielok"${st.zielok ? " checked" : ""}> Ziel erreicht (${nZiel})</label>` : ""}
       <label class="hint"><input type="checkbox" data-f="gruppen"${st.gruppen ? " checked" : ""}> nach Kategorie</label>
+      ${gefiltert ? `<button class="link hint" data-act="filterweg">Filter zurücksetzen</button>` : ""}
+      ${view === "eingang" ? `<label class="hint">lange nicht angesehen: <select data-pruef aria-label="Frist">${[...new Set([0, 14, 30, 60, 90, 180, S.stand.pruef_tage])].sort((a, b) => a - b).map((t) => `<option value="${t}"${t === S.stand.pruef_tage ? " selected" : ""}>${t ? `ab ${t} Tagen` : "aus"}</option>`).join("")}</select></label>` : ""}
     </div>
     ${summeHtml(list, view)}
     <div id="tbl">${body}</div>
@@ -159,6 +194,8 @@ function bulkZeichnen(view) {
     <select data-bulk="prio"><option value="">Priorität …</option><option value="1">hoch</option><option value="2">mittel</option><option value="3">niedrig</option></select>
     <input data-bulk-kat list="katlist" placeholder="Kategorie …" size="14"><datalist id="katlist">${S.stand.kategorien.map((k) => `<option value="${esc(k)}">`).join("")}</datalist>
     <button class="small" data-act="bulkkat">setzen</button>
+    <input data-bulk-tag list="taglist" placeholder="Tag …" aria-label="Tag" size="12"><datalist id="taglist">${[...new Set(S.stand.vorhaben.flatMap((v) => v.tags))].map((t) => `<option value="${esc(t)}">`).join("")}</datalist>
+    <button class="small" data-act="bulktag" data-v="tag_dazu">dazu</button><button class="small" data-act="bulktag" data-v="tag_weg">weg</button>
     <button class="small" data-act="bulkdel" data-tip="Löscht die ausgewählten Vorhaben mit Links und Preisen">Löschen</button>
     <button class="link" data-act="selnone">Auswahl aufheben</button></div>`;
 }
@@ -172,6 +209,6 @@ async function sammel(aktion, wert) {
     SEL.clear();
     await laden();
     zeichnen();
-    hinweis(`${r.geaendert} Vorhaben ${aktion === "loeschen" ? "gelöscht" : "geändert"}`);
+    hinweis(`${r.geaendert} Vorhaben ${aktion === "loeschen" ? "gelöscht" : "geändert"}`, "ok", 3500, r.zurueck);
   } catch (e) { fehler("Sammelaktion")(e); }
 }

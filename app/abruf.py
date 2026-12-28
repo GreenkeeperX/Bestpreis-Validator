@@ -326,6 +326,9 @@ def link_pruefen(lid):
         grund = str(fehler)
 
     def speichern(con):
+        # Während des Abrufs gelöscht oder eine Sicherung zurückgespielt? Dann gehört das Ergebnis zu nichts mehr
+        if not con.execute("SELECT 1 FROM link WHERE id = ? AND vorhaben = ? AND schluessel = ?", (lid, l["vorhaben"], l["schluessel"])).fetchone():
+            return
         if fehler is None or fehler.art != "adresse":
             _quelle_merken(con, l["host"], fehler)
         werte = {"versuch": _iso(jetzt), "zustand": zustand, "grund": grund, "faellig": naechste,
@@ -364,10 +367,10 @@ def _preis_eintragen(con, l, kandidat, verfuegbar, heute):
         con.execute("UPDATE preis SET betrag = ?, versand = ?, lieferbar = ?, methode = ?, notiz = ? WHERE id = ?",
                     (kandidat["betrag"], kandidat["versand"], verfuegbar, kandidat["methode"], notiz, r[0]))
     else:
-        con.execute("INSERT INTO preis (vorhaben, shop, betrag, versand, url, notiz, am, angelegt, quelle, lieferbar, methode) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        con.execute("INSERT INTO preis (vorhaben, shop, betrag, versand, url, notiz, am, angelegt, quelle, lieferbar, methode, zustand) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                     (l["vorhaben"], l["shop"], kandidat["betrag"], kandidat["versand"], l["url"], notiz, heute, db.now(),
-                     "abruf", verfuegbar, kandidat["methode"]))
+                     "abruf", verfuegbar, kandidat["methode"], l["zustand"]))
 
 
 def vorschlag(body):

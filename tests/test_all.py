@@ -454,9 +454,6 @@ class AnmeldungTest(unittest.TestCase):
         self.assertFalse(anmeldung.eingerichtet())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class LesenTest(unittest.TestCase):
     def check(self, name, zustand, betrag=None, url="https://shop.example/x", **mehr):
@@ -644,3 +641,254 @@ class AbrufTest(unittest.TestCase):
         con = db.connect(alt)
         self.assertEqual(con.execute("SELECT host FROM link").fetchone()[0], "shop.example")
         con.close()
+
+
+class AlltagTest(unittest.TestCase):
+    """0.4: Rückgängig, Preis bearbeiten, Zustand, Tags, „Zu prüfen“, Herkunft."""
+    def setUp(self):
+        leeren()
+        self.vid = vorhaben.speichern({"titel": "Kaffeemühle", "status": "aktiv", "ziel": "100", "url": "https://shop.example/muehle"})["id"]
+
+    def sql(self, *a):
+        con = db.connect()
+        try:
+            return con.execute(*a).fetchall()
+        finally:
+            con.close()
+
+    def test_status_zurueck(self):
+        geaendert = vorhaben.eins(self.vid)["geaendert"]
+        marke = vorhaben.speichern({"id": self.vid, "status": "gekauft"})["zurueck"]
+        self.assertTrue(vorhaben.eins(self.vid)["gekauft_am"])
+        vorhaben.zurueck({"marke": marke})
+        v = vorhaben.eins(self.vid)
+        self.assertEqual((v["status"], v["gekauft_am"], v["geaendert"]), ("aktiv", None, geaendert))
+        with self.assertRaises(LookupError):
+            vorhaben.zurueck({"marke": marke})
+        self.assertIsNone(vorhaben.speichern({"id": self.vid, "status": "aktiv"})["zurueck"])      # nichts geändert
+
+    def test_zurueck_laesst_spaeteres_stehen(self):
+        marke = vorhaben.speichern({"id": self.vid, "status": "spaeter"})["zurueck"]
+        vorhaben.speichern({"id": self.vid, "status": "verworfen"})
+        with self.assertRaises(ValueError):
+            vorhaben.zurueck({"marke": marke})
+        self.assertEqual(vorhaben.eins(self.vid)["status"], "verworfen")
+        # eine andere Spalte stört nicht und bleibt
+        marke = vorhaben.speichern({"id": self.vid, "status": "aktiv"})["zurueck"]
+        vorhaben.speichern({"id": self.vid, "notiz": "neu"})
+        vorhaben.zurueck({"marke": marke})
+        v = vorhaben.eins(self.vid)
+        self.assertEqual((v["status"], v["notiz"]), ("verworfen", "neu"))
+
+    def test_loeschen_zurueck(self):
+        vorhaben.preis_neu({"vorhaben": self.vid, "shop": "A", "betrag": "99", "versand": "0"})
+        lid = vorhaben.eins(self.vid)["links"][0]["id"]
+        con = db.connect()
+        con.execute("INSERT INTO pruefung (link, zustand, grund) VALUES (?, 'ok', 'x')", (lid,))
+        con.close()
+        vorher = vorhaben.eins(self.vid)
+        marke = vorhaben.loeschen({"id": self.vid})["zurueck"]
+        self.assertEqual(vorhaben.alle(), [])
+        vorhaben.zurueck({"marke": marke})
+        self.assertEqual(vorhaben.eins(self.vid), vorher)
+
+    def test_loeschen_zurueck_wenn_die_nummer_vergeben_ist(self):
+        vorhaben.preis_neu({"vorhaben": self.vid, "shop": "A", "betrag": "99", "versand": "0"})
+        marke = vorhaben.sammel({"ids": [self.vid], "aktion": "loeschen"})["zurueck"]
+        neu = vorhaben.speichern({"titel": "Anderes", "url": "https://shop.example/anderes"})["id"]
+        self.assertEqual(neu, self.vid)                                        # SQLite vergibt die Nummer neu
+        vorhaben.zurueck({"marke": marke})
+        alle = {v["titel"]: v for v in vorhaben.alle()}
+        self.assertEqual(set(alle), {"Anderes", "Kaffeemühle"})
+        self.assertEqual([l["url"] for l in alle["Kaffeemühle"]["links"]], ["https://shop.example/muehle"])
+        self.assertEqual(alle["Kaffeemühle"]["bester"]["betrag"], 9900)
+        self.assertEqual((alle["Anderes"]["bester"], len(alle["Anderes"]["links"])), (None, 1))
+
+    def test_link_und_preis_zurueck(self):
+        pid = vorhaben.preis_neu({"vorhaben": self.vid, "shop": "A", "betrag": "99"})["id"]
+        lid = vorhaben.eins(self.vid)["links"][0]["id"]
+        for marke in (vorhaben.preis_weg({"id": pid})["zurueck"], vorhaben.link_weg({"id": lid})["zurueck"]):
+            vorhaben.zurueck({"marke": marke})
+        v = vorhaben.eins(self.vid)
+        self.assertEqual((v["verlauf"][0]["id"], v["links"][0]["id"]), (pid, lid))
+        marke = vorhaben.link_weg({"id": lid})["zurueck"]
+        vorhaben.link_neu({"vorhaben": self.vid, "url": "https://shop.example/muehle"})
+        with self.assertRaises(ValueError):                                    # schon wieder da: kein zweiter Link
+            vorhaben.zurueck({"marke": marke})
+        self.assertEqual(len(vorhaben.eins(self.vid)["links"]), 1)
+
+    def test_preis_aendern(self):
+        pid = vorhaben.preis_neu({"vorhaben": self.vid, "shop": "A", "betrag": "990", "am": "2026-12-01"})["id"]
+        marke = vorhaben.preis_aendern({"id": pid, "betrag": "99,00", "versand": "4,90"})["zurueck"]
+        p = vorhaben.eins(self.vid)["verlauf"][0]
+        self.assertEqual((p["shop"], p["betrag"], p["versand"], p["am"]), ("A", 9900, 490, "2026-12-01"))
+        vorhaben.preis_aendern({"id": pid, "versand": ""})
+        self.assertIsNone(vorhaben.eins(self.vid)["verlauf"][0]["versand"])    # leer heißt unbekannt, nicht 0
+        with self.assertRaises(ValueError):
+            vorhaben.zurueck({"marke": marke})
+        for falsch in ({"betrag": ""}, {"am": "2999-01-01"}, {"zustand": "kaputt"}):
+            with self.assertRaises(ValueError):
+                vorhaben.preis_aendern({"id": pid, **falsch})
+        with self.assertRaises(LookupError):
+            vorhaben.preis_aendern({"id": 999999, "betrag": "1"})
+
+    def abrufen(self, html):
+        abruf.HOLEN = lambda url: (url, html)
+        try:
+            abruf.link_pruefen(vorhaben.eins(self.vid)["links"][0]["id"])
+        finally:
+            abruf.HOLEN = abruf.holen
+
+    def test_automatischer_preis_berichtigt(self):
+        self.abrufen(seite("jsonld-einfach.html"))
+        pid = vorhaben.eins(self.vid)["verlauf"][0]["id"]
+        vorhaben.preis_aendern({"id": pid, "betrag": "120"})
+        p = vorhaben.eins(self.vid)["verlauf"][0]
+        self.assertEqual((p["quelle"], p["notiz"]), ("", "abgerufen, von Hand berichtigt"))
+        self.abrufen(seite("jsonld-einfach.html"))                             # überschreibt die Berichtigung nicht
+        self.assertIn(12000, [p["betrag"] for p in vorhaben.eins(self.vid)["verlauf"]])
+
+    def test_zustand_gilt_fuer_naechsten_abruf(self):
+        self.abrufen(seite("jsonld-einfach.html"))
+        pid = vorhaben.eins(self.vid)["verlauf"][0]["id"]
+        marke = vorhaben.preis_aendern({"id": pid, "zustand": "gebraucht"})["zurueck"]
+        self.assertEqual(vorhaben.eins(self.vid)["verlauf"][0]["quelle"], "abruf")
+        self.sql("UPDATE preis SET am = '2026-01-01'")
+        self.abrufen(seite("jsonld-einfach.html"))
+        self.assertEqual([p["zustand"] for p in vorhaben.eins(self.vid)["verlauf"]], ["gebraucht", "gebraucht"])
+        vorhaben.zurueck({"marke": marke})
+        self.assertEqual(vorhaben.eins(self.vid)["links"][0]["zustand"], "neu")
+
+    def test_neuware_vor_gebrauchtem(self):
+        for betrag, zustand in (("80", "gebraucht"), ("95", "neu"), ("85", "bware")):
+            vorhaben.preis_neu({"vorhaben": self.vid, "shop": "A", "betrag": betrag, "versand": "0", "zustand": zustand})
+        v = vorhaben.eins(self.vid)
+        self.assertEqual([p["zustand"] for p in v["preise"]], ["neu", "gebraucht", "bware"])      # je Zustand einer
+        self.assertEqual((v["bester"]["betrag"], v["tief"]), (9500, 9500))
+        self.sql("DELETE FROM preis WHERE zustand = 'neu'")
+        v = vorhaben.eins(self.vid)
+        self.assertEqual((v["bester"]["zustand"], v["tief"]), ("gebraucht", 8000))
+
+    def test_tags(self):
+        vorhaben.speichern({"id": self.vid, "tags": " #Küche, umzug ,Küche;"})
+        self.assertEqual(vorhaben.eins(self.vid)["tags"], ["Küche", "umzug"])
+        b = vorhaben.speichern({"titel": "B", "tags": ["Umzug"]})["id"]
+        self.assertEqual(vorhaben.eins(b)["tags"], ["umzug"])                  # vorhandene Schreibweise gilt
+        vorhaben.speichern({"id": b, "notiz": "x"})
+        self.assertEqual(vorhaben.eins(b)["tags"], ["umzug"])
+        r = vorhaben.sammel({"ids": [self.vid, b], "aktion": "tag_dazu", "wert": "küche, Bad"})
+        self.assertEqual(r["geaendert"], 2)
+        self.assertEqual(vorhaben.eins(b)["tags"], ["umzug", "Küche", "Bad"])
+        vorhaben.zurueck({"marke": r["zurueck"]})
+        self.assertEqual(vorhaben.eins(b)["tags"], ["umzug"])
+        self.assertEqual(vorhaben.sammel({"ids": [self.vid, b], "aktion": "tag_weg", "wert": "KÜCHE"})["geaendert"], 1)
+        with self.assertRaises(ValueError):
+            vorhaben.speichern({"id": b, "tags": "x" * 41})
+        with self.assertRaises(ValueError):
+            vorhaben.sammel({"ids": [b], "aktion": "tag_dazu", "wert": " , "})
+
+    def gruende(self):
+        return {v["id"]: v["pruefen"] for v in vorhaben.alle()}[self.vid]
+
+    def test_zu_pruefen(self):
+        self.assertEqual(self.gruende(), [])
+        self.sql("UPDATE vorhaben SET geaendert = '2026-01-01T00:00:00+00:00'")
+        self.assertEqual(self.gruende(), ["lange"])
+        vorhaben.pruef_tage_setzen({"tage": 0})
+        self.assertEqual(self.gruende(), [])
+        vorhaben.pruef_tage_setzen({"tage": 30})
+        vorhaben.gesehen({"id": self.vid})
+        self.assertEqual(self.gruende(), [])
+        self.assertEqual(vorhaben.eins(self.vid)["geaendert"], "2026-01-01T00:00:00+00:00")
+        vorhaben.speichern({"id": self.vid, "wieder": "2026-01-02"})
+        self.assertEqual(self.gruende(), ["faellig"])
+        vorhaben.speichern({"id": self.vid, "wieder": None, "status": "eingang"})
+        self.assertEqual(self.gruende(), ["eingang"])
+        vorhaben.speichern({"id": self.vid, "status": "gekauft"})
+        self.assertEqual(self.gruende(), [])
+        with self.assertRaises(ValueError):
+            vorhaben.pruef_tage_setzen({"tage": -1})
+
+    def test_herkunft_und_tags_beim_einlesen(self):
+        text = "Titel;Link;Tags\nLampe;https://shop.example/lampe;Flur, Umzug\n"
+        r = importe.vorschau({"datei": base64.b64encode(text.encode()).decode(), "name": "liste.csv"})
+        self.assertEqual(r["herkunft"], "liste.csv")
+        importe.uebernehmen({"zeilen": r["zeilen"], "herkunft": r["herkunft"]})
+        v = next(v for v in vorhaben.alle() if v["titel"] == "Lampe")
+        self.assertEqual((v["herkunft"], v["tags"]), ("liste.csv", ["Flur", "Umzug"]))
+        r = importe.vorschau({"text": json.dumps({"items": [{"titel": "X", "url": "https://www.amazon.de/dp/B0ABCDEFGH"}]})})
+        self.assertEqual(r["herkunft"], "Seite lesen: Amazon")
+
+    def test_abruf_nach_loeschen_traegt_nichts_ein(self):
+        lid = vorhaben.eins(self.vid)["links"][0]["id"]
+
+        def holen(url):                                                        # während des Abrufs verschwindet das Vorhaben
+            vorhaben.loeschen({"id": self.vid})
+            vorhaben.speichern({"titel": "Anderes", "url": "https://shop.example/anderes"})
+            return url, seite("jsonld-einfach.html")
+        abruf.HOLEN = holen
+        try:
+            abruf.link_pruefen(lid)
+        finally:
+            abruf.HOLEN = abruf.holen
+        self.assertEqual(self.sql("SELECT * FROM preis"), [])
+
+
+class WiederherstellenTest(unittest.TestCase):
+    def setUp(self):
+        leeren()
+        shutil.rmtree(db.backup_dir(), ignore_errors=True)
+
+    def test_hin_und_zurueck(self):
+        vorhaben.speichern({"titel": "Alt", "url": "https://shop.example/a"})
+        con = db.connect()
+        con.execute("INSERT OR REPLACE INTO einstellung VALUES ('passwort', 'altes')")
+        con.close()
+        name = os.path.basename(db.backup("test"))
+        con = db.connect()
+        con.execute("UPDATE einstellung SET wert = 'neues' WHERE schluessel = 'passwort'")
+        con.execute("INSERT INTO quelle (host, ruhe_bis) VALUES ('shop.example', '2999-01-01T00:00:00+00:00')")
+        con.execute("DELETE FROM vorhaben")
+        con.close()
+        marke = vorhaben.speichern({"titel": "Neu"}) and vorhaben.loeschen({"id": vorhaben.speichern({"titel": "Weg"})["id"]})["zurueck"]
+        r = vorhaben.wiederherstellen({"name": name})
+        self.assertEqual([v["titel"] for v in vorhaben.alle()], ["Alt"])
+        con = db.connect()
+        self.assertEqual(con.execute("SELECT wert FROM einstellung WHERE schluessel = 'passwort'").fetchone()[0], "neues")
+        self.assertEqual(con.execute("SELECT count(*) FROM quelle WHERE ruhe_bis > '2998'").fetchone()[0], 1)
+        con.execute("DELETE FROM einstellung")
+        con.close()
+        with self.assertRaises(LookupError):
+            vorhaben.zurueck({"marke": marke})
+        vorhaben.wiederherstellen({"name": r["davor"]})
+        self.assertEqual([v["titel"] for v in vorhaben.alle()], ["Neu"])
+        self.assertEqual([f for f in os.listdir(_TMP) if f.startswith("wiederherstellen")], [])
+
+    def test_sicherung_einer_alten_version(self):
+        os.makedirs(db.backup_dir(), exist_ok=True)
+        name = "kaufzentrale-20261201-000000-taeglich.db"
+        con = db.connect(os.path.join(db.backup_dir(), name))
+        for sql in db.SCHEMA[:5]:                                              # Stand 0.1: ohne Anmeldung und Abruf
+            con.execute(sql)
+        con.execute("INSERT INTO vorhaben (titel, angelegt, geaendert) VALUES ('Von früher', '2026-12-01T00:00:00+00:00', '2026-12-01T00:00:00+00:00')")
+        con.close()
+        vorhaben.wiederherstellen({"name": name})
+        v = vorhaben.alle()[0]
+        self.assertEqual((v["titel"], v["tags"], v["herkunft"]), ("Von früher", [], ""))
+
+    def test_kaputt_oder_fremd_aendert_nichts(self):
+        vorhaben.speichern({"titel": "Bleibt"})
+        os.makedirs(db.backup_dir(), exist_ok=True)
+        with open(os.path.join(db.backup_dir(), "kaufzentrale-20260101-000000-x.db"), "wb") as f:
+            f.write(b"kein SQLite" * 500)
+        with self.assertRaises(ValueError):
+            vorhaben.wiederherstellen({"name": "kaufzentrale-20260101-000000-x.db"})
+        for name in ("../kaufzentrale.db", "", "gibtsnicht.db"):
+            with self.assertRaises(LookupError):
+                vorhaben.wiederherstellen({"name": name})
+        self.assertEqual([v["titel"] for v in vorhaben.alle()], ["Bleibt"])
+        self.assertEqual(len(db.backups()), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
