@@ -1,8 +1,25 @@
 "use strict";
+/* Wer ist da? Betreiber und Gäste mit Konto sehen ihre Liste, Gäste ohne Konto die Begrüßung, sonst kommt die Anmeldung */
+async function starten() {
+  const st = await api("/api/anmeldung");
+  const code = S.code;
+  S.code = "";
+  if (code && st.gast) return willkommenZeichnen(st, code);
+  if (st.angemeldet || st.konto) {
+    S.stand = S.tag = null;
+    await laden();
+    route();
+    if (code) hinweis("Du bist hier als Betreiber angemeldet. Den Link für das Konto öffnest du am Gerät des Gasts", "err", 9000);
+  } else if (st.gast && location.hash !== "#anmelden") willkommenZeichnen(st);
+  else anmeldungZeichnen(st);
+}
+
 /* Start, Adressteil (#liste, #eingang, #archiv, #einlesen, #einstellungen, #v/ID, #seite=…) und alle Ereignisse */
 function route() {
-  if (!S.stand) return anmeldungZeichnen();       // abgemeldet: erst anmelden, die Adresse bleibt für danach
   const h = location.hash.slice(1);
+  if (h.startsWith("konto=")) { S.code = h.slice(6); history.replaceState(null, "", location.pathname); return starten(); }
+  if (!S.stand) return starten();                 // erst anmelden oder ein Konto öffnen, die Adresse bleibt für danach
+  if (h === "anmelden" && !S.stand.betreiber) return anmeldungZeichnen();
   if (h.startsWith("seite=")) { S.view = "einlesen"; S.arg = null; navZeichnen(); einlesenZeichnen(); return seiteAusAdresse(h.slice(6)); }
   const m = h.match(/^v\/(\d+)$/);
   S.view = m ? "detail" : VIEWS.some(([k]) => k === h) ? h : "liste";
@@ -62,10 +79,13 @@ document.addEventListener("click", async (e) => {
     return;
   }
   const act = b.dataset.act, id = +b.dataset.id;
+  if (await kontoKlick(act, b)) return;
   if (act === "zurueck") {
     try { await api("/api/zurueck", {marke: b.dataset.marke}); await laden(); hinweis("Zurückgenommen"); zeichnen(); } catch (err) { fehler("Rückgängig")(err); }
   }
   else if (act === "filterweg") { filterSetzen(FILTER_LEER); }
+  else if (act === "filtereins") { filterSetzen({[b.dataset.k]: FILTER_LEER[b.dataset.k]}); }
+  else if (act === "filterauf") { filterUmschalten(); listeZeichnen(S.view); $(".gfbtn").focus(); }
   else if (act === "tagfilter") {
     schliessen();
     filterSetzen({tag: listState(S.view).tag === b.dataset.v ? "" : b.dataset.v});
@@ -117,7 +137,9 @@ document.addEventListener("click", async (e) => {
   }
   else if (act === "thm") { const m = $("#thmMenu"); m.hidden = !m.hidden; b.setAttribute("aria-expanded", String(!m.hidden)); }
   else if (act === "thmset") { themeSetzen(b.dataset.v); $("#thmMenu").hidden = true; }
-  else if (act === "legende") { location.hash = "#einstellungen"; }
+  else if (act === "legende") { dialog("Farben und Zeichen", legendeHtml()); }
+  else if (act === "neu") { local.set("version", S.stand.version); kopfZeichnen(S.stand); dialog("Was ist neu?", neuHtml()); }
+  else if (act === "dlgzu") { $("#dlg").close(); }
   else if (act === "sub") { const st = listState(S.view); st.sub = b.dataset.v; saveState(S.view); listeZeichnen(S.view); }
   else if (act === "setstatus") { setStatus(id, b.dataset.v); }
   else if (act === "bulkdel") { sammel("loeschen"); }
@@ -157,7 +179,7 @@ document.addEventListener("click", async (e) => {
   }
   else if (act === "abmelden" || act === "alleab") {
     if (act === "alleab" && !confirm("Alle Geräte abmelden, auch dieses?")) return;
-    try { await api("/api/anmeldung/abmelden", {alle: act === "alleab"}); anmeldungZeichnen(); } catch (err) { fehler("Abmelden")(err); }
+    try { await api("/api/anmeldung/abmelden", {alle: act === "alleab"}); location.hash = ""; await starten(); } catch (err) { fehler("Abmelden")(err); }
   }
   else if (act === "jetztpruefen") {
     try {
@@ -179,6 +201,7 @@ document.addEventListener("click", async (e) => {
   }
 });
 
+$("#dlg").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });      // Klick daneben
 document.addEventListener("click", (e) => {
   const th = e.target.closest("th[data-sort]");
   if (th) sortieren(th.dataset.sort);
@@ -221,6 +244,8 @@ document.addEventListener("change", (e) => {
     alternativeAendern({id: +t.dataset.altzaehlt, zaehlt: t.checked});
   } else if (t.dataset.linkalt) {
     alternativeAendern({id: +t.dataset.linkalt, alternative: +t.value || null}, "/api/link/alternative");
+  } else if (t.matches("[data-plaetze]")) {
+    api("/api/konten/einstellen", {plaetze: +t.value}).then(einstellungenZeichnen).catch(fehler("Plätze"));
   } else if (t.matches("[data-pruef]")) {
     api("/api/einstellung/pruefen", {tage: +t.value}).then(laden).then(zeichnen).catch(fehler("Frist"));
   } else if (t.matches("[data-einall]")) {
@@ -231,7 +256,9 @@ document.addEventListener("change", (e) => {
 });
 document.addEventListener("toggle", (e) => {
   const d = e.target;
+  if (d.matches && d.matches("details.karte[data-keep]")) return local.set("karte." + d.dataset.keep, d.open);
   if (!d.matches || !d.matches("details.grp[data-grp]")) return;
+  foldSync();
   const zu = new Set(local.get("zu." + S.view, []));
   d.open ? zu.delete(d.dataset.grp) : zu.add(d.dataset.grp);
   local.set("zu." + S.view, [...zu]);
@@ -241,7 +268,11 @@ document.addEventListener("submit", async (e) => {
   const form = e.target;
   e.preventDefault();
   if (form.dataset.form === "anmelden" || form.dataset.form === "einrichten" || form.dataset.form === "pwneu") return anmeldungAbschicken(form);
-  if (form.dataset.form === "schnell") {
+  if (form.dataset.form === "kontoneu" || form.dataset.form === "kontocode") return kontoAbschicken(form);
+  if (form.dataset.form === "kontoanlegen") return kontoVerwalten({aktion: "anlegen", name: form.elements.name.value}, form.elements.name.value);
+  if (form.dataset.form === "kontoname") {
+    try { await api("/api/konto", {aktion: "umbenennen", name: form.elements.name.value}); await laden(); hinweis("Umbenannt"); einstellungenZeichnen(); } catch (err) { fehler("Name")(err); }
+  } else if (form.dataset.form === "schnell") {
     const text = form.text.value.trim();
     if (!text) return;
     try {
@@ -257,7 +288,7 @@ document.addEventListener("submit", async (e) => {
   } else if (form.dataset.form === "kauf") {
     kaufEintragen(form);
   } else if (form.dataset.form === "alternative") {
-    try { await api("/api/alternative/speichern", {vorhaben: S.arg, name: form.name.value, url: form.url.value}); await laden(); hinweis("Alternative hinzugefügt"); detailZeichnen(S.arg); } catch (err) { fehler("Alternative")(err); }
+    try { await api("/api/alternative/speichern", {vorhaben: S.arg, name: form.elements.name.value, url: form.url.value}); await laden(); hinweis("Alternative hinzugefügt"); detailZeichnen(S.arg); } catch (err) { fehler("Alternative")(err); }
   } else if (form.dataset.form === "abruftest") {
     abrufTest(form);
   } else if (form.dataset.form === "versandregel") {
@@ -284,7 +315,9 @@ window.addEventListener("hashchange", route);
 async function auffrischen() {
   if (document.hidden || !S.stand || Date.now() - S.geladen < 5 * 6e4) return;
   const vorher = new Set(S.stand.vorhaben.filter((v) => v.klingelt).map((v) => v.id));
-  try { await laden(); } catch (e) { return; }               // Server kurz weg: beim nächsten Mal
+  const wer = (s) => `${s.betreiber} ${s.konto && s.konto.name}`, bisher = wer(S.stand);
+  try { if (!(await laden())) return; } catch (e) { return; }      // nichts Neues, oder Server kurz weg: beim nächsten Mal
+  if (wer(S.stand) !== bisher) return route();               // in einem anderen Tab an- oder abgemeldet
   const neu = S.stand.vorhaben.filter((v) => v.klingelt && !vorher.has(v.id));
   if (neu.length) hinweis(`🔔 Ziel erreicht: ${neu.slice(0, 3).map((v) => `${v.titel.slice(0, 60)} (${eur(v.bester.gesamt)})`).join(", ")}${neu.length > 3 ? ` und ${neu.length - 3} weitere` : ""}`, "ok", 12000);
   const tippt = document.activeElement && document.activeElement.matches("input, select, textarea");
@@ -294,6 +327,5 @@ async function auffrischen() {
 document.addEventListener("visibilitychange", auffrischen);
 setInterval(auffrischen, 10 * 6e4);
 themeZeichnen();
-api("/api/anmeldung")
-  .then((st) => (st.angemeldet ? laden().then(route) : anmeldungZeichnen(st)))
+Promise.resolve(route())                            // ohne Stand führt das zu starten()
   .catch((e) => { if (!e.anmeldung) $("#main").innerHTML = `<p class="banner err">Server nicht erreichbar: ${esc(e.message)}</p>`; });

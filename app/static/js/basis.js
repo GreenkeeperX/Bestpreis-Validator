@@ -2,7 +2,7 @@
 /* Grundlagen: Zustand, Server, Formate, Tooltips, Hover-Karten, Ansicht hell/dunkel. Reihenfolge der Dateien in index.html */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const S = {stand: null, byId: new Map(), view: "liste", arg: null};
+const S = {stand: null, tag: null, byId: new Map(), view: "liste", arg: null, code: ""};
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const eur = (c) => c == null ? "–" : (c / 100).toLocaleString("de-DE", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " €";
@@ -22,6 +22,7 @@ const seit = (iso) => {
   if (a < 36 * 60) return `${pre} ${Math.round(a / 60)} Std.`;
   return `${pre} ${Math.round(a / 1440)} Tagen`;
 };
+const bytes = (n) => n >= 1 << 30 ? `${(n / (1 << 30)).toLocaleString("de-DE", {maximumFractionDigits: 1})} GB` : n >= 1 << 20 ? `${(n / (1 << 20)).toLocaleString("de-DE", {maximumFractionDigits: 1})} MB` : `${Math.ceil(n / 1024)} KB`;
 const LESER = {vergleich: "Angebotsliste", jsonld: "Produktdaten (JSON-LD)", microdata: "Produktdaten (Microdata)", meta: "Meta-Angaben", muster: "Seitenmuster"};
 const ago = (days) => days === 0 ? "heute" : days === 1 ? "gestern" : `vor ${days} Tagen`;
 // In die Zwischenablage. Ohne HTTPS gibt es navigator.clipboard nicht, dann über ein markiertes Textfeld
@@ -42,13 +43,22 @@ const local = {
   set(k, v) { try { localStorage.setItem("kz." + k, JSON.stringify(v)); } catch (e) { /* privates Fenster: nur nicht merken */ } },
 };
 
-async function api(path, body) {
-  const opt = body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)};
-  const r = await fetch(path, opt);
+// Reißt die Verbindung ab (WLAN, VPN), wird Lesen nach 0,7 und 2,5 Sekunden wiederholt. Nie das Speichern: Es könnte schon angekommen sein
+const NOCHMAL = [700, 2500];
+async function holen(path, opt = {}) {
+  for (let i = 0; ; i++) {
+    try { return await fetch(path, opt); } catch (e) {
+      if (opt.method === "POST" || i >= NOCHMAL.length) throw new Error("Server nicht erreichbar, die Verbindung brach ab");
+      await new Promise((ok) => setTimeout(ok, NOCHMAL[i]));
+    }
+  }
+}
+async function antwort(r) {
   let data = null;
   try { data = await r.json(); } catch (e) { /* keine JSON-Antwort */ }
   if (r.status === 401 && data && data.anmeldung) {
-    anmeldungZeichnen();
+    // Sitzung abgelaufen: Der Betreiber kommt gleich zur Anmeldung, ein Gast zur Begrüßung
+    if (S.stand && S.stand.betreiber) anmeldungZeichnen(); else starten();
     const e = new Error("Bitte anmelden");
     e.anmeldung = true;
     throw e;
@@ -56,6 +66,7 @@ async function api(path, body) {
   if (!r.ok) throw new Error((data && data.error) || `Fehler ${r.status}`);
   return data;
 }
+const api = async (path, body) => antwort(await holen(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}));
 
 // marke: vom Server zu einer Änderung; dann steht „Rückgängig“ daneben und der Hinweis bleibt länger
 function hinweis(text, art = "ok", ms = 3500, marke = null) {
@@ -67,12 +78,63 @@ function hinweis(text, art = "ok", ms = 3500, marke = null) {
 }
 const fehler = (was) => (e) => { if (!e.anmeldung) hinweis(`${was}: ${e.message}`, "err", 7000); };
 
+/* Alle Vorhaben laden. Der Server antwortet 304 ohne Inhalt, solange sich nichts geändert hat; dann bleibt der Stand im Speicher
+   (nicht im Browser-Cache, dort soll nichts liegen bleiben). Gibt zurück, ob es etwas Neues gab */
 async function laden() {
-  S.stand = await api("/api/stand");
-  S.byId = new Map(S.stand.vorhaben.map((v) => [v.id, v]));
+  const r = await holen("/api/stand", S.stand && S.tag ? {headers: {"If-None-Match": S.tag}} : {});
   S.geladen = Date.now();
-  $("#meta").textContent = `${S.stand.vorhaben.filter((v) => OFFEN.includes(v.status)).length} offene Vorhaben · Version ${S.stand.version}`;
+  if (r.status === 304) return false;
+  S.stand = await antwort(r);
+  S.tag = r.headers.get("ETag");
+  S.byId = new Map(S.stand.vorhaben.map((v) => [v.id, v]));
+  const n = S.stand.vorhaben.filter((v) => OFFEN.includes(v.status)).length;
+  $("#meta").textContent = n === 1 ? "1 offenes Vorhaben" : `${n} offene Vorhaben`;
+  kopfZeichnen(S.stand);
   navZeichnen();
+  return true;
+}
+// Vor Anmeldung und Begrüßung: nichts vom vorigen Stand stehen lassen
+function leereSeite(st) {
+  S.stand = S.tag = null;
+  S.byId = new Map();
+  SEL.clear();
+  schliessen();
+  $("#nav").innerHTML = "";
+  $("#meta").textContent = "";
+  $("#hinweis").innerHTML = "";
+  document.title = "Kaufzentrale";
+  kopfZeichnen(st || {});
+}
+
+/* Knöpfe der Kopfzeile wie in den Schwesterprojekten: Version, Auge oder „Gast“, „?“, hell und dunkel, überall 10 px Abstand */
+const SVG = (d, g = 16) => `<svg viewBox="0 0 24 24" width="${g}" height="${g}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const AUGE = SVG(`<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`);
+function kopfZeichnen(st) {
+  const ver = $("#verBtn");
+  ver.hidden = !st.version;
+  if (st.version) {
+    if (!local.get("version", "")) local.set("version", st.version);
+    ver.textContent = "v" + st.version;
+    ver.classList.toggle("frisch", local.get("version", "") !== st.version);
+  }
+  $("#wer").innerHTML = st.probe ? `<button class="pille" data-act="ansicht" data-v="" data-tip="Du siehst die Seite wie ein Gast. Klick: zurück zu deiner Ansicht">${AUGE}Gast</button>`
+    : st.konto ? `<a class="pille" href="#einstellungen" data-tip="Dein Konto auf diesem Server">${esc(st.konto.name)}</a>`
+    : st.gast_an ? `<button class="rund" data-act="ansicht" data-v="1" data-tip="Als Gast anzeigen: die Seite so sehen, wie Gäste sie sehen" aria-label="Als Gast anzeigen">${AUGE}</button>` : "";
+}
+function dialog(titel, html) {
+  const d = $("#dlg");
+  d.innerHTML = `<div class="row dkopf"><h3 id="dlgTitel">${esc(titel)}</h3><span class="grow"></span><button class="x" data-act="dlgzu" aria-label="Schließen">✕</button></div>${html}`;
+  if (!d.open) d.showModal();
+  d.scrollTop = 0;
+}
+
+// Alle Gruppen auf- oder zuklappen: Pfeile auseinander und zueinander; grau, was nichts ändern würde (foldSync)
+const FOLD = (d) => `<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const foldIcons = () => `<span class="gfold" role="group" aria-label="Alle auf- oder zuklappen"><button data-act="alleauf" aria-label="Alle aufklappen" data-tip="Alle aufklappen">${FOLD("M5 5.5 8 2.5l3 3M5 10.5l3 3 3-3M3 8h10")}</button><button data-act="allezu" aria-label="Alle zuklappen" data-tip="Alle zuklappen">${FOLD("M5 2.5l3 3 3-3M5 13.5l3-3 3 3M3 8h10")}</button></span>`;
+function foldSync() {
+  const ds = $$("#tbl details.grp[data-grp]"), auf = $('[data-act="alleauf"]'), zu = $('[data-act="allezu"]');
+  if (auf) auf.disabled = ds.every((d) => d.open);
+  if (zu) zu.disabled = !ds.some((d) => d.open);
 }
 
 const OFFEN = ["eingang", "aktiv", "spaeter"];

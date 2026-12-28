@@ -1,8 +1,10 @@
 """Eine SQLite-Datei im Datenordner: deine Vorhaben, Links und Preise.
 
 Nach einem Update lädt die Datei weiter: migrate() legt nur fehlende Tabellen und Spalten an, löscht nie.
+Jedes Konto eines Gasts (app/konten.py) hat eine eigene Datei; welche gilt, wählt konto() für den laufenden Thread.
 Vor jeder Änderung des Schemas und einmal am Tag entsteht eine Sicherung in backups/ (die letzten BACKUP_KEEP).
 """
+import contextlib
 import datetime
 import os
 import shutil
@@ -12,8 +14,10 @@ import threading
 from . import links
 
 DATA_DIR = os.environ.get("DATA_DIR", os.path.join(os.path.dirname(__file__), "..", "data"))
-BACKUP_KEEP = 14
+BACKUP_KEEP, BACKUP_KEEP_KONTO = 14, 5
+KONTO_MAX = 10 << 20           # so groß darf die Datenbank eines Kontos werden
 lock = threading.RLock()       # Schreibzugriffe nacheinander; SQLite selbst schützt die Datei
+_wahl = threading.local()      # .konto: Kennung des Kontos, in dem dieser Thread gerade arbeitet
 
 SCHEMA = (
     """CREATE TABLE IF NOT EXISTS vorhaben (
@@ -114,6 +118,19 @@ SCHEMA = (
         ms INTEGER,
         einzel TEXT NOT NULL DEFAULT '')""",
     "CREATE INDEX IF NOT EXISTS probe_am ON probe(am)",
+    # Konten der Gäste (0.6.0), nur in der Datei des Betreibers gefüllt; ihre Daten liegen in konten/<id>/
+    """CREATE TABLE IF NOT EXISTS konto (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        gast INTEGER NOT NULL DEFAULT 0,
+        angelegt TEXT NOT NULL,
+        zuletzt TEXT NOT NULL,
+        geloescht TEXT)""",
+    """CREATE TABLE IF NOT EXISTS konto_geraet (
+        hash TEXT PRIMARY KEY,
+        konto TEXT NOT NULL REFERENCES konto(id) ON DELETE CASCADE,
+        zuletzt TEXT NOT NULL,
+        geraet TEXT NOT NULL DEFAULT '')""",
 )
 # Spalten, die später dazukommen: (Tabelle, Spalte, Typ). Alte Dateien bekommen sie beim Start
 COLUMNS = (
@@ -141,8 +158,52 @@ COLUMNS = (
 )
 
 
+def konto_ordner(kid):
+    return os.path.join(DATA_DIR, "konten", kid)
+
+
+def konto_datei(kid):
+    return os.path.join(konto_ordner(kid), "kaufzentrale.db")
+
+
+def im_konto():
+    """Kennung des Kontos, in dem dieser Thread arbeitet; None beim Betreiber."""
+    return getattr(_wahl, "konto", None)
+
+
+@contextlib.contextmanager
+def konto(kid):
+    """Darin gelten Datenbank und Sicherungen dieses Kontos (None: die des Betreibers)."""
+    davor, _wahl.konto = im_konto(), kid
+    try:
+        yield
+    finally:
+        _wahl.konto = davor
+
+
+def haupt():
+    """Darin gilt die Datei des Betreibers: für Anmeldung, Konten und den gemeinsamen Zustand der Shops."""
+    return konto(None)
+
+
+def ordner():
+    return konto_ordner(im_konto()) if im_konto() else DATA_DIR
+
+
 def path():
-    return os.path.join(DATA_DIR, "kaufzentrale.db")
+    return os.path.join(ordner(), "kaufzentrale.db")
+
+
+def groesse(pfad):
+    """Bytes aller Dateien in einem Ordner."""
+    n = 0
+    for wo, _, dateien in os.walk(pfad):
+        for d in dateien:
+            try:
+                n += os.path.getsize(os.path.join(wo, d))
+            except OSError:                             # gerade eben verschwunden
+                pass
+    return n
 
 
 def now():
@@ -153,12 +214,14 @@ def connect(p=None):
     con = sqlite3.connect(p or path(), timeout=10, isolation_level=None)   # Transaktionen ausdrücklich mit BEGIN
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
+    if p is None and im_konto():
+        con.execute(f"PRAGMA max_page_count = {KONTO_MAX // con.execute('PRAGMA page_size').fetchone()[0]}")
     return con
 
 
 def _needs_migration(con):
     have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    if not {"vorhaben", "link", "preis", "einstellung", "sitzung", "quelle", "pruefung", "alternative", "kauf", "probe"} <= have:
+    if not {"vorhaben", "link", "preis", "einstellung", "sitzung", "quelle", "pruefung", "alternative", "kauf", "probe", "konto", "konto_geraet"} <= have:
         return True
     return any(col not in [r[1] for r in con.execute(f"PRAGMA table_info({t})")] for t, col, _ in COLUMNS)
 
@@ -191,7 +254,11 @@ def migrate(p=None):
 
 
 def backup_dir():
-    return os.path.join(DATA_DIR, "backups")
+    return os.path.join(ordner(), "backups")
+
+
+def behalten():
+    return BACKUP_KEEP_KONTO if im_konto() else BACKUP_KEEP
 
 
 def backup(reason="taeglich"):
@@ -211,7 +278,7 @@ def backup(reason="taeglich"):
         src.close()
     os.replace(tmp, target)
     files = sorted(f for f in os.listdir(backup_dir()) if f.startswith("kaufzentrale-") and f.endswith(".db"))
-    for old in files[:-BACKUP_KEEP]:
+    for old in files[:-behalten()]:
         os.remove(os.path.join(backup_dir(), old))
     return target
 
@@ -228,11 +295,11 @@ def wiederherstellen(name):
     """Eine Sicherung zurückspielen. Der jetzige Stand wird vorher gesichert; gibt den Namen dieser Sicherung zurück.
 
     Die Kopie wird neben der Datenbank fertig gemacht (prüfen, auf das heutige Schema bringen) und erst dann in einem
-    Schritt eingespielt: scheitert etwas, bleibt alles wie es war. Passwort, angemeldete Geräte und der Zustand der
-    Quellen bleiben die heutigen. Sonst gälte ein altes Passwort wieder, oder ein ruhender Shop würde zu früh abgerufen."""
+    Schritt eingespielt: scheitert etwas, bleibt alles wie es war. Passwort, angemeldete Geräte, Gast-Modus, Konten und der
+    Zustand der Quellen bleiben die heutigen. Sonst gälte ein altes Passwort wieder, oder ein ruhender Shop würde zu früh abgerufen."""
     if name not in {b["name"] for b in backups()}:
         raise LookupError("Sicherung nicht gefunden")
-    tmp = os.path.join(DATA_DIR, "wiederherstellen.tmp")
+    tmp = os.path.join(ordner(), "wiederherstellen.tmp")
 
     def weg():
         for endung in ("", "-wal", "-shm", "-journal"):
@@ -257,7 +324,8 @@ def wiederherstellen(name):
             jetzt, neu = connect(), connect(tmp)
             try:
                 neu.execute("BEGIN")
-                for tabelle, wo in (("einstellung", "WHERE schluessel = 'passwort'"), ("sitzung", ""), ("quelle", ""), ("probe", "")):
+                for tabelle, wo in (("einstellung", "WHERE schluessel IN ('passwort', 'gast_modus', 'gast_plaetze')"), ("sitzung", ""), ("quelle", ""),
+                                     ("probe", ""), ("konto", ""), ("konto_geraet", "")):
                     neu.execute(f"DELETE FROM {tabelle} {wo}")
                     for r in jetzt.execute(f"SELECT * FROM {tabelle} {wo}").fetchall():
                         neu.execute(f"INSERT INTO {tabelle} ({', '.join(r.keys())}) VALUES ({', '.join('?' * len(r))})", tuple(r))

@@ -1,5 +1,7 @@
 """Alle Tests ohne Netz und ohne Fremdpakete: python3 -m unittest tests.test_all"""
 import base64
+import datetime
+import gzip
 import io
 import json
 import os
@@ -14,7 +16,7 @@ import zipfile
 _TMP = tempfile.mkdtemp(prefix="kaufzentrale-test-")
 os.environ["DATA_DIR"] = _TMP
 
-from app import abruf, anmeldung, db, geld, importe, lesen, links, server, vorhaben  # noqa: E402
+from app import abruf, anmeldung, betrieb, db, geld, importe, konten, lesen, links, server, vorhaben  # noqa: E402
 
 
 def tearDownModule():
@@ -350,7 +352,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.req("/", cookie=False)[0], 200)
         self.assertEqual(self.req("/healthz", cookie=False)[0], 200)
         st = json.loads(self.req("/api/anmeldung", cookie=False)[1])
-        self.assertEqual(st, {"aktiv": True, "eingerichtet": True, "angemeldet": False})
+        self.assertEqual(st, {"aktiv": True, "eingerichtet": True, "angemeldet": False, "gast": True, "probe": False, "konto": None, "frei": True})
 
     def test_anmelden_ueber_http(self):
         code, _, h = self.req("/api/anmeldung", {"passwort": "falsch"}, cookie=False)
@@ -1319,6 +1321,302 @@ class WiederherstellenTest(unittest.TestCase):
                 vorhaben.wiederherstellen({"name": name})
         self.assertEqual([v["titel"] for v in vorhaben.alle()], ["Bleibt"])
         self.assertEqual(len(db.backups()), 1)
+
+
+class KontenTest(unittest.TestCase):
+    """Gast-Modus: Gäste sehen nichts vom Betreiber und nichts voneinander."""
+
+    @classmethod
+    def setUpClass(cls):
+        db.migrate()
+        cls.srv = server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        cls.base = f"http://127.0.0.1:{cls.srv.server_address[1]}"
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+
+    def setUp(self):
+        self.tearDown()
+        self.chef = f"{anmeldung.COOKIE}={anmeldung.einrichten('testpasswort')}"
+
+    def tearDown(self):
+        leeren()
+        con = db.connect()
+        for t in ("einstellung", "sitzung", "konto_geraet", "konto"):
+            con.execute(f"DELETE FROM {t}")
+        con.close()
+        shutil.rmtree(os.path.join(_TMP, "konten"), ignore_errors=True)
+        shutil.rmtree(db.backup_dir(), ignore_errors=True)
+        konten._codes.clear()
+        anmeldung._fehl.clear()
+        abruf.HOLEN = abruf.holen
+
+    def req(self, path, body=None, cookie="", roh=False, **kopf):
+        h = {"Cookie": cookie, **{k.replace("_", "-"): v for k, v in kopf.items()}}
+        if body is not None:
+            h["Content-Type"] = "application/json"
+        r = urllib.request.Request(self.base + path, data=None if body is None else json.dumps(body).encode(), headers=h)
+        try:
+            with urllib.request.urlopen(r) as x:
+                code, raw, kopf = x.status, x.read(), x.headers
+        except urllib.error.HTTPError as e:
+            code, raw, kopf = e.code, e.read(), e.headers
+        return code, raw if roh else json.loads(raw or b"null"), kopf
+
+    def ok(self, path, body=None, cookie=""):
+        code, out, _ = self.req(path, body, cookie)
+        self.assertEqual(code, 200, (path, out))
+        return out
+
+    def konto(self, name):
+        code, out, h = self.req("/api/konto", {"aktion": "anfangen", "name": name})
+        self.assertEqual(code, 200, out)
+        self.assertIn("HttpOnly", h["Set-Cookie"])
+        return h["Set-Cookie"].split(";")[0]
+
+    def titel(self, cookie):
+        return [v["titel"] for v in self.ok("/api/stand", cookie=cookie)["vorhaben"]]
+
+    def test_jeder_weg_in_genau_einer_klasse(self):
+        H = server.Handler
+        self.assertEqual(server.KONTO_POST | server.BETREIBER_POST, set(H.POST))
+        self.assertFalse(server.KONTO_POST & server.BETREIBER_POST)
+        self.assertEqual(server.KONTO_LESEN | server.BETREIBER_LESEN, set(H.GET) | {"/api/stand", "/api/export.csv", "/api/export.json"})
+        self.assertFalse(server.KONTO_LESEN & server.BETREIBER_LESEN)
+
+    def test_gast_ohne_konto_sieht_nichts(self):
+        vid = vorhaben.speichern({"titel": "Geheim"})["id"]
+        name = os.path.basename(db.backup("x"))
+        for path in [*server.KONTO_LESEN, *server.BETREIBER_LESEN, f"/api/vorhaben/{vid}", f"/api/sicherung/{name}"]:
+            self.assertEqual(self.req(path)[0], 401, path)
+        for path in [*server.KONTO_POST, *server.BETREIBER_POST]:
+            self.assertEqual(self.req(path, {})[0], 401, path)
+        self.assertNotIn("Geheim", json.dumps(self.ok("/api/anmeldung"), ensure_ascii=False))
+
+    def test_konten_sind_getrennt(self):
+        vid = vorhaben.speichern({"titel": "Geheim", "url": "https://geheim.example/p"})["id"]
+        name = os.path.basename(db.backup("x"))
+        a, b = self.konto("Anna"), self.konto("Bert")
+        self.assertEqual((self.titel(a), self.titel(b), self.titel(self.chef)), ([], [], ["Geheim"]))
+        self.ok("/api/vorhaben/schnell", {"text": "Lampe"}, a)
+        self.assertEqual((self.titel(a), self.titel(b), self.titel(self.chef)), (["Lampe"], [], ["Geheim"]))
+        for path in ("/api/export.csv", "/api/export.json"):
+            raw = self.req(path, cookie=a, roh=True)[1].decode()
+            self.assertIn("Lampe", raw)
+            self.assertNotIn("Geheim", raw)
+        self.assertEqual(self.ok("/api/sicherungen", cookie=a)["sicherungen"], [])
+        self.assertEqual(self.req(f"/api/sicherung/{name}", cookie=a)[0], 404)
+        self.assertEqual(self.req("/api/sicherung/wiederherstellen", {"name": name}, a)[0], 404)
+        self.assertEqual(self.req(f"/api/vorhaben/{vid + 5}", cookie=a)[0], 404)
+        self.assertNotIn("geheim", json.dumps(self.ok("/api/quellen", cookie=a)))
+        # Betreiberwege bleiben zu
+        for path in server.BETREIBER_LESEN:
+            self.assertEqual(self.req(path, cookie=a)[0], 403, path)
+        for path in server.BETREIBER_POST:
+            self.assertEqual(self.req(path, {}, a)[0], 403, path)
+        self.assertEqual(self.req("/api/anmeldung/aendern", {"alt": "testpasswort", "neu": "neuesneues"}, a)[0], 401)
+        # Der Betreiber sieht Namen und Zahl, keinen Inhalt
+        r = self.ok("/api/konten", cookie=self.chef)
+        self.assertEqual([(k["name"], k["vorhaben"], k["gast"]) for k in r["konten"]], [("Anna", 1, 1), ("Bert", 0, 1)])
+        self.assertNotIn("Lampe", json.dumps(r))
+
+    def test_rueckgaengig_und_sicherung_im_konto(self):
+        a, b = self.konto("Anna"), self.konto("Bert")
+        for c in (a, b, self.chef):
+            self.ok("/api/vorhaben/schnell", {"text": "Lampe"}, c)
+        marke = self.ok("/api/vorhaben/loeschen", {"id": self.ok("/api/stand", cookie=a)["vorhaben"][0]["id"]}, a)["zurueck"]
+        for c in (b, self.chef):
+            self.assertEqual(self.req("/api/zurueck", {"marke": marke}, c)[0], 404)
+        self.ok("/api/zurueck", {"marke": marke}, a)
+        self.assertEqual(self.titel(a), ["Lampe"])
+        name = self.ok("/api/sicherung/jetzt", {}, a)["name"]
+        self.ok("/api/vorhaben/schnell", {"text": "Zweites"}, a)
+        self.ok("/api/sicherung/wiederherstellen", {"name": name}, a)
+        self.assertEqual((self.titel(a), self.titel(b), self.titel(self.chef)), (["Lampe"],) * 3)
+
+    def test_einlesen_im_konto(self):
+        a = self.konto("Anna")
+        v = self.ok("/api/einlesen/vorschau", {"text": "https://shop.example/p/lampe"}, a)
+        self.assertTrue(v["zeilen"])
+        self.assertEqual(self.titel(self.chef), [])
+
+    def test_code_fuer_weiteres_geraet(self):
+        a = self.konto("Anna")
+        code = self.ok("/api/konto", {"aktion": "code"}, a)["code"]
+        self.assertEqual(self.req("/api/konto", {"aktion": "einloesen", "code": "AAAA-AAAA"})[0], 403)
+        st, _, h = self.req("/api/konto", {"aktion": "einloesen", "code": code.lower()})
+        self.assertEqual(st, 200)
+        zwei = h["Set-Cookie"].split(";")[0]
+        self.assertEqual(self.ok("/api/anmeldung", cookie=zwei)["konto"], {"name": "Anna", "geraete": 2})
+        self.assertEqual(self.req("/api/konto", {"aktion": "einloesen", "code": code})[0], 403)        # nur einmal
+        self.ok("/api/konto", {"aktion": "abmelden"}, a)
+        self.assertEqual(self.req("/api/stand", cookie=a)[0], 401)
+        self.assertEqual(self.titel(zwei), [])
+        with db.haupt():
+            con = db.connect()
+            hashes = [r[0] for r in con.execute("SELECT hash FROM konto_geraet")]
+            con.close()
+        self.assertNotIn(zwei.split("=", 1)[1], hashes)
+
+    def test_plaetze_namen_und_ausschalten(self):
+        a = self.konto("Anna")
+        self.assertEqual(self.req("/api/konto", {"aktion": "anfangen", "name": "anna"})[0], 400)
+        self.ok("/api/konten/einstellen", {"plaetze": 1}, self.chef)
+        self.assertEqual(self.req("/api/konto", {"aktion": "anfangen", "name": "Bert"})[0], 400)
+        self.assertFalse(self.ok("/api/anmeldung")["frei"])
+        for falsch in ({"plaetze": -1}, {"plaetze": True}, {"plaetze": 101}, {"an": 1}):
+            self.assertEqual(self.req("/api/konten/einstellen", falsch, self.chef)[0], 400, falsch)
+        self.ok("/api/konten/einstellen", {"an": False}, self.chef)
+        self.assertEqual(self.req("/api/stand", cookie=a)[0], 401)
+        self.assertEqual(self.req("/api/konto", {"aktion": "anfangen", "name": "Cora"})[0], 403)
+        self.assertEqual((konten.aktive(), self.ok("/api/anmeldung")["gast"]), ([], False))
+        self.ok("/api/konten/einstellen", {"an": True}, self.chef)
+        self.assertEqual(self.titel(a), [])
+
+    def test_loeschen_und_zurueckholen(self):
+        a = self.konto("Anna")
+        self.ok("/api/vorhaben/schnell", {"text": "Lampe"}, a)
+        self.ok("/api/konto", {"aktion": "loeschen"}, a)
+        self.assertEqual(self.req("/api/stand", cookie=a)[0], 401)
+        r = self.ok("/api/konten", cookie=self.chef)
+        self.assertEqual((r["konten"], len(r["geloescht"])), ([], 1))
+        kid = r["geloescht"][0]["id"]
+        code = self.ok("/api/konten", {"aktion": "zurueckholen", "id": kid}, self.chef)["code"]
+        h = self.req("/api/konto", {"aktion": "einloesen", "code": code})[2]
+        self.assertEqual(self.titel(h["Set-Cookie"].split(";")[0]), ["Lampe"])
+        self.ok("/api/konten", {"aktion": "loeschen", "id": kid}, self.chef)
+        con = db.connect()
+        con.execute("UPDATE konto SET geloescht = '2026-01-01'")
+        con.close()
+        self.assertEqual(konten.aufraeumen(), 1)
+        self.assertFalse(os.path.exists(db.konto_ordner(kid)))
+
+    def test_nur_leere_gastkonten_verfallen(self):
+        a = self.konto("Voll")
+        self.konto("Leer")
+        self.ok("/api/konten", {"aktion": "anlegen", "name": "Vorbereitet"}, self.chef)
+        self.ok("/api/vorhaben/schnell", {"text": "Lampe"}, a)
+        self.assertEqual(konten.aufraeumen(), 0)
+        con = db.connect()
+        con.execute("UPDATE konto SET zuletzt = '2026-01-01'")
+        con.close()
+        self.assertEqual(konten.aufraeumen(), 1)
+        self.assertEqual([k["name"] for k in konten.uebersicht()["konten"]], ["Voll", "Vorbereitet"])
+
+    def test_gast_ansicht(self):
+        vorhaben.speichern({"titel": "Geheim"})
+        self.assertEqual(self.req("/api/ansicht", {"an": True})[0], 401)
+        h = self.req("/api/ansicht", {"an": True}, self.chef)[2]
+        probe = self.chef + "; " + h["Set-Cookie"].split(";")[0]
+        self.assertEqual(self.req("/api/stand", cookie=probe)[0], 401)
+        st = self.ok("/api/anmeldung", cookie=probe)
+        self.assertEqual((st["gast"], st["probe"], st["angemeldet"]), (True, True, False))
+        self.assertIn("Max-Age=0", self.req("/api/ansicht", {"an": False}, probe)[2]["Set-Cookie"])
+
+    def test_wiederherstellen_behaelt_konten(self):
+        name = os.path.basename(db.backup("x"))
+        a = self.konto("Anna")
+        self.ok("/api/konten/einstellen", {"plaetze": 3}, self.chef)
+        self.ok("/api/sicherung/wiederherstellen", {"name": name}, self.chef)
+        self.assertEqual(self.titel(a), [])
+        self.assertEqual(konten.uebersicht()["plaetze"], 3)
+
+    def test_volles_konto(self):
+        a = self.konto("Anna")
+        alt, db.KONTO_MAX = db.KONTO_MAX, 1 << 18
+        try:
+            codes = [self.req("/api/vorhaben/speichern", {"titel": f"Nr {i}", "notiz": "x" * 4000}, a) for i in range(80)]
+        finally:
+            db.KONTO_MAX = alt
+        self.assertEqual({c for c, *_ in codes}, {200, 400})
+        self.assertIn("voll", codes[-1][1]["error"])
+        self.ok("/api/vorhaben/schnell", {"text": "Lampe"}, self.chef)
+
+    def test_abruf_erst_betreiber_dann_reihum(self):
+        rufe = []
+        abruf.HOLEN = lambda url: (rufe.append(url), (url, seite("jsonld-einfach.html")))[1]
+        a, b = self.konto("Anna"), self.konto("Bert")
+        for c, wer in ((a, "a"), (b, "b")):
+            for i in (1, 2):
+                self.ok("/api/vorhaben/speichern", {"titel": wer + str(i), "status": "aktiv", "url": f"https://{wer}{i}.example/p"}, c)
+        vorhaben.speichern({"titel": "Meins", "status": "aktiv", "url": "https://chef.example/p"})
+        while abruf.schritt():
+            pass
+        wer = [u.split("//")[1][0] for u in rufe]
+        self.assertEqual((wer[0], sorted(wer[1:3]), sorted(wer[3:])), ("c", ["a", "b"], ["a", "b"]))
+        self.assertTrue(all(v["bester"] for v in self.ok("/api/stand", cookie=a)["vorhaben"]))
+        # der Betreiber sieht keine Shops, die nur Gäste nutzen
+        self.assertEqual([q["host"] for q in abruf.quellen()["quellen"]], ["chef.example"])
+
+    def test_abruf_grenzen_und_gemeinsame_ruhe(self):
+        a = self.konto("Anna")
+        self.ok("/api/vorhaben/speichern", {"titel": "A", "status": "aktiv", "url": "https://shop.example/a"}, a)
+        self.ok("/api/vorhaben/speichern", {"titel": "B", "status": "aktiv", "url": "https://zwei.example/b"}, a)
+        alt, abruf.KONTO_LINKS = abruf.KONTO_LINKS, 1
+        rufe = []
+
+        def gesperrt(url):
+            rufe.append(url)
+            raise abruf.Fehler("403", "gesperrt")
+        abruf.HOLEN = gesperrt
+        try:
+            while abruf.schritt():
+                pass
+        finally:
+            abruf.KONTO_LINKS = alt
+        self.assertEqual(rufe, ["https://shop.example/a"])                       # mehr Links ruft der Server für das Konto nicht ab
+        self.assertTrue(abruf.ruht(abruf.quellenstand()["shop.example"]))        # die Sperre gilt für alle
+        vorhaben.speichern({"titel": "Meins", "status": "aktiv", "url": "https://shop.example/c"})
+        self.ok("/api/vorhaben/loeschen", {"id": self.ok("/api/stand", cookie=a)["vorhaben"][0]["id"]}, a)
+        self.ok("/api/vorhaben/loeschen", {"id": self.ok("/api/stand", cookie=a)["vorhaben"][0]["id"]}, a)
+        self.assertFalse(abruf.schritt())
+
+    def test_abgeschalteter_shop_gilt_fuer_alle(self):
+        a = self.konto("Anna")
+        vorhaben.speichern({"titel": "Meins", "status": "aktiv", "url": "https://shop.example/c"})
+        self.ok("/api/quelle", {"host": "shop.example", "aus": True}, self.chef)
+        self.ok("/api/vorhaben/speichern", {"titel": "A", "status": "aktiv", "url": "https://shop.example/a"}, a)
+        q = self.ok("/api/quellen", cookie=a)["quellen"][0]
+        self.assertEqual((q["aus"], q["fest"]), (1, True))
+        self.assertFalse(abruf.schritt())
+
+    def test_304_und_gzip(self):
+        for i in range(8):
+            vorhaben.speichern({"titel": f"Lampe {i}"})
+        code, roh, h = self.req("/api/stand", cookie=self.chef, roh=True)
+        self.assertEqual((code, h["Cache-Control"], h["Content-Encoding"]), (200, "no-store", None))
+        self.assertEqual(self.req("/api/stand", cookie=self.chef, roh=True, If_None_Match=h["ETag"])[:2], (304, b""))
+        _, gz, hz = self.req("/api/stand", cookie=self.chef, roh=True, Accept_Encoding="gzip")
+        self.assertEqual((hz["Content-Encoding"], hz["ETag"], gzip.decompress(gz)), ("gzip", h["ETag"], roh))
+        self.assertLess(len(gz), len(roh))
+        vorhaben.speichern({"titel": "Neu"})
+        self.assertEqual(self.req("/api/stand", cookie=self.chef, roh=True, If_None_Match=h["ETag"])[0], 200)
+        # ohne Sitzung hilft auch die richtige Kennung nicht
+        self.assertEqual(self.req("/api/stand", If_None_Match=h["ETag"])[0], 401)
+
+
+class BetriebTest(unittest.TestCase):
+    def test_gesamt(self):
+        jetzt = datetime.datetime(2026, 12, 28, 12)
+        gut = {"frei": 50 << 30, "vorhaben": 3, "sicherung": "2026-12-28T03:00:00", "ruhen": 0}
+        f = lambda **k: betrieb.gesamt({**gut, **k}, jetzt)
+        self.assertEqual(f(), ([], []))
+        self.assertEqual(len(f(frei=1 << 30)[1]), 1)
+        self.assertEqual(len(f(frei=1 << 20)[0]), 1)
+        self.assertEqual(f(frei=None), ([], []))
+        self.assertEqual(len(f(sicherung="2026-12-20T03:00:00")[0]), 1)
+        self.assertEqual(f(sicherung=None)[1], ["noch keine Sicherung"])
+        self.assertEqual(f(sicherung=None, vorhaben=0), ([], []))
+        self.assertEqual(f(ruhen=2)[1], ["2 Shops ruhen"])
+
+    def test_status(self):
+        leeren()
+        v = betrieb.status()
+        self.assertGreater(v["datenbank"], 0)
+        self.assertEqual((v["vorhaben"], v["ruhen"]), (0, 0))
 
 
 if __name__ == "__main__":

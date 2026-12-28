@@ -34,6 +34,13 @@ in Commits und Pull Requests.
 - **28.12.2026: Ein Preisvergleich liefert einen Preis, nicht einen je Händler.** Es zählt das günstigste Angebot mit
   bekanntem Versand; die übrigen stehen beim Link. Sonst blieben Preise von Händlern stehen, die längst nicht mehr
   gelistet sind.
+- **28.12.2026: Gast-Modus an, Gäste sehen nichts.** Anders als in den Schwesterprojekten gibt es keinen Lesezugriff auf den Bestand
+  des Betreibers. Gäste führen ein eigenes Konto wie im Pokédex und kommen an ihre eigenen Einstellungen. Jedes Konto hat eine
+  eigene Datenbankdatei, damit keine Abfrage an die Trennung denken muss.
+- **28.12.2026: Der Abruf für Gäste ist begrenzt** (100 Links je Konto, eigene Links zuerst, Abstand und Ruhezeit gemeinsam),
+  weil die Shops alle Abrufe derselben Adresse zurechnen. Vorläufig, bis die Nutzung anderes nahelegt.
+- **28.12.2026: Keine gemeinsame Geräteliste mit den Schwesterprojekten.** Sonst käme ein dort freigeschaltetes Gerät ohne
+  Passwort an die Kaufvorhaben.
 - **Gestrichen (02.12.2026):** eigene Skala für Kaufabsicht (Priorität und Status reichen), Recherchestatus,
   Monatsbudget, Wunsch-/Sofortkauf-/Höchstpreis, Netzdiagramme, getrennte Datenpakete (eine Sicherung reicht),
   Dateirechte- und Strukturprüfungen, Importjournal mit Wiederaufnahme, Seitenweise Anzeige, Messungen bis

@@ -2,7 +2,7 @@
 
 Eine Seite für alles, was du kaufen willst: Vorhaben sammeln, Preise mehrerer Shops mit Datum festhalten, den
 besten belegten Preis sehen und erst kaufen, wenn er stimmt. Ersetzt Merkzettel, Wunschlisten, Lesezeichenordner und
-die Excel-Liste. Läuft als kleiner Container im Heimnetz (Portainer), ohne Konto und ohne Cloud.
+die Excel-Liste. Läuft als kleiner Container im Heimnetz (Portainer), ohne Cloud.
 
 ## Kurzanleitung
 
@@ -33,7 +33,8 @@ die Excel-Liste. Läuft als kleiner Container im Heimnetz (Portainer), ohne Kont
    Der Status *Gekauft* schließt es sofort ab; gibt es noch keinen Kauf, entsteht einer ohne Betrag.
 
 Vorhaben können neben der Kategorie mehrere **Tags** tragen (etwa „Umzug“). Die Liste filtert nach Tag, Kategorie,
-Priorität, Herkunft und *Ziel erreicht*. Nach jeder Änderung und jedem Löschen steht einige Sekunden **Rückgängig** im
+Priorität, Herkunft und *Ziel erreicht*. Der Knopf **Filter** klappt die Auswahl zu und zählt, was gerade wirkt; jeder
+aktive Filter lässt sich einzeln entfernen. Nach jeder Änderung und jedem Löschen steht einige Sekunden **Rückgängig** im
 Hinweis.
 
 ### Automatischer Abruf
@@ -107,7 +108,7 @@ Dann hilft „Als Datei sichern“ und eine Meldung mit der Datei.
 | Zielpreis | ab diesem Gesamtpreis inklusive Versand würdest du kaufen |
 | Wiedervorlage | Tag, an dem das Vorhaben als fällig erscheint |
 
-Alle Farben und Zeichen stehen auch in der Oberfläche unter *Einstellungen*. Regeln für Farben, Tabellen und Tooltips:
+Alle Farben und Zeichen stehen auch in der Oberfläche unter **?** in der Kopfzeile, die Neuigkeiten hinter der Versionsnummer. Regeln für Farben, Tabellen und Tooltips:
 [docs/oberflaeche.md](docs/oberflaeche.md).
 
 ## Betrieb
@@ -133,6 +134,25 @@ abgemeldet. Nach 5 Fehlversuchen von einer Adresse wartet die Anmeldung erst ein
 Das Passwort liegt nur als scrypt-Hash in der Datenbank. Ohne HTTPS geht es im Heimnetz unverschlüsselt über die
 Leitung. HTTPS liefert ein Reverse-Proxy davor; hinter ihm (Kopf `X-Forwarded-Proto: https`) setzt die Kaufzentrale
 das Cookie nur noch für HTTPS.
+
+### Gast-Modus und Konten
+
+Wer die Seite ohne Passwort öffnet, ist Gast und sieht nichts von deinen Vorhaben, Preisen und Einstellungen. Ein Gast kann
+ein **eigenes Konto** anfangen: eine leere, eigene Kaufzentrale mit eigenen Einstellungen, eigener Sicherung und eigenem Export.
+Das Konto hängt am Browser (ein Jahr nach dem letzten Besuch), nicht an einem Passwort. Weitere Geräte kommen mit einem Code
+dazu, zum Abtippen oder als QR-Code; er gilt einmal und 24 Stunden.
+
+- Der Gast-Modus ist nach dem Festlegen des Passworts **an**. Unter *Einstellungen → Gast-Modus* lässt er sich ausschalten;
+  vorhandene Konten ruhen dann, ihre Daten bleiben.
+- Dort stehen auch die Konten mit Name, Zahl der Vorhaben, letztem Besuch und Größe, ohne Inhalt. Du kannst sie umbenennen,
+  einen Code für ein weiteres Gerät holen, löschen (14 Tage lang zurückholbar), selbst anlegen und die Zahl der Plätze
+  festlegen (Standard 10). Mit Zugriff auf den Server lassen sich die Dateien der Konten natürlich lesen.
+- Ein Konto fasst 10 MB. Ein leeres, von einem Gast angefangenes Konto verfällt nach einem Tag ohne Besuch.
+- **Preisabruf:** Der Server ruft auch die Links der Gäste ab, höchstens 100 je Konto und erst nach deinen. Abstände und
+  Ruhezeiten je Shop gelten gemeinsam; schaltest du einen Shop ab, gilt das für alle. Verbindungstest und Protokoll hast nur du.
+- Das Auge in der Kopfzeile zeigt dir die Seite wie einem Gast.
+
+Mit `ANMELDUNG=aus` gibt es keinen Gast-Modus: Dann sieht und ändert jeder alles.
 
 ### HTTPS mit Nginx Proxy Manager
 
@@ -195,8 +215,13 @@ Alles liegt in einer SQLite-Datei `kaufzentrale.db` im Datenordner (`/data` im C
 Vorhaben gibt) und vor jedem Update der Datenbank entsteht eine Kopie unter `backups/`; die letzten 14 bleiben.
 Unter *Einstellungen* lassen sich Sicherungen herunterladen und alle Daten als CSV (für Excel) oder JSON exportieren.
 
+Jedes Konto eines Gasts hat einen eigenen Ordner `konten/<Kennung>/` mit eigener Datenbank und den letzten 5 Sicherungen.
+Sie stecken nicht in deiner Sicherungsdatei: Wer alles mitnehmen will, sichert den ganzen Ordner `/data`.
+
+Die Karte *Status* unter *Einstellungen* sagt, ob alles läuft: letzte Sicherung, letzter Abruf, Speicherplatz.
+
 Wiederherstellen: unter *Einstellungen → Sicherung* neben der gewünschten Datei. Der jetzige Stand wird vorher gesichert.
-Zurückgesetzt werden Vorhaben, Links, Preise und Käufe; Passwort, angemeldete Geräte und Ruhezeiten der Shops bleiben. Eine
+Zurückgesetzt werden Vorhaben, Links, Preise und Käufe; Passwort, angemeldete Geräte, Konten der Gäste und Ruhezeiten der Shops bleiben. Eine
 beschädigte Datei wird abgelehnt, ohne etwas zu ändern.
 
 Eine heruntergeladene Sicherung einspielen (etwa auf einem neuen Server): die Datei in den Ordner `backups/` im Volume
@@ -207,6 +232,8 @@ Eine Sicherung im selben Volume schützt nicht vor dem Verlust des Servers: ab u
 ## Aufbau
 
 - `app/server.py`: Webserver und JSON-Schnittstelle (nur Standardbibliothek)
+- `app/konten.py`: Gast-Modus und Konten der Gäste
+- `app/betrieb.py`: Statuskarte der Einstellungen
 - `app/vorhaben.py`: Vorhaben, Links, Preise und die Preisbewertung
 - `app/rueckgaengig.py`: letzte Änderungen zurücknehmen
 - `app/importe.py`: Einlesen (Text, CSV, xlsx, Lesezeichen, Seite lesen) mit Vorschau

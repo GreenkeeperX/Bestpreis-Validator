@@ -1,18 +1,14 @@
 "use strict";
 /* Anmeldung: Passwort festlegen (beim ersten Aufruf), anmelden, Passwort ändern, abmelden */
 async function anmeldungZeichnen(st) {
-  S.stand = null;
-  S.byId = new Map();
-  schliessen();
-  $("#nav").innerHTML = "";
-  $("#meta").textContent = "";
+  leereSeite();
   if (!st) {
     try { st = await api("/api/anmeldung"); } catch (e) { st = {eingerichtet: true}; }
   }
   const neu = !st.eingerichtet;
   $("#main").innerHTML = `
     <div class="card login">
-      <h3 style="margin-top:0">${neu ? "Passwort festlegen" : "Anmelden"}</h3>
+      <h3>${neu ? "Passwort festlegen" : "Anmelden"}</h3>
       ${neu ? `<p class="hint">Beim ersten Aufruf legst du das Passwort fest. Danach fragt jedes neue Gerät danach; angemeldet bleibt es 30 Tage.</p>` : ""}
       <form data-form="${neu ? "einrichten" : "anmelden"}" class="form1">
         <label>Passwort<input name="passwort" type="password" required minlength="${neu ? 8 : 1}" autocomplete="${neu ? "new-password" : "current-password"}" autofocus></label>
@@ -21,6 +17,7 @@ async function anmeldungZeichnen(st) {
         <p class="banner err" data-anm-fehler hidden></p>
       </form>
       ${neu ? "" : `<details class="grp"><summary class="hint">Passwort vergessen?</summary><p class="hint">Container stoppen, die Umgebungsvariable <code>ANMELDUNG_ZURUECKSETZEN=1</code> setzen und starten. Dann hier ein neues Passwort festlegen und die Variable wieder entfernen. Deine Daten bleiben erhalten.</p></details>`}
+      ${st.gast ? `<p class="hint"><button class="link" data-act="neustart">Ohne Passwort weiter</button>, mit einem eigenen Konto als Gast</p>` : ""}
     </div>`;
   const f = $("#main input[name=passwort]");
   if (f) f.focus();
@@ -53,7 +50,7 @@ async function anmeldungAbschicken(form) {
 }
 
 function anmeldungKarte() {
-  return `<details class="card grp" data-keep="anm"><summary><b>Anmeldung</b> <span class="muted">Passwort und Geräte</span></summary>
+  return karte("anm", "Anmeldung", "Passwort und Geräte", `
     <form data-form="pwneu" class="form" style="margin-top:6px">
       <label>Bisheriges Passwort<input name="alt" type="password" required autocomplete="current-password"></label>
       <label>Neues Passwort<input name="neu" type="password" required minlength="8" autocomplete="new-password"></label>
@@ -62,6 +59,5 @@ function anmeldungKarte() {
     </form>
     <div class="row" style="margin-top:10px"><button data-act="abmelden">Abmelden</button>
       <button data-act="alleab" data-tip="Meldet alle Browser ab, die angemeldet sind, auch diesen">Alle Geräte abmelden</button></div>
-    <p class="hint">Angemeldet bleibt ein Gerät 30 Tage nach der letzten Nutzung. Ohne HTTPS geht das Passwort im Heimnetz unverschlüsselt über die Leitung; HTTPS liefert ein Reverse-Proxy (siehe README).</p>
-  </details>`;
+    <p class="hint">Angemeldet bleibt ein Gerät 30 Tage nach der letzten Nutzung. Ohne HTTPS geht das Passwort im Heimnetz unverschlüsselt über die Leitung; HTTPS liefert ein Reverse-Proxy (siehe README).</p>`);
 }
