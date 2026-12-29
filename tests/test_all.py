@@ -5,6 +5,7 @@ import gzip
 import io
 import json
 import os
+import re
 import shutil
 import tempfile
 import threading
@@ -1744,6 +1745,19 @@ class MeldenTest(unittest.TestCase):
         ntfy.senden = self.senden
         melden.einstellen({"an": True, "server": "http://ntfy.example", "kanal": "kauf", "token": "tk_geheim", "adresse": "http://kauf.example/",
                            "woche": False, **dict.fromkeys(melden.STOERUNGEN, False)})
+
+    def test_jeder_schalter_hat_einen_haken(self):
+        """Die Karte (js/melden.js und der Baustein js/meldeform.js) kennt genau die Schalter des Servers."""
+        ordner = os.path.join(os.path.dirname(melden.__file__), "static")
+        texte = {}
+        for name in ("js/melden.js", "js/meldeform.js", "index.html"):
+            with open(os.path.join(ordner, name), encoding="utf-8") as f:
+                texte[name] = f.read()
+        eigene = re.findall(r'\["([a-z]+)", "', texte["js/melden.js"])
+        gemeinsam = re.findall(r'haken\("([a-z]+)"', texte["js/meldeform.js"])
+        self.assertEqual({"an", "nacht"} & set(gemeinsam), {"an", "nacht"})
+        self.assertEqual(sorted(eigene + ["an", "nacht"]), sorted(melden.SCHALTER))
+        self.assertLess(texte["index.html"].index("js/meldeform.js"), texte["index.html"].index("js/melden.js"))
 
     def tearDown(self):
         leeren()

@@ -108,7 +108,7 @@ das diese Ablage kennt, benutzt sie. Die Kaufzentrale kann es seit 0.9.1.
   Tools aus ist. Sonst könnte jeder im Heimnetz die Nachrichten aller Tools umleiten. Eine neue Adresse verlangt auch das Token neu.
 
 Für ein weiteres Tool: `app/ntfy.py` unverändert übernehmen (`zugang_lesen`, `zugang_schreiben`), Vorbild ist `beim_start` und `einstellen` in
-`app/melden.py`.
+`app/melden.py`. Das Formular der Karte in den Einstellungen ist `app/static/js/meldeform.js`, ebenfalls unverändert; die Optionen stehen im Kopf der Datei.
 
 ## 5. Kaufzentrale
 

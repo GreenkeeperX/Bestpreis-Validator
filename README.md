@@ -284,6 +284,7 @@ Eine Sicherung im selben Volume schützt nicht vor dem Verlust des Servers: ab u
   `app/store.py` liest und schreibt seine Dateien
 - `app/betrieb.py`: Statuskarte der Einstellungen
 - `app/melden.py`: was gemeldet wird; `app/ntfy.py`: der Versand, unabhängig von der Kaufzentrale
+- `app/static/js/meldeform.js`: Formular der Karte „Benachrichtigungen“, gemeinsamer Baustein der Schwesterprojekte
 - `app/vorhaben.py`: Vorhaben, Links, Preise und die Preisbewertung
 - `app/rueckgaengig.py`: letzte Änderungen zurücknehmen
 - `app/importe.py`: Einlesen (Text, CSV, xlsx, Lesezeichen, Seite lesen) mit Vorschau

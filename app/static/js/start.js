@@ -213,10 +213,6 @@ document.addEventListener("click", async (e) => {
   else if (act === "quelleaus") {
     try { await api("/api/quelle", {host: b.dataset.host, aus: b.dataset.v === "1"}); einstellungenZeichnen(); } catch (err) { fehler("Quelle")(err); }
   }
-  else if (act === "tokenweg") {
-    if (b.dataset.alle && !confirm("Das Token löschen? Es gilt für alle Tools mit gemeinsamer Geräteliste.")) return;
-    try { await api("/api/melden/einstellen", {token_weg: true}); hinweis("Token gelöscht"); einstellungenZeichnen(); } catch (err) { fehler("Token")(err); }
-  }
   else if (act === "protokoll") { protokollKopieren(); }
   else if (act === "versandedit") { versandEdit = b.dataset.host || null; await einstellungenZeichnen(); const f = $('form[data-form="versandregel"]'); if (f) { f.scrollIntoView({block: "center"}); f.versand.focus(); } }
   else if (act === "sichern") {

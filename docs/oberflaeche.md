@@ -36,9 +36,11 @@ Wie in den Schwesterprojekten:
   Zeichen), hell und dunkel; überall 10 px Abstand.
 - Einstellungen: Status, Automatischer Abruf, Benachrichtigungen, Sicherung, Anmeldung, Gast-Modus. Jede Karte nennt auch zugeklappt ihren Zustand als
   Marke: `.badge` mit `ok` (grün), `warn` (violett), `bad` (rot) oder `still` (grau). Der Browser merkt sich, was offen ist.
+- Benachrichtigungen: Aufbau, Maße und Absenden stehen in `js/meldeform.js`, gleich in allen Schwesterprojekten, nicht in `style.css`. Vier Felder in
+  einer Reihe, bei wenig Platz zwei und zwei, am Handy untereinander; „Was gemeldet wird“ 15 px, Haken 14 px, Feldnamen und Hinweise 13 px.
 - Der Knopf „Filter“ zählt aktive Filter; sie bleiben auch zugeklappt als Marke sichtbar. Am Handy ist er anfangs zu.
 - Symbole für alle auf und alle zu sind grau, wenn sie nichts ändern würden.
-- Ein Kästchen schaltet nur beim Klick auf das Kästchen oder seinen Text um: Die Beschriftung ist so breit wie ihr Text (`label.haken`). Knöpfe stehen
+- Ein Kästchen schaltet nur beim Klick auf das Kästchen oder seinen Text um: Die Beschriftung ist so breit wie ihr Text (`.mf-haken` in `js/meldeform.js`). Knöpfe stehen
   nie in einem `label`, sonst löst auch die Fläche darüber aus (`.knopf`).
 - Schriftgrößen: 23, 17, 15, 14, 13, 12, 11 und 9 px, keine Zwischenstufen.
 
