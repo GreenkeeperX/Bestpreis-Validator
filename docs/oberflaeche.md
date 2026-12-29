@@ -34,7 +34,7 @@ ein Preis gilt, bis der nächste kommt. Die Werte stehen als Tabelle im „Verla
 Wie in den Schwesterprojekten:
 - Kopfzeile: Version (öffnet „Was ist neu?“, hervorgehoben bis gelesen), Auge, „Gast“ oder Name des Kontos, „?“ (Farben und
   Zeichen), hell und dunkel; überall 10 px Abstand.
-- Einstellungen: Status, Automatischer Abruf, Benachrichtigungen, Sicherung, Anmeldung, Gast-Modus. Jede Karte nennt auch zugeklappt ihren Zustand als
+- Einstellungen: Status, Automatischer Abruf, Sicherung, Benachrichtigungen, Anmeldung, Gast-Modus. Jede Karte nennt auch zugeklappt ihren Zustand als
   Marke: `.badge` mit `ok` (grün), `warn` (violett), `bad` (rot) oder `still` (grau). Der Browser merkt sich, was offen ist.
 - Benachrichtigungen: Aufbau, Maße und Absenden stehen in `js/meldeform.js`, gleich in allen Schwesterprojekten, nicht in `style.css`. Vier Felder in
   einer Reihe, bei wenig Platz zwei und zwei, am Handy untereinander; „Was gemeldet wird“ 15 px, Haken 14 px, Feldnamen und Hinweise 13 px.

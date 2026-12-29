@@ -5,7 +5,7 @@ const marke = (art, text) => `<span class="badge ${art}">${text}</span>`;
 /* Karte zum Klappen. Auch zugeklappt nennt sie das Wichtigste; gemerkt wird, was du auf- oder zuklappst (toggle in start.js) */
 const karte = (k, titel, info, inhalt, auf = false) => `<details class="card grp karte" data-keep="${k}"${local.get("karte." + k, auf) ? " open" : ""}><summary><b>${titel}</b> <span class="muted">${info}</span></summary>${inhalt}</details>`;
 
-/* Reihenfolge wie in den Schwesterprojekten: Status, Abruf, Benachrichtigungen, Sicherung, Anmeldung, Gast-Modus. Ein Gast sieht nur, was zu seinem Konto gehört */
+/* Reihenfolge wie in den Schwesterprojekten: Status, Abruf, Sicherung, Benachrichtigungen, Anmeldung, Gast-Modus. Ein Gast sieht nur, was zu seinem Konto gehört */
 async function einstellungenZeichnen() {
   const chef = S.stand.betreiber;
   let sich, anm, qu, be, ga, me, zu;
@@ -17,7 +17,7 @@ async function einstellungenZeichnen() {
     return;
   }
   if (S.view !== "einstellungen" || !S.stand) return;
-  $("#main").innerHTML = chef ? statusKarte(be) + quellenKarte(qu) + meldenKarte(me) + sicherungKarte(sich) + (anm.aktiv ? anmeldungKarte(anm, zu) : "") + gastKarte(ga)
+  $("#main").innerHTML = chef ? statusKarte(be) + quellenKarte(qu) + sicherungKarte(sich) + meldenKarte(me) + (anm.aktiv ? anmeldungKarte(anm, zu) : "") + gastKarte(ga)
     : meinKontoKarte(S.stand.konto) + quellenKarte(qu) + sicherungKarte(sich);
 }
 

@@ -1,9 +1,10 @@
 """Version und Neuigkeiten. Jede Version bekommt eine neue Nummer und einen Eintrag oben in NEUIGKEITEN."""
 
-VERSION = "0.9.3"
+VERSION = "0.9.4"
 
 # (Version, Datum, Text): die Oberfläche zeigt die Einträge seit dem letzten Besuch unter „Was ist neu?“
 NEUIGKEITEN = [
+    ("0.9.4", "2026-12-29", "Die Karte „Benachrichtigungen“ steht in den Einstellungen jetzt in allen Tools an derselben Stelle, hinter „Sicherung“."),
     ("0.9.3", "2026-12-29", "Die Karte „Benachrichtigungen“ ist jetzt in allen Tools gleich aufgebaut: Adresse, Kanal und Token stehen am PC in einer Reihe, "
                             "Überschriften und Haken sind überall gleich groß. „Was gemeldet wird“ trennt Preise und Störungen."),
     ("0.9.2", "2026-12-29", "Kästchen in den Einstellungen schalten nur noch um, wenn du das Kästchen oder seinen Text anklickst, nicht mehr bei einem Klick "
