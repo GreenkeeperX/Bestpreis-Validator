@@ -36,7 +36,8 @@ Feste Regeln (wie im eShopKompass, VR-Navigator und Pokédex):
 - `app/konten.py`: Gast-Modus und Konten; jedes Konto hat eine eigene Datei, `db.konto` wählt sie je Anfrage. Ein neuer Weg unter
   `/api/` gehört in genau eine Klasse in `server.py` (`KONTO_*` oder `BETREIBER_*`)
 - `app/geraeteliste.py`: gemeinsame Geräteliste mit den Schwesterprojekten. `app/zugang.py` und `app/anmelden.html` sind deren Baustein und
-  bleiben Zeichen für Zeichen gleich; Eigenes gehört nach `geraeteliste.py`. Von dort zählt nur `Wer.geraet`, nie `Wer.admin`
+  bleiben Zeichen für Zeichen gleich; Eigenes gehört nach `geraeteliste.py`. Von dort zählt nur `Wer.geraet`, nie `Wer.admin`.
+  Regeln für alle Tools: docs/zugang.md
 - `app/betrieb.py`: Statuskarte und `gesund` für `/healthz`. Regeln für Healthcheck, Port und Stack: docs/betrieb.md; ein neuer Thread im
   Hintergrund gehört in `betrieb.dienste`
 - `app/melden.py`: Benachrichtigungen (was und wann); `app/ntfy.py`: Versand, bleibt ohne Bezug zur Kaufzentrale, damit ihn die
