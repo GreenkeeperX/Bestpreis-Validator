@@ -1,11 +1,12 @@
-"""Anmeldung mit einem Passwort (ein User). Ohne Passwort fragt die Oberfläche beim ersten Aufruf danach.
+"""Passwort des Betreibers, freiwillig. Der übliche Weg sind freigeschaltete Geräte (app/geraeteliste.py); ein Passwort hilft daneben an
+fremden Geräten. Festlegen kann es nur, wer schon als Betreiber angemeldet ist, nie der erste Besucher.
 
 - Passwort nur als scrypt-Hash in der Tabelle einstellung; Sitzungen nur als SHA-256 des Tokens in der Tabelle sitzung.
 - Cookie HttpOnly, SameSite=Strict, Secure hinter HTTPS (X-Forwarded-Proto vom Reverse-Proxy); 30 Tage ohne Nutzung
   laufen ab.
 - Nach 5 Fehlversuchen von einer Adresse wartet sie (1 Minute, dann doppelt so lang, höchstens 1 Stunde).
-- Passwort vergessen: Container stoppen, ANMELDUNG_ZURUECKSETZEN=1 setzen, starten, neues Passwort festlegen, Variable
-  wieder entfernen. Wer Anmeldung über einen Reverse-Proxy regelt, kann sie mit ANMELDUNG=aus abschalten.
+- Passwort vergessen: an einem freigeschalteten Gerät entfernen. Gibt es keines: mit dem Startcode aus dem Protokoll des Containers
+  eines freischalten. ANMELDUNG_ZURUECKSETZEN=1 löscht es beim Start. Wer Anmeldung über einen Reverse-Proxy regelt, kann sie mit ANMELDUNG=aus abschalten.
 """
 import datetime
 import hashlib
@@ -15,7 +16,7 @@ import secrets
 import threading
 import time
 
-from . import db
+from . import db, zugang
 
 COOKIE = "kz_sitzung"
 DAUER_TAGE = 30
@@ -40,12 +41,20 @@ def _get(con, key):
     return r[0] if r else None
 
 
-def eingerichtet():
+def hat_passwort():
     con = db.connect()
     try:
         return _get(con, "passwort") is not None
     finally:
         con.close()
+
+
+def eingerichtet():
+    """Gibt es einen Betreiber, also ein Passwort oder ein freigeschaltetes Gerät? Vorher kommt niemand hinein, auch kein Gast."""
+    try:
+        return hat_passwort() or bool(zugang._lesen()["geraete"])
+    except OSError:                                  # Ordner der Geräteliste im Betrieb verschwunden
+        return False
 
 
 def zuruecksetzen_beim_start():
@@ -59,8 +68,7 @@ def zuruecksetzen_beim_start():
             con.execute("DELETE FROM sitzung")
         finally:
             con.close()
-    print("Anmeldung zurückgesetzt: beim nächsten Aufruf ein neues Passwort festlegen und "
-          "ANMELDUNG_ZURUECKSETZEN wieder entfernen", flush=True)
+    print("Passwort gelöscht. Hinein geht es mit einem freigeschalteten Gerät oder dem Startcode; ANMELDUNG_ZURUECKSETZEN wieder entfernen", flush=True)
     return True
 
 
@@ -120,7 +128,7 @@ def _erfolg(adresse):
 # ------------------------------------------------------------------ Aktionen (geben das neue Token oder None zurück)
 
 def einrichten(passwort, geraet=""):
-    """Erstes Passwort festlegen. Nur möglich, solange keines gesetzt ist."""
+    """Ein Passwort festlegen, solange keines gesetzt ist. Dass nur der Betreiber das darf, prüft der Server."""
     _pruefe_neues(passwort)
     with db.lock:
         con = db.connect()
@@ -209,6 +217,19 @@ def aendern(alt, neu, adresse, geraet=""):
             token = _neue_sitzung(con, geraet)
             con.execute("COMMIT")
             return token
+        finally:
+            con.close()
+
+
+def entfernen():
+    """Ohne Passwort gelten nur noch freigeschaltete Geräte; alle Anmeldungen mit Passwort enden."""
+    with db.lock:
+        con = db.connect()
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            con.execute("DELETE FROM einstellung WHERE schluessel = 'passwort'")
+            con.execute("DELETE FROM sitzung")
+            con.execute("COMMIT")
         finally:
             con.close()
 

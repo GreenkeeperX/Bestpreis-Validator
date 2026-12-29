@@ -355,7 +355,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.req("/healthz", cookie=False)[0], 200)
         st = json.loads(self.req("/api/anmeldung", cookie=False)[1])
         self.assertEqual(st, {"aktiv": True, "eingerichtet": True, "angemeldet": False, "gast": True, "probe": False, "konto": None, "frei": True,
-                              "liste": False, "geraeteliste": False})
+                              "liste": False, "passwort": True, "geraete": True, "gemeinsam": False})
 
     def test_anmelden_ueber_http(self):
         code, _, h = self.req("/api/anmeldung", {"passwort": "falsch"}, cookie=False)
@@ -378,8 +378,9 @@ class ServerTest(unittest.TestCase):
         self.assertIn("Max-Age=0", h["Set-Cookie"])
         self.assertEqual(self.req("/api/stand", headers={"Cookie": token})[0], 401)
         self.assertEqual(self.req("/api/stand")[0], 200)
-        # Einrichten geht nur einmal
-        self.assertEqual(self.req("/api/anmeldung/einrichten", {"passwort": "nochmalneu1"}, cookie=False)[0], 403)
+        # Festlegen darf nur der Betreiber, und nur einmal
+        self.assertEqual(self.req("/api/anmeldung/einrichten", {"passwort": "nochmalneu1"}, cookie=False)[0], 401)
+        self.assertEqual(self.req("/api/anmeldung/einrichten", {"passwort": "nochmalneu1"})[0], 403)
 
 
 class ProxyTest(unittest.TestCase):
@@ -1967,6 +1968,79 @@ class BetriebTest(unittest.TestCase):
         self.assertEqual((v["vorhaben"], v["ruhen"]), (0, 0))
 
 
+class EigeneListeTest(KontenTest):
+    """Ohne gemeinsamen Ordner und ohne Passwort: Hinein geht es nur mit dem Startcode aus dem Protokoll."""
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(self.weg)
+
+    def weg(self):
+        zugang._falsch.clear()
+        for n in os.listdir(_TMP):
+            if n.startswith("zugang.json"):
+                os.remove(os.path.join(_TMP, n))
+
+    def frisch(self):
+        anmeldung.entfernen()
+        with unittest.mock.patch.dict(os.environ, {"GERAETE_DIR": ""}), unittest.mock.patch("builtins.print") as p:
+            geraeteliste.beim_start()
+        return next(a.args[0] for a in p.call_args_list if a.args[0].startswith("Startcode ")).split()[1]
+
+    def frei(self, code, name="PC", cookie=""):
+        status, out, h = self.req("/api/zugang", {"aktion": "freischalten", "code": code, "name": name}, cookie)
+        return status, out, (h["Set-Cookie"] or "").split(";")[0]
+
+    def test_der_erste_besucher_bekommt_nichts(self):
+        vorhaben.speichern({"titel": "Meins"})
+        start = self.frisch()
+        st = self.ok("/api/anmeldung")
+        self.assertEqual((st["eingerichtet"], st["angemeldet"], st["gast"], st["passwort"]), (False, False, False, False))
+        for path, body in (("/api/stand", None), ("/api/anmeldung/einrichten", {"passwort": "fremdfremd"}), ("/api/konten", None)):
+            self.assertEqual(self.req(path, body)[0], 401, path)
+        self.assertEqual(self.req("/api/anmeldung", {"passwort": "fremdfremd"})[0], 403)
+        self.assertEqual(self.req("/api/konto", {"aktion": "anfangen", "name": "X"})[0], 403)
+        self.assertFalse(self.ok("/api/zugang")["admin"])
+        self.assertEqual(self.frei("AAAA-AAAA")[0], 400)
+        code, out, c = self.frei(start)
+        self.assertEqual((code, out["da"], [g["name"] for g in out["geraete"]]), (200, False, ["PC"]))
+        self.assertEqual(self.titel(c), ["Meins"])
+        self.assertEqual(self.frei(start)[0], 400)                               # der Startcode gilt einmal
+        self.assertTrue(self.ok("/api/anmeldung")["gast"])                       # ab jetzt sind alle anderen Gäste
+
+    def test_weiteres_geraet_und_entfernen(self):
+        _, _, c = self.frei(self.frisch())
+        self.assertEqual(self.req("/api/zugang", {"aktion": "code"})[0], 400)
+        code, out, h = self.frei(self.ok("/api/zugang", {"aktion": "code"}, c)["code"], "Handy")
+        self.assertEqual(code, 200, out)
+        self.ok("/api/zugang", {"aktion": "entfernen", "id": next(g["id"] for g in out["geraete"] if g["name"] == "PC")}, h)
+        self.assertEqual([self.ok("/api/anmeldung", cookie=x)["angemeldet"] for x in (c, h)], [False, True])
+        self.frisch()                                                            # die Liste übersteht einen Neustart
+        self.assertTrue(self.ok("/api/anmeldung", cookie=h)["angemeldet"])
+
+    def test_falsche_codes(self):
+        start = self.frisch()
+        for _ in range(zugang.VERSUCHE):
+            self.frei("AAAA-AAAA")
+        self.assertIn("Zu viele", self.frei(start)[1]["error"])
+
+    def test_gast_ansicht_nimmt_keinen_code(self):
+        start = self.frisch()
+        _, _, c = self.frei(start)
+        neu = self.ok("/api/zugang", {"aktion": "code"}, c)["code"]
+        _, _, h = self.req("/api/ansicht", {"an": True}, c)
+        self.assertEqual(self.frei(neu, cookie=f"{c}; {h['Set-Cookie'].split(';')[0]}")[0], 400)
+        self.assertEqual(self.frei(neu, "Handy")[0], 200)                         # nicht verbraucht
+
+    def test_update_mit_passwort(self):
+        """Bis 0.8.2 gab es immer ein Passwort: Es gilt weiter, auch für offene Sitzungen."""
+        with unittest.mock.patch("builtins.print"), unittest.mock.patch.dict(os.environ, {"GERAETE_DIR": ""}):
+            geraeteliste.beim_start()
+        self.assertTrue(self.ok("/api/anmeldung", cookie=self.chef)["angemeldet"])
+        self.assertEqual(self.req("/api/anmeldung", {"passwort": "testpasswort"})[0], 200)
+        self.assertTrue(self.ok("/api/anmeldung")["gast"])
+
+
 @unittest.skipUnless(zugang.fcntl, "braucht fcntl (Linux, macOS)")
 class GeraetelisteTest(KontenTest):
     """Gemeinsame Geräteliste: Ein in einem anderen Tool freigeschaltetes Gerät ist hier angemeldet, sonst ändert sich nichts.
@@ -2042,8 +2116,9 @@ class GeraetelisteTest(KontenTest):
         for aktion in ("hier", "reihe", "wer_bittet", "wach", "entfernen"):
             self.assertEqual(self.zg(aktion, id=self.liste()["geraete"][0]["id"])[0], 400, aktion)
         code = self.dex.ruf(self.glas, self.PC, "code")["code"]
-        for aktion in ("einschalten", "freischalten", "code", "ausschalten", "ansicht"):       # gibt es hier nicht, auch nicht mit Code
+        for aktion in ("einschalten", "code", "ausschalten", "ansicht"):       # gibt es hier nicht oder nur am freigeschalteten Gerät
             self.assertEqual(self.zg(aktion, code=code, an=True)[0], 400, aktion)
+        self.assertEqual(self.zg("freischalten", code="AAAA-AAAA")[0], 400)
         self.assertEqual(self.zg("anmelden", karte="x")[0], 400)
         self.assertEqual(self.req("/api/zugang", {"aktion": "bitte", "adresse": f"http://{self.HOST}"}, Host=self.HOST, Origin="http://fremd.example")[0], 403)
         out = self.ok("/api/zugang")
@@ -2086,27 +2161,90 @@ class GeraetelisteTest(KontenTest):
         self.ok("/api/konten/einstellen", {"an": True}, self.chef)
         self.assertEqual(self.liste()["tools"], {"VR-Navigator": None, "Pokédex": False, "Kaufzentrale": True})
 
-    def test_ohne_passwort_zaehlt_die_liste_nicht(self):
-        c = self.geraet()
+    def ohne_passwort(self):
         with unittest.mock.patch.dict(os.environ, {"ANMELDUNG_ZURUECKSETZEN": "1"}), unittest.mock.patch("builtins.print"):
             anmeldung.zuruecksetzen_beim_start()
-        st = self.ok("/api/anmeldung", cookie=c)
-        self.assertEqual((st["eingerichtet"], st["angemeldet"]), (False, False))
-        self.assertEqual(self.req("/api/stand", cookie=c)[0], 401)
+
+    def test_ohne_passwort(self):
+        """Der übliche Fall: Liste eingehängt, nie ein Passwort. Eigene Geräte sind Betreiber, alle anderen Gäste."""
+        vorhaben.speichern({"titel": "Meins"})
+        self.ohne_passwort()
+        c = self.geraet()
+        self.assertEqual(self.titel(c), ["Meins"])
+        st = self.ok("/api/anmeldung")
+        self.assertEqual((st["eingerichtet"], st["passwort"], st["gast"], st["angemeldet"]), (True, False, True, False))
+        self.assertEqual(self.req("/api/stand")[0], 401)
+        self.assertEqual(self.titel(self.konto("Gast")), [])
+        self.assertEqual(self.req("/api/anmeldung/einrichten", {"passwort": "fremdfremd"})[0], 401)
+        self.assertEqual(self.req("/api/anmeldung", {"passwort": ""})[0], 403)
+        self.assertEqual(self.req("/api/geraeteliste", {"an": False}, c)[0], 400)      # sonst käme niemand mehr hinein
+        self.assertTrue(self.angemeldet(c))
+
+    def test_passwort_freiwillig_dazu_und_wieder_weg(self):
+        self.ohne_passwort()
+        c = self.geraet()
+        self.ok("/api/anmeldung/einrichten", {"passwort": "geheim123"}, c)
+        self.assertEqual(anmeldung.sitzungen(), 0)                               # das Gerät braucht keine Sitzung daneben
+        _, _, h = self.req("/api/anmeldung", {"passwort": "geheim123"})
+        mit = h["Set-Cookie"].split(";")[0]
+        self.assertTrue(self.angemeldet(mit))
+        self.assertEqual(self.req("/api/anmeldung/entfernen", {}, mit)[0], 403)    # sperrte sich selbst aus
+        self.assertEqual(self.req("/api/anmeldung/entfernen", {})[0], 403)
+        self.ok("/api/anmeldung/entfernen", {}, c)
+        self.assertFalse(self.angemeldet(mit))
+        self.assertTrue(self.angemeldet(c))
+
+    def test_leere_oder_beschaedigte_liste_ohne_passwort(self):
+        self.ohne_passwort()
+        c = self.geraet()
+        with open(os.path.join(self.ordner, "geraete.json"), "w", encoding="utf-8") as f:
+            f.write("{kaputt")
+        with unittest.mock.patch("sys.stderr"):
+            for cookie in (c, ""):
+                st = self.ok("/api/anmeldung", cookie=cookie)
+                self.assertEqual((st["eingerichtet"], st["angemeldet"], st["gast"]), (False, False, False))
+                self.assertEqual(self.req("/api/stand", cookie=cookie)[0], 401)
+        self.assertEqual(self.req("/api/anmeldung/einrichten", {"passwort": "fremdfremd"})[0], 401)
+        self.assertEqual(self.req("/api/konto", {"aktion": "anfangen", "name": "X"})[0], 403)
+        code, out, h = self.zg("freischalten", code=zugang.startcode(), name="Neu")
+        self.assertEqual((code, [g["name"] for g in out["geraete"]]), (200, ["Neu"]))
+        self.assertTrue(self.angemeldet(h["Set-Cookie"].split(";")[0]))
+
+    def test_code_gilt_in_beide_richtungen(self):
+        self.ohne_passwort()
+        d = self.liste()
+        d["tools"]["VR-Navigator"] = None
+        with open(os.path.join(self.ordner, "geraete.json"), "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        self.ok("/api/konten/einstellen", {"an": False}, self.geraet())
+        vorher = self.liste()["tools"]
+        code = self.dex.ruf(self.glas, self.PC, "code")["code"]
+        status, out, h = self.zg("freischalten", code=code, name="Handy")
+        self.assertEqual(status, 200, out)
+        c = h["Set-Cookie"].split(";")[0]
+        self.assertTrue(self.angemeldet(c))
+        self.assertEqual(self.liste()["tools"], vorher)                          # weder hier noch anderswo geht der Gast-Modus davon an
+        self.assertEqual(self.zg("freischalten", code=code, name="Handy")[0], 400)   # nur einmal
+        code = self.zg("code", c)[1]["code"]
+        glas = {}
+        self.dex.ruf(glas, self.PC, "freischalten", code=code, name="Tablet")
+        self.assertTrue(self.dex.wer(glas, self.PC).geraet)
 
     def test_abschalten_und_weggefallener_ordner(self):
         c = self.geraet()
         self.ok("/api/geraeteliste", {"an": False}, c)
         self.assertFalse(self.angemeldet(c))
         self.assertTrue(self.angemeldet(self.chef))
-        self.assertFalse(self.ok("/api/anmeldung")["geraeteliste"])
+        self.assertFalse(self.ok("/api/anmeldung")["geraete"])
+        self.assertEqual(self.zg("freischalten", code="AAAA-AAAA")[0], 400)
         self.assertTrue(self.geraet())                                           # die Reihe der anderen Tools läuft trotzdem durch
         self.ok("/api/geraeteliste", {"an": True}, self.chef)
         c = self.geraet()
         self.assertTrue(self.angemeldet(c))
-        self.start("")                                                           # Volume fehlt nach einem Neustart: Die Kopie zählt nicht
-        self.assertFalse(self.angemeldet(c))
-        self.assertEqual(self.ok("/api/zugang", cookie=c), {"app": "Kaufzentrale", "da": False, "admin": False})
+        self.start("")                                                           # Volume fehlt nach einem Neustart: Die letzte Kopie gilt
+        self.assertTrue(self.angemeldet(c))
+        self.assertFalse(self.angemeldet(""))
+        self.assertNotIn("geraete", self.ok("/api/zugang"))
         self.assertEqual(self.zg("bitte")[0], 400)
         self.start()
         self.assertTrue(self.angemeldet(c))
@@ -2115,7 +2253,7 @@ class GeraetelisteTest(KontenTest):
             self.assertFalse(self.angemeldet(c))
             self.assertTrue(self.angemeldet(self.chef))
 
-    def test_beschaedigte_liste(self):
+    def test_beschaedigte_liste_mit_passwort(self):
         c = self.geraet()
         konten.einstellen({"an": False})
         geraeteliste.beim_start()

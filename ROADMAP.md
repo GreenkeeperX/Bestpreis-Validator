@@ -13,8 +13,7 @@ in Commits und Pull Requests.
   Warteschlange, Quellenstatus und Verbindungstest wie in den Schwesterprojekten. Abrufe schonend: Pausen je Server,
   bei 403 und 429 ruht die Quelle 24 Stunden, ehrliche Kennung, keine Umgehung von Sperren. Das Lesezeichen
   „Seite lesen“ bleibt als zweiter Weg, etwa für Seiten mit Anmeldung oder gesperrte Quellen.
-- **02.12.2026: Anmeldung auch im Heimnetz** (seit 0.2.0). Ein Passwort, Sitzung per Cookie, Sperre nach
-  Fehlversuchen. Zugriff nur aus dem Heimnetz oder per VPN; HTTPS über Nginx Proxy Manager mit Let's-Encrypt-Zertifikat
+- **02.12.2026: Anmeldung auch im Heimnetz** (seit 0.2.0). Seit 0.9.0 über freigeschaltete Geräte, ein Passwort ist freiwillig. Zugriff nur aus dem Heimnetz oder per VPN; HTTPS über Nginx Proxy Manager mit Let's-Encrypt-Zertifikat
   per DNS-Prüfung (kein offener Port, keine eigene Zertifizierungsstelle auf jedem Gerät). Host- und Origin-Prüfung
   bleiben.
 - **02.12.2026: Kennungen leicht.** EAN als Feld, vom Abruf gefüllt, Hinweis bei zwei Vorhaben mit derselben EAN.
@@ -40,8 +39,10 @@ in Commits und Pull Requests.
 - **28.12.2026: Der Abruf für Gäste ist begrenzt** (100 Links je Konto, eigene Links zuerst, Abstand und Ruhezeit gemeinsam),
   weil die Shops alle Abrufe derselben Adresse zurechnen. Vorläufig, bis die Nutzung anderes nahelegt.
 - **29.12.2026: Gemeinsame Geräteliste mit den Schwesterprojekten** (seit 0.8.0, ersetzt die Entscheidung vom 28.12.2026 dagegen). Dort sind
-  nur eigene Geräte freigeschaltet, alle anderen sind Gäste. Das Passwort bleibt daneben und muss zuerst festgelegt sein. Der Baustein
+  nur eigene Geräte freigeschaltet, alle anderen sind Gäste. Der Baustein
   (`app/zugang.py`, `app/anmelden.html`) bleibt in allen Tools gleich; was hier anders ist, steht in `app/geraeteliste.py`.
+- **29.12.2026: Kein Passwort nötig** (seit 0.9.0). Freigeschaltete Geräte sind der Betreiber, alle anderen Gäste. Das erste Gerät braucht den
+  Startcode oder die Bestätigung in einem anderen Tool, damit nie der erste Besucher die Einrichtung übernimmt. Bis dahin gibt es auch keine Gäste.
 - **29.12.2026: Einheitliche Regeln für Healthcheck, Port und Stack** in [docs/betrieb.md](docs/betrieb.md), gedacht auch für die Schwesterprojekte. Der
   Healthcheck steht im Image und wird nur rot, wenn das Programm selbst nicht mehr arbeitet.
 - **28.12.2026: Benachrichtigungen nur über einen eigenen ntfy-Server im Heimnetz.** Unterwegs erreicht ihn das Handy per VPN, das nur

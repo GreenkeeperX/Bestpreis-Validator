@@ -2,23 +2,26 @@
 /* Wer ist da? Betreiber und Gäste mit Konto sehen ihre Liste, Gäste ohne Konto die Begrüßung, sonst kommt die Anmeldung */
 async function starten() {
   const st = await api("/api/anmeldung");
-  const code = S.code;
-  S.code = "";
+  const code = S.code, frei = S.frei;
+  S.code = S.frei = "";
   if (code && st.gast) return willkommenZeichnen(st, code);
   if (st.angemeldet || st.konto) {
     S.stand = S.tag = null;
     await laden();
     route();
     adresseMelden(st);
+    if (frei && st.angemeldet) hinweis("Dieses Gerät ist schon freigeschaltet");
+    else if (frei) anmeldungZeichnen(st, frei);                // ein Gast mit Konto
     if (code) hinweis("Du bist hier als Betreiber angemeldet. Den Link für das Konto öffnest du am Gerät des Gasts", "err", 9000);
-  } else if (st.gast && location.hash !== "#anmelden") willkommenZeichnen(st);
-  else anmeldungZeichnen(st);
+  } else if (st.gast && !frei && location.hash !== "#anmelden") willkommenZeichnen(st);
+  else anmeldungZeichnen(st, frei);
 }
 
 /* Start, Adressteil (#liste, #eingang, #archiv, #einlesen, #einstellungen, #v/ID, #seite=…) und alle Ereignisse */
 function route() {
   const h = location.hash.slice(1);
   if (h.startsWith("konto=")) { S.code = h.slice(6); history.replaceState(null, "", location.pathname); return starten(); }
+  if (h.startsWith("freischalten=")) { S.frei = h.slice(13); history.replaceState(null, "", location.pathname); return starten(); }
   if (!S.stand) return starten();                 // erst anmelden oder ein Konto öffnen, die Adresse bleibt für danach
   if (h === "anmelden" && !S.stand.betreiber) return anmeldungZeichnen();
   if (h.startsWith("seite=")) { S.view = "einlesen"; S.arg = null; navZeichnen(); einlesenZeichnen(); return seiteAusAdresse(h.slice(6)); }
@@ -179,16 +182,23 @@ document.addEventListener("click", async (e) => {
     if (await kopieren(bookmarklet())) hinweis("Code kopiert"); else prompt("Code kopieren:", bookmarklet());
   }
   else if (act === "abmelden" || act === "alleab") {
-    if (act === "alleab" && !confirm("Alle Geräte abmelden, auch dieses?")) return;
+    if (act === "alleab" && !confirm("Alle Anmeldungen mit Passwort beenden? Freigeschaltete Geräte bleiben.")) return;
     try { await api("/api/anmeldung/abmelden", {alle: act === "alleab"}); location.hash = ""; await starten(); } catch (err) { fehler("Abmelden")(err); }
   }
   else if (act === "geraeteliste") {
-    if (!b.dataset.v && !confirm("Die gemeinsame Geräteliste hier nicht mehr verwenden? Jedes Gerät braucht dann das Passwort, auch dieses.")) return;
+    if (!b.dataset.v && !confirm("Nur noch das Passwort zulassen? Jedes Gerät braucht es dann, auch dieses.")) return;
     try { await api("/api/geraeteliste", {an: b.dataset.v === "1"}); await starten(); } catch (err) { fehler("Geräteliste")(err); }
   }
   else if (act === "geraetweg") {
-    if (!confirm(`„${b.dataset.name}“ aus der gemeinsamen Geräteliste entfernen? Das gilt in allen Tools${b.dataset.selbst ? ", und du bist gerade an diesem Gerät" : ""}.`)) return;
+    if (!confirm(`„${b.dataset.name}“ entfernen?${b.dataset.alle ? " Das gilt in allen Tools." : ""}${b.dataset.selbst ? " Du bist gerade an diesem Gerät und danach hier Gast." : ""}`)) return;
     try { await api("/api/zugang", {aktion: "entfernen", id: b.dataset.id}); await starten(); } catch (err) { fehler("Gerät")(err); }
+  }
+  else if (act === "geraetcode") {
+    try { $("#geraetcode").innerHTML = codeHtml(await api("/api/zugang", {aktion: "code"}), "", "freischalten"); } catch (err) { fehler("Code")(err); }
+  }
+  else if (act === "pwweg") {
+    if (!confirm("Das Passwort entfernen? Dann kommen nur noch freigeschaltete Geräte hinein.")) return;
+    try { await api("/api/anmeldung/entfernen", {}); hinweis("Passwort entfernt"); await einstellungenZeichnen(); } catch (err) { fehler("Passwort")(err); }
   }
   else if (act === "jetztpruefen") {
     try {
@@ -279,7 +289,7 @@ document.addEventListener("toggle", (e) => {
 document.addEventListener("submit", async (e) => {
   const form = e.target;
   e.preventDefault();
-  if (form.dataset.form === "anmelden" || form.dataset.form === "einrichten" || form.dataset.form === "pwneu") return anmeldungAbschicken(form);
+  if (["geraetfrei", "anmelden", "einrichten", "pwneu"].includes(form.dataset.form)) return anmeldungAbschicken(form);
   if (form.dataset.form === "kontoneu" || form.dataset.form === "kontocode") return kontoAbschicken(form);
   if (form.dataset.form === "kontoanlegen") return kontoVerwalten({aktion: "anlegen", name: form.elements.name.value}, form.elements.name.value);
   if (form.dataset.form === "melden") return meldenAbschicken(form, Boolean(e.submitter && e.submitter.dataset.test));

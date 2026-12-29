@@ -7,7 +7,7 @@ Einstellungen der Tools, nie in einem Repository.
 
 | | erkannt an | darf |
 |---|---|---|
-| Betreiber | freigeschaltetes Gerät; in der Kaufzentrale auch das Passwort | alles |
+| Betreiber | freigeschaltetes Gerät; in der Kaufzentrale auf Wunsch auch ein Passwort | alles |
 | Gast mit eigenem Stand | Cookie des Browsers | nur im eigenen Stand ändern |
 | Gast | alle anderen | je Tool verschieden, siehe unten |
 
@@ -26,8 +26,8 @@ Einstellungen der Tools, nie in einem Repository.
 | VR-Navigator | Wunschlisten, Preise und Sammlung, ohne Kaufdaten und Konten | nichts | jeder darf alles ändern |
 | Kaufzentrale | **nichts vom Betreiber** | eigene Kaufzentrale als Konto auf dem Server | **ohne Anmeldung sieht niemand etwas** |
 
-Die Kaufzentrale ist strenger, weil dort Käufe, Beträge und Wünsche stehen. Deshalb hat sie immer ein Passwort, und die Geräteliste erspart nur
-die Eingabe. Der Hinweis in den
+Die Kaufzentrale ist strenger, weil dort Käufe, Beträge und Wünsche stehen: Ohne freigeschaltetes Gerät sieht dort niemand etwas vom Betreiber, auch
+nicht bei der Einrichtung. Ein Passwort ist seit 0.9.0 freiwillig. Der Hinweis in den
 anderen Tools, nach dem Ausschalten dürfe dort jedes Gerät alles ändern, gilt für die Kaufzentrale nicht.
 
 ## Gemeinsame Geräteliste
@@ -38,20 +38,21 @@ anderen Tools, nach dem Ausschalten dürfe dort jedes Gerät alles ändern, gilt
   ändert, erhöht den Stand im Kopf der Datei und zieht die anderen nach. Eigenes gehört in eine eigene Datei (hier `app/geraeteliste.py`).
 - An und Aus des Gast-Modus gilt je Tool, geschaltet von jedem Tool aus.
 
-| Fall | Pokédex, eShopKompass, VR-Navigator | Kaufzentrale |
-|---|---|---|
-| Volume fehlt | die letzte Kopie der Liste gilt weiter | nur das Passwort gilt |
-| Liste beschädigt | gesperrt, hinein mit dem Startcode | nur das Passwort gilt |
+| Fall | Was gilt |
+|---|---|
+| Volume fehlt nach einem Neustart | die letzte Kopie der Liste |
+| Liste beschädigt | gesperrt, hinein mit dem Startcode |
+| Volume verschwindet im Betrieb | in der Kaufzentrale ist bis zum Neustart kein Gerät freigeschaltet |
 
 ## Handgriffe
 
 | Was | Wie |
 |---|---|
-| Neues Gerät freischalten | im Pokédex, eShopKompass oder VR-Navigator: *Einstellungen → Gast-Modus → Weiteres Gerät freischalten*, am neuen Gerät QR-Code öffnen oder Code eingeben |
-| Trotzdem „Gast“ unter einer neuen Adresse | „In einem anderen Tool schon freigeschaltet“ anklicken und dort bestätigen; jeder Name und jede IP-Adresse zählt im Browser für sich |
-| Gerät verkauft oder verloren | in der Liste *Entfernen*, gilt überall. In der Kaufzentrale zusätzlich „Alle Geräte abmelden“, falls dort das Passwort benutzt wurde |
-| Kein Gerät mehr freigeschaltet | einen der drei Container neu starten und den Startcode aus seinem Protokoll eingeben |
-| Passwort der Kaufzentrale vergessen | `ANMELDUNG_ZURUECKSETZEN`, siehe [README](../README.md) |
+| Neues Gerät freischalten | *Einstellungen → Gast-Modus → Weiteres Gerät freischalten* (in der Kaufzentrale unter *Anmeldung*), am neuen Gerät QR-Code öffnen oder Code eingeben |
+| Trotzdem „Gast“ unter einer neuen Adresse | auf „Gast“ (in der Kaufzentrale „Dieses Gerät freischalten“), dann „In einem anderen Tool schon freigeschaltet“ anklicken und dort bestätigen; jeder Name und jede IP-Adresse zählt im Browser für sich |
+| Gerät verkauft oder verloren | in der Liste *Entfernen*, gilt überall. In der Kaufzentrale zusätzlich „Alle Anmeldungen mit Passwort beenden“, falls dort ein Passwort benutzt wurde |
+| Kein Gerät mehr freigeschaltet | einen der Container neu starten und den Startcode aus seinem Protokoll eingeben |
+| Passwort der Kaufzentrale vergessen | an einem freigeschalteten Gerät entfernen, sonst siehe [README](../README.md) |
 
 ## Grenzen
 

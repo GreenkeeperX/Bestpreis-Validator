@@ -1,6 +1,6 @@
 """Konten der Gäste (Gast-Modus). Vorbild ist der Pokédex, hier strenger: Ein Gast sieht nichts vom Bestand des Betreibers.
 
-- Wer sich mit dem Passwort anmeldet, ist der Betreiber. Alle anderen sind Gäste, solange der Gast-Modus an ist (Vorgabe: an, Entscheidung
+- Wer ein freigeschaltetes Gerät benutzt oder sich mit dem Passwort anmeldet, ist der Betreiber. Alle anderen sind Gäste, solange der Gast-Modus an ist (Vorgabe: an, Entscheidung
   28.12.2026). Ein Gast fängt ein eigenes, leeres Konto an und führt darin seine eigene Kaufzentrale.
 - Jedes Konto hat einen eigenen Ordner konten/<id>/ mit eigener Datenbank und eigenen Sicherungen. Der Server wählt ihn je Anfrage
   (db.konto). Vorhaben, Export, Sicherung und Versandregeln sind damit getrennt, ohne dass eine Abfrage daran denken muss.
@@ -77,8 +77,11 @@ def _wert(con, key, sonst):
 
 
 def an():
-    """Gast-Modus an? Nur mit eingerichteter Anmeldung: ohne sie gibt es keinen Betreiber, von dem Gäste zu trennen wären."""
-    return anmeldung.aktiv() and _lesen(lambda con: _wert(con, "passwort", None) is not None and _wert(con, "gast_modus", "1") == "1")
+    """Gast-Modus an? Erst, wenn es einen Betreiber gibt: Sonst hielte sich der bei der Einrichtung selbst für einen Gast."""
+    if not anmeldung.aktiv() or _lesen(lambda con: _wert(con, "gast_modus", "1")) != "1":
+        return False
+    with db.haupt():
+        return anmeldung.eingerichtet()
 
 
 def _plaetze(con):

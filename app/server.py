@@ -162,7 +162,7 @@ PACKEN_AB = 1_400                    # Bytes: darunter passt die Antwort in ein 
 ANSICHT = "kz_ansicht"               # Cookie der Gast-Ansicht: Der Betreiber sieht die Seite wie ein Gast
 
 # Gast-Modus: Jeder Weg unter /api/ gehört in genau eine Klasse (Test KontenTest). Was hier nicht steht, ist für Gäste gesperrt.
-# KONTO: ein Gast mit eigenem Konto, immer nur in dessen Datei. BETREIBER: nur mit Passwort.
+# KONTO: ein Gast mit eigenem Konto, immer nur in dessen Datei. BETREIBER: nur der Betreiber.
 KONTO_LESEN = frozenset("/api/" + w for w in "stand sicherungen quellen export.csv export.json".split())
 BETREIBER_LESEN = frozenset("/api/" + w for w in "abruf/protokoll betrieb konten melden".split())
 KONTO_POST = frozenset("/api/" + w for w in (
@@ -296,7 +296,7 @@ class Handler(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------------ Wer fragt?
 
-    ANMELDE_POST = ("/api/anmeldung", "/api/anmeldung/einrichten", "/api/anmeldung/aendern", "/api/anmeldung/abmelden", "/api/konto", "/api/ansicht", "/api/zugang")
+    ANMELDE_POST = ("/api/anmeldung", "/api/anmeldung/einrichten", "/api/anmeldung/aendern", "/api/anmeldung/entfernen", "/api/anmeldung/abmelden", "/api/konto", "/api/ansicht", "/api/zugang")
 
     def _keks(self, name):
         try:
@@ -312,8 +312,8 @@ class Handler(BaseHTTPRequestHandler):
         self._cookies = [*self._cookies, f"{name}={wert or ''}; Path=/; HttpOnly; SameSite=Strict{alter}{secure}"]
 
     def _wer(self):
-        """Bestimmt für diese Anfrage: betreiber (mit Passwort oder über die gemeinsame Geräteliste angemeldet, oder Anmeldung abgeschaltet),
-        liste (über die Geräteliste angemeldet), zugang (Auskunft der Geräteliste), probe (Betreiber in der Gast-Ansicht), gast
+        """Bestimmt für diese Anfrage: betreiber (freigeschaltetes Gerät, mit Passwort angemeldet, oder Anmeldung abgeschaltet),
+        liste (freigeschaltetes Gerät), zugang (Auskunft der Geräteliste), probe (Betreiber in der Gast-Ansicht), gast
         (Gast-Modus an und nicht angemeldet) und konto (das eigene Konto des Gasts). Die Seite „/“ und ihre Dateien brauchen es nicht."""
         self.betreiber = self.gast = self.probe = self.liste = False
         self.konto, self.zugang = None, geraeteliste.NIEMAND
@@ -351,7 +351,14 @@ class Handler(BaseHTTPRequestHandler):
         """Für die Oberfläche vor dem ersten Laden. Ein Gast erfährt hier nur sein eigenes Konto."""
         return {"aktiv": anmeldung.aktiv(), "eingerichtet": anmeldung.eingerichtet(), "angemeldet": self.betreiber, "gast": self.gast,
                 "probe": self.probe, "konto": konten.sicht(self.konto) if self.konto else None, "frei": self.gast and konten.frei(),
-                "liste": self.liste, "geraeteliste": geraeteliste.an()}
+                "liste": self.liste, "passwort": anmeldung.hat_passwort(), "geraete": geraeteliste.an(), "gemeinsam": geraeteliste.an() and geraeteliste.da()}
+
+    def _passwort_sitzung(self, token):
+        """Nach einem neuen Passwort. Ein freigeschaltetes Gerät braucht keine Sitzung daneben, sonst bliebe es nach dem Entfernen angemeldet."""
+        if self.liste:
+            anmeldung.abmelden(token)
+            token = ""
+        self._setze(anmeldung.COOKIE, token, anmeldung.DAUER_TAGE)
 
     def _anmeldung_post(self, path):
         body = self._body(10_000)
@@ -362,6 +369,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/api/zugang":
                 # In der Gast-Ansicht nur der Schritt der Reihe, mit der ein anderes Tool diesen Browser hier anmeldet
+                if self.probe and body.get("aktion") == "freischalten":
+                    raise ValueError("Du siehst die Seite gerade wie ein Gast. Beende zuerst die Gast-Ansicht: ein Klick auf „Gast“ in der Kopfzeile.")
                 w = self.zugang if not self.probe or body.get("aktion") == "anmelden" else geraeteliste.NIEMAND
                 antwort, kopf = geraeteliste.anfrage(body, w, adresse, self.headers.get("Host") or "")
                 if kopf:
@@ -383,7 +392,17 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/anmeldung/aendern":
                 if not (self.betreiber and anmeldung.aktiv()):
                     return self._send(401, {"error": "Bitte anmelden", "anmeldung": True})
-                self._setze(anmeldung.COOKIE, anmeldung.aendern(body.get("alt"), body.get("neu"), adresse, geraet), anmeldung.DAUER_TAGE)
+                self._passwort_sitzung(anmeldung.aendern(body.get("alt"), body.get("neu"), adresse, geraet))
+            elif path == "/api/anmeldung/einrichten":
+                # Nie der erste Besucher: Wer kein freigeschaltetes Gerät hat, kommt erst mit dem Startcode hinein
+                if not (self.betreiber and anmeldung.aktiv()):
+                    return self._send(401, {"error": "Bitte anmelden", "anmeldung": True})
+                self._passwort_sitzung(anmeldung.einrichten(body.get("passwort"), geraet))
+            elif path == "/api/anmeldung/entfernen":
+                if not (self.liste and self.betreiber):
+                    raise PermissionError("Das geht nur an einem freigeschalteten Gerät, sonst kämst du nicht mehr hinein")
+                anmeldung.entfernen()
+                self._setze(anmeldung.COOKIE, "")
             elif path == "/api/anmeldung/abmelden":
                 if body.get("alle") and not (self.liste or anmeldung.pruefen(token)):
                     return self._send(401, {"error": "Bitte anmelden", "anmeldung": True})
@@ -391,9 +410,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._setze(anmeldung.COOKIE, "")
                 self._setze(ANSICHT, "")
             else:
-                neu = anmeldung.einrichten(body.get("passwort"), geraet) if path.endswith("/einrichten") else \
-                    anmeldung.anmelden(body.get("passwort"), adresse, geraet)
-                self._setze(anmeldung.COOKIE, neu, anmeldung.DAUER_TAGE)
+                self._setze(anmeldung.COOKIE, anmeldung.anmelden(body.get("passwort"), adresse, geraet), anmeldung.DAUER_TAGE)
                 self._setze(ANSICHT, "")
         except PermissionError as e:
             return self._send(403, {"error": str(e)})

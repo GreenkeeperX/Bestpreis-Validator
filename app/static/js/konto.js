@@ -15,8 +15,10 @@ function willkommenZeichnen(st, code = "") {
         <button${code ? "" : ` class="primary"`}>Konto anfangen</button><p class="banner err" data-anm-fehler hidden></p></form>
         <p class="hint">Das Konto öffnet sich in diesem Browser von selbst wieder, ohne Passwort. Weitere Geräte holst du später mit einem Code dazu.</p>`
       : `<p class="banner">Gerade sind alle Plätze für Konten belegt. Wer diese Kaufzentrale betreibt, kann Platz schaffen.</p>`}</div>`;
-  $("#main").innerHTML = (code ? rest + neu : neu + rest)
-    + `<p class="hint mitte">${st.konto ? `<button class="link" data-act="neustart">Zurück zu „${esc(st.konto.name)}“</button>` : `<a href="#anmelden">Als Betreiber anmelden</a>`}</p>` + (st.konto ? "" : ausAnderemTool(st).replace("hint", "hint mitte"));
+  // Der Betreiber an einem neuen Gerät oder unter einer neuen Adresse soll nicht versehentlich ein Konto anfangen
+  const chef = st.konto || code ? "" : `<p class="login mitte">Ist das deine Kaufzentrale? <a href="#anmelden">${st.geraete ? "Dieses Gerät freischalten" : "Anmelden"}</a></p>`;
+  $("#main").innerHTML = chef + (code ? rest + neu : neu + rest)
+    + `<p class="hint mitte">${st.konto ? `<button class="link" data-act="neustart">Zurück zu „${esc(st.konto.name)}“</button>` : ""}</p>`;
   const f = $("#main input");
   if (f && !st.konto) f.focus();
 }
@@ -34,10 +36,10 @@ async function kontoAbschicken(form) {
 }
 
 // Ein Code zum Abtippen, als QR-Code und als Link. „localhost“ meint auf jedem Gerät sich selbst: dann nur der Code
-function codeHtml(r, name = "") {
-  const url = /^(localhost|127\.|\[::1\])/.test(location.hostname) ? "" : `${location.origin}/#konto=${r.code}`;
+function codeHtml(r, name = "", ziel = "konto") {
+  const url = /^(localhost|127\.|\[::1\])/.test(location.hostname) ? "" : `${location.origin}/#${ziel}=${r.code}`;
   return `<div class="teilen">${url ? Qr.svg(url) : ""}<div><b class="gross">${esc(r.code)}</b>${url ? `<a href="${esc(url)}">${esc(url)}</a>` : ""}
-    <p class="hint">${name ? `Für „${esc(name)}“. ` : ""}Am anderen Gerät den QR-Code mit der Kamera öffnen oder den Code eingeben. Er gilt einmal, ${r.stunden} Stunden lang, höchstens bis zum nächsten Neustart des Servers.</p></div></div>`;
+    <p class="hint">${name ? `Für „${esc(name)}“. ` : ""}Am anderen Gerät den QR-Code mit der Kamera öffnen oder den Code eingeben. Er gilt einmal, ${r.minuten ? `${r.minuten} Minuten lang` : `${r.stunden} Stunden lang, höchstens bis zum nächsten Neustart des Servers`}.</p></div></div>`;
 }
 
 /* Einstellungen eines Gasts */
@@ -49,7 +51,7 @@ function meinKontoKarte(k) {
       <button data-act="kontoweg">Konto löschen</button></div>
     <div id="kontocode" aria-live="polite"></div>
     <p class="hint">Was du hier einträgst, sehen andere Gäste nicht. Wer den Server betreibt, sieht in der Oberfläche nur Name, Zahl der Vorhaben und letzten Besuch.</p>
-    <p class="hint"><a href="#anmelden">Als Betreiber anmelden</a></p>`, true);
+    <p class="hint">Ist das deine Kaufzentrale? <a href="#anmelden">Dieses Gerät freischalten</a></p>`, true);
 }
 
 /* Einstellungen des Betreibers */
