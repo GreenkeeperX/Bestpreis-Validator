@@ -28,6 +28,11 @@ def da():
     return bool(zugang._gem["ordner"])
 
 
+def ordner():
+    """Der gemeinsame Ordner oder "". Dort liegt auch der gemeinsame Zugang zu ntfy (app/melden.py)."""
+    return zugang._gem["ordner"]
+
+
 def _einstellung(key, sonst):
     return konten._lesen(lambda con: konten._wert(con, key, sonst)) == "1"
 

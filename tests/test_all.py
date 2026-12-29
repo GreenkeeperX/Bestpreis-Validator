@@ -1651,6 +1651,90 @@ class NtfyTest(unittest.TestCase):
             ntfy.senden(url, "k", "", "t", "x")
 
 
+class NtfyZugangTest(unittest.TestCase):
+    """Adresse und Token von ntfy einmal für alle Tools, im Ordner der gemeinsamen Geräteliste."""
+    A, B = {"server": "http://ntfy.example", "token": "tk_a"}, {"server": "http://andere.example", "token": "tk_b"}
+
+    def setUp(self):
+        self.leer()
+        self.addCleanup(self.leer)
+        self.ordner = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.ordner, True)
+        p = unittest.mock.patch.object(geraeteliste, "ordner", lambda: self.ordner)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def leer(self):
+        db.migrate()
+        con = db.connect()
+        con.execute("DELETE FROM einstellung")
+        con.close()
+
+    def gilt(self):
+        s = melden._lesen()
+        return {k: s[k] for k in ("server", "token")}
+
+    def da(self):
+        return ntfy.zugang_lesen(self.ordner)
+
+    def test_vorhandener_zugang_kommt_in_den_ordner(self):
+        ordner, self.ordner = self.ordner, ""                                    # eingetragen, bevor es die Ablage gab
+        melden.einstellen({**self.A, "kanal": "kauf", "an": True})
+        self.assertFalse(melden.zeigen()["gemeinsam"])
+        self.ordner = ordner
+        melden.beim_start()
+        self.assertEqual(self.da(), self.A)
+        self.assertEqual(os.stat(os.path.join(ordner, "ntfy.json")).st_mode & 0o777, 0o600)
+        ntfy.zugang_schreiben(ordner, self.B["server"], self.B["token"])      # in einem anderen Tool geändert
+        self.assertEqual(self.gilt(), self.B)
+        melden.beim_start()
+        self.assertEqual((self.gilt(), melden.zeigen()["eigen"], melden.zeigen()["kanal"]), (self.B, False, "kauf"))
+        self.ordner = ""                                                         # Volume fehlt: die letzte Kopie
+        self.assertEqual(self.gilt(), self.B)
+
+    def test_in_einem_anderen_tool_eingetragen(self):
+        ntfy.zugang_schreiben(self.ordner, "http://ntfy.example", "tk_a")
+        melden.beim_start()
+        self.assertEqual(self.gilt(), self.A)
+        self.assertEqual({k: melden.zeigen()[k] for k in ("server", "token", "gemeinsam", "eigen")},
+                         {"server": "http://ntfy.example", "token": True, "gemeinsam": True, "eigen": False})
+        melden.einstellen({"an": True, "kanal": "kauf"})
+        self.assertEqual(self.da(), self.A)
+
+    def test_abweichender_eigener_zugang_bleibt(self):
+        ordner, self.ordner = self.ordner, ""
+        melden.einstellen(self.B)
+        self.ordner = ordner
+        ntfy.zugang_schreiben(ordner, "http://ntfy.example", "tk_a")
+        melden.beim_start()
+        self.assertEqual((self.gilt(), self.da(), melden.zeigen()["eigen"]), (self.B, self.A, True))
+        melden.einstellen({"server": self.B["server"], "eigen": False})          # Haken weg: ab jetzt gilt der gemeinsame
+        self.assertEqual((self.gilt(), self.da()), (self.A, self.A))
+        melden.einstellen({**self.B, "eigen": True})
+        self.assertEqual((self.gilt(), self.da()), (self.B, self.A))
+
+    def test_token_nicht_mit_fremder_adresse_abgreifen(self):
+        melden.einstellen(self.A)
+        for body in ({"server": "http://fremd.example"}, {"server": "http://fremd.example", "eigen": True}, {"server": ""}):
+            with self.assertRaises(ValueError):
+                melden.einstellen(body)
+        self.assertEqual(self.da(), self.A)
+        melden.einstellen(self.B)
+        self.assertEqual(self.da(), self.B)
+
+    def test_beschaedigt_oder_nicht_beschreibbar(self):
+        melden.einstellen(self.A)
+        for text in ("{kaputt", "[]", '{"server": 5}', '{"server": "http://x.example", "token": "falsch"}'):
+            with open(os.path.join(self.ordner, "ntfy.json"), "w", encoding="utf-8") as f:
+                f.write(text)
+            self.assertEqual(self.gilt(), self.A, text)                          # die eigene Kopie
+        melden.beim_start()
+        self.assertEqual(self.da(), self.A)
+        with unittest.mock.patch.object(os, "replace", side_effect=OSError(28, "voll")), self.assertRaisesRegex(ValueError, "nicht beschreibbar"):
+            melden.einstellen(self.B)
+        self.assertEqual((self.gilt(), os.listdir(self.ordner)), (self.A, ["ntfy.json"]))
+
+
 class MeldenTest(unittest.TestCase):
     TAG = datetime.datetime(2026, 12, 28, 12)
 

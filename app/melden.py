@@ -10,14 +10,17 @@
 - Wochenübersicht: samstags ab 9 Uhr, nur wenn seit der letzten etwas dazugekommen ist. Neues im Eingang zählt erst nach EINGANG_TAGE.
 - Störungen (`betrieb.stoerungen`): jede einmal, bis sie behoben ist und wiederkommt.
 - Was nicht ankommt, gilt nicht als gemeldet und geht in der nächsten Runde wieder hinaus.
+- Adresse und Token von ntfy gelten für alle Tools, wenn der Ordner der gemeinsamen Geräteliste eingehängt ist (`ntfy.zugang_lesen`). Die eigenen
+  Werte sind dann nur die Kopie für den Fall, dass der Ordner fehlt. Mit „eigen“ nimmt die Kaufzentrale nur ihre eigenen.
 - Gäste bekommen keine Nachrichten; alles hier liest nur die Datei des Betreibers."""
 import datetime
 import json
 import statistics
+import sys
 import threading
 import traceback
 
-from . import betrieb, db, geld, ntfy, sources, vorhaben
+from . import betrieb, db, geld, geraeteliste, ntfy, sources, vorhaben
 
 RUNDE = 1800                          # Sekunden zwischen zwei Runden; so sammeln sich Treffer in einer Nachricht
 NACHT = (22, 8)                       # Uhrzeiten, dazwischen bleibt es still
@@ -40,14 +43,42 @@ def _lesen():
         con.close()
     if "stoerung" in w:                                 # bis 0.7.1 ein Haken für alle Störungen: Er gilt weiter, bis die neuen gespeichert sind
         w = {**dict.fromkeys(STOERUNGEN, w["stoerung"]), **w}
-    return {**{k: w[k] == "1" if k in w else v for k, v in SCHALTER.items()}, **{k: w.get(k, "") for k in ("server", "kanal", "token", "adresse", "samstag")},
+    out = {**{k: w[k] == "1" if k in w else v for k, v in SCHALTER.items()}, **{k: w.get(k, "") for k in ("server", "kanal", "token", "adresse", "samstag")},
             **{k: set(json.loads(w.get(k) or "[]")) for k in ("wartet", "offen")},
-            "letzte": json.loads(w["letzte"]) if w.get("letzte") else None}
+            "letzte": json.loads(w["letzte"]) if w.get("letzte") else None, "eigen": w.get("eigen") == "1", "entschieden": "eigen" in w}
+    if not out["eigen"] and geraeteliste.ordner():
+        out.update(ntfy.zugang_lesen(geraeteliste.ordner()) or {})
+    return out
 
 
 def _merken(werte):
     vorhaben._write(lambda con: con.executemany("INSERT OR REPLACE INTO einstellung (schluessel, wert) VALUES (?, ?)",
                                                [("melde_" + k, v) for k, v in werte.items()]))
+
+
+def beim_start():
+    """Den Zugang zu ntfy mit dem gemeinsamen Ordner abgleichen. Beim ersten Mal: Fehlt er dort, kommt der eigene hinein; steht dort schon ein
+    anderer, bleibt es beim eigenen, damit keine funktionierende Einrichtung umspringt."""
+    ordner = geraeteliste.ordner()
+    s = _lesen()
+    if not ordner or s["eigen"]:
+        return
+    con = db.connect()
+    try:
+        eigen = {k: (con.execute("SELECT wert FROM einstellung WHERE schluessel = ?", ("melde_" + k,)).fetchone() or [""])[0] for k in ("server", "token")}
+    finally:
+        con.close()
+    da = ntfy.zugang_lesen(ordner)
+    if da and eigen["server"] and eigen != da and not s["entschieden"]:
+        return _merken({"eigen": "1"})
+    if da:
+        return _merken({"eigen": "0", **da})
+    if eigen["server"]:
+        try:
+            ntfy.zugang_schreiben(ordner, eigen["server"], eigen["token"])
+            _merken({"eigen": "0"})
+        except (OSError, ValueError) as e:
+            print(f"Zugang zu ntfy nicht in den gemeinsamen Ordner geschrieben ({e})", file=sys.stderr, flush=True)
 
 
 def _samstag(jetzt):
@@ -58,12 +89,21 @@ def _samstag(jetzt):
 def zeigen():
     """Für die Einstellungen; das Token verlässt den Server nicht mehr."""
     s = _lesen()
-    return {**{k: s[k] for k in (*SCHALTER, "server", "kanal", "adresse", "letzte")}, "token": bool(s["token"])}
+    return {**{k: s[k] for k in (*SCHALTER, "server", "kanal", "adresse", "letzte", "eigen")}, "token": bool(s["token"]), "gemeinsam": bool(geraeteliste.ordner())}
 
 
 def einstellen(body):
-    """Schalter (SCHALTER), server, kanal, token (leer: bleibt), token_weg, adresse (der Kaufzentrale, zum Antippen)."""
-    alt, neu = _lesen(), {}
+    """Schalter (SCHALTER), server, kanal, token (leer: bleibt), token_weg, adresse (der Kaufzentrale, zum Antippen),
+    eigen (Adresse und Token nicht mit den anderen Tools teilen)."""
+    alt, neu, ordner = _lesen(), {}, geraeteliste.ordner()
+    eigen = body.get("eigen", alt["eigen"])
+    if not isinstance(eigen, bool):
+        raise ValueError("eigen: ja oder nein")
+    da = ntfy.zugang_lesen(ordner) if ordner and not eigen else None
+    if da and alt["eigen"]:                             # zurück zum gemeinsamen Zugang: Was im Formular steht, war der eigene
+        body = {k: v for k, v in body.items() if k not in ("server", "token", "token_weg")}
+        alt.update(da)
+        neu.update(da)
     for k in SCHALTER:
         if k in body:
             if not isinstance(body[k], bool):
@@ -76,11 +116,24 @@ def einstellen(body):
         neu["token"] = ntfy.token(body["token"])
     elif body.get("token_weg") is True:
         neu["token"] = ""
+    elif alt["token"] and neu.get("server") and neu["server"] != alt["server"]:
+        # Sonst ließe sich das gespeicherte Token mit einer fremden Adresse abgreifen
+        raise ValueError("Neue Adresse von ntfy: bitte auch das Token neu eintragen")
+    if da and not neu.get("server", da["server"]):
+        raise ValueError("Die Adresse gilt für alle Tools. Zum Abschalten hier den Haken „Benachrichtigungen einschalten“ entfernen")
     an = neu.get("an", "1" if alt["an"] else "0") == "1"
     if an and not all(neu.get(k, alt[k]) for k in ("server", "kanal")):
         raise ValueError("Zum Einschalten fehlen Server oder Kanal")
     if an and not alt["an"]:
         neu["samstag"] = _samstag(datetime.datetime.now())        # die erste Wochenübersicht kommt am nächsten Samstag, nicht sofort
+    if ordner:
+        soll = {k: neu.get(k, alt[k]) for k in ("server", "token")}
+        if not eigen and soll["server"] and soll != da:
+            try:
+                ntfy.zugang_schreiben(ordner, soll["server"], soll["token"])
+            except OSError as e:
+                raise ValueError(f"Der gemeinsame Ordner ist nicht beschreibbar ({e.strerror})") from None
+        neu.update(soll, eigen="1" if eigen else "0")
     _merken(neu)
     return zeigen()
 

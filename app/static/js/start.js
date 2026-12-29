@@ -214,6 +214,7 @@ document.addEventListener("click", async (e) => {
     try { await api("/api/quelle", {host: b.dataset.host, aus: b.dataset.v === "1"}); einstellungenZeichnen(); } catch (err) { fehler("Quelle")(err); }
   }
   else if (act === "tokenweg") {
+    if (b.dataset.alle && !confirm("Das Token löschen? Es gilt für alle Tools mit gemeinsamer Geräteliste.")) return;
     try { await api("/api/melden/einstellen", {token_weg: true}); hinweis("Token gelöscht"); einstellungenZeichnen(); } catch (err) { fehler("Token")(err); }
   }
   else if (act === "protokoll") { protokollKopieren(); }
