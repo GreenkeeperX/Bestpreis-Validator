@@ -334,7 +334,7 @@ def wiederherstellen(name):
             jetzt, neu = connect(), connect(tmp)
             try:
                 neu.execute("BEGIN")
-                for tabelle, wo in (("einstellung", "WHERE schluessel IN ('passwort', 'gast_modus', 'gast_plaetze') OR schluessel LIKE 'melde\\_%' ESCAPE '\\'"), ("sitzung", ""), ("quelle", ""),
+                for tabelle, wo in (("einstellung", "WHERE schluessel IN ('passwort', 'gast_modus', 'gast_plaetze', 'geraeteliste') OR schluessel LIKE 'melde\\_%' ESCAPE '\\'"), ("sitzung", ""), ("quelle", ""),
                                      ("probe", ""), ("konto", ""), ("konto_geraet", "")):
                     neu.execute(f"DELETE FROM {tabelle} {wo}")
                     for r in jetzt.execute(f"SELECT * FROM {tabelle} {wo}").fetchall():

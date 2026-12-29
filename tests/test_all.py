@@ -9,6 +9,7 @@ import shutil
 import tempfile
 import threading
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 import zipfile
@@ -16,7 +17,8 @@ import zipfile
 _TMP = tempfile.mkdtemp(prefix="kaufzentrale-test-")
 os.environ["DATA_DIR"] = _TMP
 
-from app import abruf, anmeldung, betrieb, db, geld, importe, konten, lesen, links, melden, ntfy, server, vorhaben  # noqa: E402
+from app import abruf, anmeldung, betrieb, db, geld, geraeteliste, importe, konten, lesen, links, melden, ntfy, server, vorhaben, zugang  # noqa: E402
+from tests.gemeinsame_geraete import GemeinsameGeraete, Tool  # noqa: E402,F401 (der Baustein bringt seine Tests mit)
 
 
 def tearDownModule():
@@ -352,7 +354,8 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.req("/", cookie=False)[0], 200)
         self.assertEqual(self.req("/healthz", cookie=False)[0], 200)
         st = json.loads(self.req("/api/anmeldung", cookie=False)[1])
-        self.assertEqual(st, {"aktiv": True, "eingerichtet": True, "angemeldet": False, "gast": True, "probe": False, "konto": None, "frei": True})
+        self.assertEqual(st, {"aktiv": True, "eingerichtet": True, "angemeldet": False, "gast": True, "probe": False, "konto": None, "frei": True,
+                              "liste": False, "geraeteliste": False})
 
     def test_anmelden_ueber_http(self):
         code, _, h = self.req("/api/anmeldung", {"passwort": "falsch"}, cookie=False)
@@ -1921,6 +1924,190 @@ class BetriebTest(unittest.TestCase):
         v = betrieb.status()
         self.assertGreater(v["datenbank"], 0)
         self.assertEqual((v["vorhaben"], v["ruhen"]), (0, 0))
+
+
+@unittest.skipUnless(zugang.fcntl, "braucht fcntl (Linux, macOS)")
+class GeraetelisteTest(KontenTest):
+    """Gemeinsame Geräteliste: Ein in einem anderen Tool freigeschaltetes Gerät ist hier angemeldet, sonst ändert sich nichts.
+
+    Erbt von KontenTest: Alles, was für Gäste gilt, gilt mit eingehängter Liste genauso."""
+    PC = "http://pokedex.home.arpa"
+
+    def setUp(self):
+        super().setUp()
+        self.ordner = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.ordner, True)
+        self.dex = Tool("Pokédex", "pokedex_geraet", self.ordner)
+        self.addCleanup(shutil.rmtree, self.dex.dir, True)
+        self.glas = {}
+        self.dex.ruf(self.glas, self.PC, "einschalten", code=self.dex.code, name="PC")
+        self.dex.ruf(self.glas, self.PC, "hier")
+        self.start()
+
+    def tearDown(self):
+        zugang._gem.update(ordner="", fehler="", kopie=None)
+        for n in os.listdir(_TMP):
+            if n.startswith("zugang.json"):
+                os.remove(os.path.join(_TMP, n))
+        super().tearDown()
+
+    def start(self, ordner=None):
+        with unittest.mock.patch.dict(os.environ, {"GERAETE_DIR": self.ordner if ordner is None else ordner}), unittest.mock.patch("sys.stdout"), unittest.mock.patch("sys.stderr"):
+            geraeteliste.beim_start()
+
+    def liste(self):
+        with open(os.path.join(self.ordner, "geraete.json"), encoding="utf-8") as f:
+            return json.load(f)
+
+    # Der Testserver steht auf 127.0.0.1; für den Baustein ist er unter einem Namen im Heimnetz erreichbar
+    HOST = "kauf.home.arpa"
+
+    def zg(self, aktion, cookie="", **rumpf):
+        return self.req("/api/zugang", {"aktion": aktion, "adresse": f"http://{self.HOST}", **rumpf}, cookie, Host=self.HOST)
+
+    def angemeldet(self, cookie):
+        return self.ok("/api/anmeldung", cookie=cookie)["angemeldet"]
+
+    def geraet(self):
+        """Der Weg im Browser: hier Gast, im Pokédex bestätigen, zurück mit der Karte. Gibt den Cookie dieses Browsers hier zurück."""
+        code, out, _ = self.zg("bitte")
+        self.assertEqual((code, out["ueber"]), (200, [{"app": "Pokédex", "url": self.PC}]))
+        self.assertEqual(self.dex.ruf(self.glas, self.PC, "wer_bittet", bitte=out["bitte"]), {"app": "Kaufzentrale", "url": f"http://{self.HOST}"})
+        r = self.dex.ruf(self.glas, self.PC, "reihe", bitte=out["bitte"])
+        code, out, h = self.zg("anmelden", karte=r["karte"])
+        self.assertEqual((code, out), (200, {"weiter": "", "fertig": True}))
+        self.assertIn("HttpOnly", h["Set-Cookie"])
+        return h["Set-Cookie"].split(";")[0]
+
+    def test_im_anderen_tool_freigeschaltet_ist_hier_angemeldet(self):
+        vorhaben.speichern({"titel": "Meins"})
+        c = self.geraet()
+        self.assertEqual(self.titel(c), ["Meins"])
+        st = self.ok("/api/anmeldung", cookie=c)
+        self.assertEqual((st["angemeldet"], st["liste"], st["gast"]), (True, True, False))
+        z = self.ok("/api/zugang", cookie=c)
+        self.assertEqual([g["name"] for g in z["geraete"]], ["PC"])
+        self.assertIn({"app": "Kaufzentrale", "url": f"http://{self.HOST}", "da": True}, z["adressen"])
+        self.ok("/api/konten/einstellen", {"plaetze": 5}, c)                     # auch die Wege des Betreibers
+        self.ok("/api/anmeldung/aendern", {"alt": "testpasswort", "neu": "neuespasswort"}, c)
+        self.ok("/api/anmeldung/abmelden", {"alle": True}, c)
+        self.assertFalse(self.angemeldet(self.chef))
+        self.assertTrue(self.angemeldet(c))
+        # im Pokédex entfernt: hier wieder Gast
+        self.dex.ruf(self.glas, self.PC, "entfernen", id=z["geraet"])
+        self.assertFalse(self.angemeldet(c))
+
+    def test_gast_kommt_so_nicht_hinein(self):
+        for aktion in ("hier", "reihe", "wer_bittet", "wach", "entfernen"):
+            self.assertEqual(self.zg(aktion, id=self.liste()["geraete"][0]["id"])[0], 400, aktion)
+        code = self.dex.ruf(self.glas, self.PC, "code")["code"]
+        for aktion in ("einschalten", "freischalten", "code", "ausschalten", "ansicht"):       # gibt es hier nicht, auch nicht mit Code
+            self.assertEqual(self.zg(aktion, code=code, an=True)[0], 400, aktion)
+        self.assertEqual(self.zg("anmelden", karte="x")[0], 400)
+        self.assertEqual(self.req("/api/zugang", {"aktion": "bitte", "adresse": f"http://{self.HOST}"}, Host=self.HOST, Origin="http://fremd.example")[0], 403)
+        out = self.ok("/api/zugang")
+        self.assertFalse({"geraete", "adressen", "tools"} & set(out))
+        self.assertFalse(out["admin"])
+        self.assertEqual(self.req("/api/geraeteliste", {"an": False})[0], 401)
+
+    def test_gast_modus_aus_laesst_niemanden_hinein(self):
+        """Im Baustein heißt „aus“: jeder darf alles. Hier heißt es: nur noch mit Anmeldung."""
+        c = self.geraet()
+        self.ok("/api/konten/einstellen", {"an": False}, self.chef)
+        self.assertFalse(self.liste()["tools"]["Kaufzentrale"])
+        self.assertTrue(self.liste()["tools"]["Pokédex"])
+        st = self.ok("/api/anmeldung")
+        self.assertEqual((st["angemeldet"], st["gast"]), (False, False))
+        self.assertEqual(self.req("/api/stand")[0], 401)
+        self.assertFalse(self.ok("/api/zugang")["admin"])
+        self.assertTrue(self.angemeldet(c))
+        self.dex.ruf(self.glas, self.PC, "ausschalten")                          # auch wenn er überall aus ist
+        self.assertFalse(self.angemeldet(""))
+
+    def test_gast_modus_schalten_beide_seiten(self):
+        self.assertTrue(self.liste()["tools"]["Kaufzentrale"])
+        self.dex.ruf(self.glas, self.PC, "ausschalten", app="Kaufzentrale")
+        self.assertFalse(self.ok("/api/anmeldung")["gast"])
+        self.assertFalse(konten.an())
+        self.start()                                                             # der Neustart ändert nichts
+        self.assertFalse(self.liste()["tools"]["Kaufzentrale"])
+        self.dex.ruf(self.glas, self.PC, "einschalten", app="Kaufzentrale")
+        self.assertTrue(self.ok("/api/anmeldung")["gast"])
+
+    def test_verbinden_schaltet_anderswo_nichts_ein(self):
+        d = self.liste()
+        d.update(an=False, tools={"VR-Navigator": None, "Pokédex": False})
+        with open(os.path.join(self.ordner, "geraete.json"), "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        self.start()
+        self.assertEqual(self.liste()["tools"], {"VR-Navigator": None, "Pokédex": False, "Kaufzentrale": True})
+        self.ok("/api/konten/einstellen", {"an": False}, self.chef)
+        self.ok("/api/konten/einstellen", {"an": True}, self.chef)
+        self.assertEqual(self.liste()["tools"], {"VR-Navigator": None, "Pokédex": False, "Kaufzentrale": True})
+
+    def test_ohne_passwort_zaehlt_die_liste_nicht(self):
+        c = self.geraet()
+        with unittest.mock.patch.dict(os.environ, {"ANMELDUNG_ZURUECKSETZEN": "1"}), unittest.mock.patch("builtins.print"):
+            anmeldung.zuruecksetzen_beim_start()
+        st = self.ok("/api/anmeldung", cookie=c)
+        self.assertEqual((st["eingerichtet"], st["angemeldet"]), (False, False))
+        self.assertEqual(self.req("/api/stand", cookie=c)[0], 401)
+
+    def test_abschalten_und_weggefallener_ordner(self):
+        c = self.geraet()
+        self.ok("/api/geraeteliste", {"an": False}, c)
+        self.assertFalse(self.angemeldet(c))
+        self.assertTrue(self.angemeldet(self.chef))
+        self.assertFalse(self.ok("/api/anmeldung")["geraeteliste"])
+        self.assertTrue(self.geraet())                                           # die Reihe der anderen Tools läuft trotzdem durch
+        self.ok("/api/geraeteliste", {"an": True}, self.chef)
+        c = self.geraet()
+        self.assertTrue(self.angemeldet(c))
+        self.start("")                                                           # Volume fehlt nach einem Neustart: Die Kopie zählt nicht
+        self.assertFalse(self.angemeldet(c))
+        self.assertEqual(self.ok("/api/zugang", cookie=c), {"app": "Kaufzentrale", "da": False, "admin": False})
+        self.assertEqual(self.zg("bitte")[0], 400)
+        self.start()
+        self.assertTrue(self.angemeldet(c))
+        shutil.rmtree(self.ordner)                                               # im Betrieb verschwunden
+        with unittest.mock.patch("sys.stderr"):
+            self.assertFalse(self.angemeldet(c))
+            self.assertTrue(self.angemeldet(self.chef))
+
+    def test_beschaedigte_liste(self):
+        c = self.geraet()
+        konten.einstellen({"an": False})
+        geraeteliste.beim_start()
+        self.start()
+        with open(os.path.join(self.ordner, "geraete.json"), "w", encoding="utf-8") as f:
+            f.write("{kaputt")
+        with unittest.mock.patch("sys.stderr"):
+            self.assertFalse(self.angemeldet(c))
+        self.assertTrue(self.angemeldet(self.chef))
+        self.assertFalse(konten.an())                                            # der Gast-Modus geht davon nicht an
+
+    def test_gast_ansicht_am_freigeschalteten_geraet(self):
+        c = self.geraet()
+        _, _, h = self.req("/api/ansicht", {"an": True}, c)
+        beide = f"{c}; {h['Set-Cookie'].split(';')[0]}"
+        st = self.ok("/api/anmeldung", cookie=beide)
+        self.assertEqual((st["angemeldet"], st["probe"]), (False, True))
+        self.assertNotIn("geraete", self.ok("/api/zugang", cookie=beide))
+        self.assertEqual(self.zg("hier", beide)[0], 400)
+
+    def test_seite_anmelden(self):
+        code, raw, h = self.req("/anmelden", roh=True)
+        self.assertEqual((code, raw), (200, zugang.SEITE))
+        self.assertIn("connect-src 'self' http: https:;", h["Content-Security-Policy"])
+        self.assertNotIn("connect-src", self.req("/", roh=True)[2]["Content-Security-Policy"])
+        self.assertNotIn("connect", h)
+
+    def test_wiederherstellen_laesst_die_wahl(self):
+        vorhaben.speichern({"titel": "A"})
+        name = os.path.basename(db.backup("x"))
+        self.ok("/api/geraeteliste", {"an": False}, self.chef)
+        self.ok("/api/sicherung/wiederherstellen", {"name": name}, self.chef)
+        self.assertFalse(geraeteliste.an())
 
 
 if __name__ == "__main__":

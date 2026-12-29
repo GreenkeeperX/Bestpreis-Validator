@@ -16,7 +16,7 @@ function willkommenZeichnen(st, code = "") {
         <p class="hint">Das Konto öffnet sich in diesem Browser von selbst wieder, ohne Passwort. Weitere Geräte holst du später mit einem Code dazu.</p>`
       : `<p class="banner">Gerade sind alle Plätze für Konten belegt. Wer diese Kaufzentrale betreibt, kann Platz schaffen.</p>`}</div>`;
   $("#main").innerHTML = (code ? rest + neu : neu + rest)
-    + `<p class="hint mitte">${st.konto ? `<button class="link" data-act="neustart">Zurück zu „${esc(st.konto.name)}“</button>` : `<a href="#anmelden">Als Betreiber anmelden</a>`}</p>`;
+    + `<p class="hint mitte">${st.konto ? `<button class="link" data-act="neustart">Zurück zu „${esc(st.konto.name)}“</button>` : `<a href="#anmelden">Als Betreiber anmelden</a>`}</p>` + (st.konto ? "" : ausAnderemTool(st).replace("hint", "hint mitte"));
   const f = $("#main input");
   if (f && !st.konto) f.focus();
 }
@@ -63,7 +63,7 @@ function gastKarte(g) {
       <button class="x" data-act="kontovw" data-v="loeschen" data-id="${z.id}" data-name="${esc(z.name)}" data-tip="Konto löschen" aria-label="Löschen">×</button></td></tr>`).join("");
   const weg = g.geloescht.map((z) => `<li>${esc(z.name)} <span class="muted">gelöscht am ${esc(day(z.geloescht))}</span> <button class="small" data-act="kontovw" data-v="zurueckholen" data-id="${z.id}" data-name="${esc(z.name)}">Zurückholen</button></li>`).join("");
   return karte("gast", "Gast-Modus", `${g.an ? marke("ok", "an") : marke("still", "aus")} ${g.konten.length ? `${g.konten.length} ${g.konten.length === 1 ? "Konto" : "Konten"}` : ""}`, `
-    <p>${g.an ? "Wer die Seite ohne dein Passwort öffnet, sieht nichts von dir und kann eine eigene, leere Kaufzentrale führen." : "Ohne dein Passwort zeigt die Seite nur die Anmeldung. Vorhandene Konten ruhen, ihre Daten bleiben."}</p>
+    <p>${g.an ? "Wer die Seite ohne Anmeldung öffnet, sieht nichts von dir und kann eine eigene, leere Kaufzentrale führen." : "Ohne Anmeldung zeigt die Seite nur die Anmeldung. Vorhandene Konten ruhen, ihre Daten bleiben."}</p>
     <div class="row"><button data-act="gastan" data-v="${g.an ? "" : "1"}"${g.an ? "" : ` class="primary"`}>Gast-Modus ${g.an ? "ausschalten" : "einschalten"}</button>
       <label class="hint">höchstens <select data-plaetze aria-label="Plätze für Konten">${[...new Set([0, 3, 5, 10, 20, 50, g.plaetze])].sort((a, b) => a - b).map((n) => `<option value="${n}"${n === g.plaetze ? " selected" : ""}>${n}</option>`).join("")}</select> Konten</label></div>
     ${rows ? `<div class="scroll"><table class="schmal"><thead><tr><th>Konto</th><th class="r">Vorhaben</th><th class="r hide-s">Zuletzt</th><th class="r hide-s">Geräte</th><th class="r hide-s">Größe</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
