@@ -136,22 +136,29 @@ Tests:
 
 ### Anmeldung, Adresse und Zugriff
 
-Beim ersten Aufruf legst du ein Passwort fest (mindestens 8 Zeichen). Jeder Browser bleibt danach 30 Tage nach der
-letzten Nutzung angemeldet. Unter *Einstellungen* lässt sich das Passwort ändern; dabei werden alle anderen Geräte
-abgemeldet. Nach 5 Fehlversuchen von einer Adresse wartet die Anmeldung erst eine Minute, dann jeweils doppelt so lang.
+Ein Passwort ist nicht nötig. Wer ein **freigeschaltetes Gerät** benutzt, ist der Betreiber, alle anderen sind Gäste.
 
-Das Passwort liegt nur als scrypt-Hash in der Datenbank. Ohne HTTPS geht es im Heimnetz unverschlüsselt über die
-Leitung. HTTPS liefert ein Reverse-Proxy davor; hinter ihm (Kopf `X-Forwarded-Proto: https`) setzt die Kaufzentrale
-das Cookie nur noch für HTTPS.
+- **Erstes Gerät:** Im Protokoll des Containers steht eine Zeile „Startcode …“. Den Code gibst du auf der Seite ein. Er gilt einmal und ist nach
+  jedem Neustart neu. Ohne ihn kommt niemand hinein, auch nicht der erste Besucher. Mit der [gemeinsamen Geräteliste](#ein-gerät-alle-tools) brauchst
+  du ihn nicht: Dann bestätigst du das Gerät in einem anderen Tool.
+- **Weitere Geräte:** *Einstellungen → Anmeldung → Weiteres Gerät freischalten* zeigt einen QR-Code und einen Code (zehn Minuten, einmal).
+- **Gerät verloren:** dort *Entfernen*. Ist gar keines mehr freigeschaltet, den Container neu starten und den neuen Startcode nehmen.
+- Freigeschaltet ist der Browser, nicht das ganze Gerät. Jeder Besuch verlängert um ein Jahr.
+
+**Passwort, freiwillig:** An derselben Stelle lässt sich eines festlegen (mindestens 8 Zeichen), etwa um dich an einem fremden Gerät kurz anzumelden.
+Damit bleibt ein Browser 30 Tage nach der letzten Nutzung angemeldet. Nach 5 Fehlversuchen von einer Adresse wartet die Anmeldung erst eine Minute,
+dann jeweils doppelt so lang. Gespeichert ist nur ein scrypt-Hash. Entfernen geht an jedem freigeschalteten Gerät.
+
+Ohne HTTPS gehen Kennungen und Passwort im Heimnetz unverschlüsselt über die Leitung. HTTPS liefert ein Reverse-Proxy davor.
 
 ### Gast-Modus und Konten
 
-Wer die Seite ohne Passwort öffnet, ist Gast und sieht nichts von deinen Vorhaben, Preisen und Einstellungen. Ein Gast kann
+Wer die Seite an einem nicht freigeschalteten Gerät öffnet, ist Gast und sieht nichts von deinen Vorhaben, Preisen und Einstellungen. Ein Gast kann
 ein **eigenes Konto** anfangen: eine leere, eigene Kaufzentrale mit eigenen Einstellungen, eigener Sicherung und eigenem Export.
 Das Konto hängt am Browser (ein Jahr nach dem letzten Besuch), nicht an einem Passwort. Weitere Geräte kommen mit einem Code
 dazu, zum Abtippen oder als QR-Code; er gilt einmal und 24 Stunden.
 
-- Der Gast-Modus ist nach dem Festlegen des Passworts **an**. Unter *Einstellungen → Gast-Modus* lässt er sich ausschalten;
+- Der Gast-Modus ist **an**, sobald das erste Gerät freigeschaltet ist. Unter *Einstellungen → Gast-Modus* lässt er sich ausschalten;
   vorhandene Konten ruhen dann, ihre Daten bleiben.
 - Dort stehen auch die Konten mit Name, Zahl der Vorhaben, letztem Besuch und Größe, ohne Inhalt. Du kannst sie umbenennen,
   einen Code für ein weiteres Gerät holen, löschen (14 Tage lang zurückholbar), selbst anlegen und die Zahl der Plätze
@@ -168,7 +175,7 @@ Mit `ANMELDUNG=aus` gibt es keinen Gast-Modus: Dann sieht und ändert jeder alle
 Die Regeln dazu und die Unterschiede zwischen den Tools stehen in [docs/zugang.md](docs/zugang.md).
 
 Freiwillig: Die Kaufzentrale kann die gemeinsame Geräteliste von Pokédex, eShopKompass und VR-Navigator mitbenutzen. Ein dort
-freigeschaltetes Gerät ist hier dann ohne Passwort als Betreiber angemeldet. Hänge die Liste also nur ein, wenn dort nur deine eigenen Geräte stehen.
+freigeschaltetes Gerät ist es dann auch hier. Hänge die Liste also nur ein, wenn dort nur deine eigenen Geräte stehen.
 
 1. Das Volume `geraete` gibt es schon, wenn die anderen Tools es nutzen. Sonst einmal anlegen (Portainer: Volumes, Add volume).
 2. Im Stack zwei Stellen ergänzen:
@@ -184,16 +191,15 @@ volumes:
     external: true
 ```
 
-3. Beim ersten Aufruf das Passwort festlegen. Vorher zählt die Liste nicht.
-4. Unter derselben IP-Adresse wie ein anderes Tool bist du danach gleich angemeldet. Unter einem eigenen Namen klickst du einmal auf „In einem
-   anderen Tool schon freigeschaltet“ und bestätigst dort.
+3. Unter derselben IP-Adresse wie ein anderes Tool bist du gleich angemeldet. Unter einem eigenen Namen klickst du einmal auf „Dieses Gerät
+   freischalten“, dann auf „In einem anderen Tool schon freigeschaltet“ und bestätigst dort.
 
-- Neue Geräte schaltest du in einem der anderen Tools frei. Unter *Einstellungen → Anmeldung* stehen alle Geräte der Liste; *Entfernen* gilt überall.
-- Das Passwort gilt weiter, etwa für ein Gerät, das nicht in der Liste steht. Ein neues Passwort und „Alle Geräte abmelden“ betreffen nur
-  Anmeldungen mit Passwort, nicht die Liste.
-- Dort lässt sich die Liste für die Kaufzentrale auch abschalten. Fehlt der Ordner oder ist die Liste beschädigt, gilt nur das Passwort.
+- Freischalten und Entfernen gilt überall, egal in welchem Tool.
+- Fehlt der Ordner nach einem Neustart, gilt die letzte Kopie der Liste. Ist die Liste beschädigt, ist gesperrt, bis du ein Gerät mit dem Startcode
+  freischaltest.
 - Der Gast-Modus der Kaufzentrale lässt sich auch in den anderen Tools schalten. Der Hinweis dort, jedes Gerät dürfe danach alles ändern, trifft
   hier nicht zu: „Aus“ heißt, dass ohne Anmeldung niemand etwas sieht.
+- Wer ein Passwort festgelegt hat, kann die Geräte für die Kaufzentrale abschalten und nur noch das Passwort zulassen.
 
 ### HTTPS mit Nginx Proxy Manager
 
@@ -240,8 +246,8 @@ die Adresse aus `X-Forwarded-For`, und zwar nur, wenn die Anfrage wirklich von d
         return 301 https://$host$request_uri;
     }
 
-Passwort vergessen: Container stoppen, `ANMELDUNG_ZURUECKSETZEN=1` setzen, starten, neues Passwort festlegen und die
-Variable wieder entfernen. Die Daten bleiben erhalten. Wer die Anmeldung schon im Reverse-Proxy regelt, kann die
+Passwort vergessen: an einem freigeschalteten Gerät entfernen und neu festlegen. Gibt es keines, eines mit dem Startcode freischalten; sind Geräte
+abgeschaltet, vorher einmal mit `ANMELDUNG_ZURUECKSETZEN=1` starten, das löscht das Passwort. Die Daten bleiben erhalten. Wer die Anmeldung schon im Reverse-Proxy regelt, kann die
 eigene mit `ANMELDUNG=aus` abschalten.
 
 Die Kaufzentrale gehört ins Heimnetz (von unterwegs per VPN) und nicht offen ins Internet. Gegen DNS-Rebinding
@@ -274,7 +280,7 @@ Eine Sicherung im selben Volume schützt nicht vor dem Verlust des Servers: ab u
 
 - `app/server.py`: Webserver und JSON-Schnittstelle (nur Standardbibliothek)
 - `app/konten.py`: Gast-Modus und Konten der Gäste
-- `app/geraeteliste.py`: gemeinsame Geräteliste; `app/zugang.py` und `app/anmelden.html` sind der Baustein der Schwesterprojekte, unverändert,
+- `app/geraeteliste.py`: freigeschaltete Geräte; `app/zugang.py` und `app/anmelden.html` sind der Baustein der Schwesterprojekte, unverändert,
   `app/store.py` liest und schreibt seine Dateien
 - `app/betrieb.py`: Statuskarte der Einstellungen
 - `app/melden.py`: was gemeldet wird; `app/ntfy.py`: der Versand, unabhängig von der Kaufzentrale

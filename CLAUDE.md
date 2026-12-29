@@ -32,10 +32,10 @@ Feste Regeln (wie im eShopKompass, VR-Navigator und Pokédex):
 ## Aufbau
 
 - `app/server.py`: Webserver, JSON-Schnittstelle, Host- und Origin-Prüfung, Sperre ohne Sitzung, Export
-- `app/anmeldung.py`: Passwort (scrypt), Sitzungen, Sperre nach Fehlversuchen
+- `app/anmeldung.py`: freiwilliges Passwort (scrypt), Sitzungen, Sperre nach Fehlversuchen
 - `app/konten.py`: Gast-Modus und Konten; jedes Konto hat eine eigene Datei, `db.konto` wählt sie je Anfrage. Ein neuer Weg unter
   `/api/` gehört in genau eine Klasse in `server.py` (`KONTO_*` oder `BETREIBER_*`)
-- `app/geraeteliste.py`: gemeinsame Geräteliste mit den Schwesterprojekten. `app/zugang.py` und `app/anmelden.html` sind deren Baustein und
+- `app/geraeteliste.py`: freigeschaltete Geräte, auf Wunsch gemeinsam mit den Schwesterprojekten; wer keines hat, ist nie Betreiber. `app/zugang.py` und `app/anmelden.html` sind deren Baustein und
   bleiben Zeichen für Zeichen gleich; Eigenes gehört nach `geraeteliste.py`. Von dort zählt nur `Wer.geraet`, nie `Wer.admin`.
   Regeln für alle Tools: docs/zugang.md
 - `app/betrieb.py`: Statuskarte und `gesund` für `/healthz`. Regeln für Healthcheck, Port und Stack: docs/betrieb.md; ein neuer Thread im

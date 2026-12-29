@@ -1,13 +1,13 @@
-"""Gemeinsame Geräteliste mit Pokédex, eShopKompass und VR-Navigator: Was dort freigeschaltet ist, gilt hier als angemeldet.
+"""Freigeschaltete Geräte: Wer eines benutzt, ist der Betreiber, alle anderen sind Gäste. Ein Passwort braucht es dafür nicht.
 
-Die Liste selbst führt der Baustein app/zugang.py, der mit anmelden.html in allen Tools gleich ist und hier unverändert liegt. Er ist für Tools
-ohne Passwort gebaut: Bei ausgeschaltetem Gast-Modus darf dort jeder alles. Hier gilt deshalb nur die eine Auskunft, welches Gerät fragt
-(`Wer.geraet`), nie `Wer.admin`.
+Die Liste führt der Baustein app/zugang.py, der mit anmelden.html in allen Schwesterprojekten gleich ist und hier unverändert liegt. Ist der
+Ordner /geraete eingehängt, ist es eine Liste für alle Tools, sonst die eigene im Datenordner. Im Baustein darf bei ausgeschaltetem Gast-Modus
+jeder alles. Hier sieht dann ohne Anmeldung niemand etwas. Deshalb gilt nur die eine Auskunft, welches Gerät fragt (`Wer.geraet`), nie `Wer.admin`.
 
-- Freiwillig: nur, wenn der Ordner /geraete eingehängt ist, und in den Einstellungen abschaltbar. Das Passwort gilt immer daneben.
-- Erst nach dem Festlegen des Passworts. Sonst käme ein Gerät hinein, und das Passwort könnte noch jeder festlegen.
-- Fällt der Ordner weg oder ist die Liste beschädigt, gilt nur das Passwort; eine alte Kopie der Liste zählt nicht.
-- Freischalten geht in den anderen Tools; hier gibt es weder Startcode noch Kurzcode (AKTIONEN).
+- Das erste Gerät schaltet der Startcode aus dem Protokoll des Containers frei, weitere ein Kurzcode oder ein anderes Tool. Ohne Code
+  kommt niemand hinein, auch nicht in eine leere oder beschädigte Liste.
+- Fällt der gemeinsame Ordner nach einem Neustart weg, gilt wie in den anderen Tools die letzte Kopie der Liste weiter.
+- Wer ein Passwort festgelegt hat, kann die Geräte abschalten (Einstellung `geraeteliste`); ohne Passwort gelten sie immer.
 - An und Aus des Gast-Modus zeigen und schalten auch die anderen Tools. Der Wert in der Liste und der eigene folgen einander.
 """
 import sys
@@ -17,8 +17,9 @@ from . import anmeldung, konten, zugang
 NAME = "Kaufzentrale"
 zugang.einrichten(NAME, "kaufzentrale_geraet")
 
-# Was die Seite /anmelden und die Einstellungen brauchen. Einschalten, Freischalten und Codes bleiben den anderen Tools
-AKTIONEN = frozenset("hier bitte anmelden wer_bittet reihe wach entfernen".split())
+# Was die Seite /anmelden und die Einstellungen brauchen. „freischalten“ macht dieses Modul selbst, den Gast-Modus schaltet konten_einstellen
+AKTIONEN = frozenset("hier bitte anmelden wer_bittet reihe wach entfernen code".split())
+NUR_GEMEINSAM = AKTIONEN - {"entfernen", "code"}
 NIEMAND = zugang.Wer(True, False, "", None)
 
 
@@ -32,8 +33,8 @@ def _einstellung(key, sonst):
 
 
 def an():
-    """Meldet die Liste hier an? Vorgabe: ja, denn der Ordner wird bewusst eingehängt."""
-    return da() and _einstellung("geraeteliste", "1")
+    """Gelten freigeschaltete Geräte hier? Ohne Passwort immer, sonst käme niemand mehr hinein."""
+    return _einstellung("geraeteliste", "1") or not anmeldung.hat_passwort()
 
 
 def _merken(key, wert):
@@ -41,7 +42,7 @@ def _merken(key, wert):
 
 
 def beim_start():
-    """Mit dem Ordner verbinden. Ein Fehler dort hält den Dienst nicht auf, dann bleibt es beim Passwort."""
+    """Mit dem Ordner verbinden und den Startcode ausgeben. Ein Fehler im Ordner hält den Dienst nicht auf, dann gilt die eigene Liste."""
     zugang._gem.update(ordner="", fehler="", kopie=None)
     if not anmeldung.aktiv():
         return
@@ -50,8 +51,9 @@ def beim_start():
         if da():
             _gast_modus_eintragen(_einstellung("gast_modus", "1"))
     except OSError as e:
-        zugang._gem.update(ordner="", fehler=f"Die gemeinsame Geräteliste ist nicht lesbar ({e.strerror}). Es gilt nur das Passwort.")
+        zugang._gem.update(ordner="", fehler=f"Die gemeinsame Geräteliste ist nicht lesbar ({e.strerror}). Es gilt die letzte Kopie.")
         print(zugang._gem["fehler"], file=sys.stderr, flush=True)
+    print(f"Startcode {zugang.startcode()} schaltet ein Gerät als Betreiber frei (gilt einmal, bis zum nächsten Start)", flush=True)
 
 
 def _gast_modus_eintragen(wert):
@@ -65,50 +67,65 @@ def _gast_modus_eintragen(wert):
 
 def wer(cookie_kopf):
     """Welches Gerät der Liste fragt? Übernimmt dabei, wenn der Gast-Modus von einem anderen Tool aus geschaltet wurde."""
-    if not da():
-        return NIEMAND
     try:
         w = zugang.wer(cookie_kopf)
-        if w.an != _einstellung("gast_modus", "1") and isinstance(zugang._lesen()["tools"].get(NAME), bool):
+        if da() and w.an != _einstellung("gast_modus", "1") and isinstance(zugang._lesen()["tools"].get(NAME), bool):
             _merken("gast_modus", w.an)
         return w
     except OSError as e:
-        print(f"Gemeinsame Geräteliste nicht lesbar ({e}), es gilt nur das Passwort", file=sys.stderr, flush=True)
+        print(f"Gemeinsame Geräteliste nicht lesbar ({e}): bis zum Neustart gilt kein freigeschaltetes Gerät", file=sys.stderr, flush=True)
         return NIEMAND
 
 
 def gilt(w):
     """Ist dieses Gerät dadurch als Betreiber angemeldet?"""
-    return bool(w.geraet) and an() and anmeldung.eingerichtet()
+    return bool(w.geraet) and an()
 
 
 def sicht(w, betreiber):
     """Für die Seite /anmelden und die Karte „Anmeldung“. Die Geräte sieht nur ein Gerät, das selbst in der Liste steht."""
-    out = {"app": NAME, "da": da()}
-    if da():
-        out.update(zugang.sicht(w), aktiv=an())
-    elif zugang._gem["fehler"] and betreiber:
+    out = {**zugang.sicht(w), "da": da(), "aktiv": an(), "admin": betreiber}
+    out.pop("fehler", None)                             # im Baustein sieht ihn bei ausgeschaltetem Gast-Modus jeder
+    if zugang._gem["fehler"] and betreiber:
         out["fehler"] = zugang._gem["fehler"]
-    return {**out, "admin": betreiber}
+    return out
+
+
+def _freischalten(body, w, adresse, host):
+    """Mit Startcode oder Kurzcode. Nicht über den Baustein: Der schaltete dabei den Gast-Modus ein, auch in anderen Tools."""
+    if w.geraet:
+        return sicht(w, True), None
+    with zugang._sperre():
+        d = zugang._lesen()
+        if len(d["geraete"]) >= zugang.GERAETE_MAX:     # vor dem Prüfen: sonst wäre der Code verbraucht
+            raise ValueError(f"Höchstens {zugang.GERAETE_MAX} Geräte. Bitte zuerst eines entfernen.")
+        zugang.pruefen(body.get("code"), adresse, zugang._nehmen)
+        geraet, kopf = zugang._neu(d, body.get("name"), zugang._host("//" + host.lower()))
+        zugang._speichern(d)
+    return sicht(zugang.Wer(True, True, geraet, None), True), kopf
 
 
 def anfrage(body, w, adresse, host):
     """POST /api/zugang: (Antwort, Set-Cookie oder None). Wer darf, prüft der Baustein; ein Gast erreicht nur mit einer Karte etwas."""
-    if not da():
-        raise ValueError("Hier ist keine gemeinsame Geräteliste eingehängt")
-    if body.get("aktion") not in AKTIONEN:
+    was = body.get("aktion")
+    if was not in AKTIONEN and was != "freischalten":
         raise ValueError("Unbekannte Aktion")
+    if was in NUR_GEMEINSAM and not da():
+        raise ValueError("Hier ist keine gemeinsame Geräteliste eingehängt")
+    if was in ("freischalten", "code") and not an():
+        raise ValueError("Freigeschaltete Geräte sind hier ausgeschaltet, es gilt nur das Passwort.")
     try:
-        antwort, kopf = zugang.anfrage(body, w, adresse, host)
+        return _freischalten(body, w, adresse, host) if was == "freischalten" else zugang.anfrage(body, w, adresse, host)
     except OSError as e:
-        raise ValueError(f"Die gemeinsame Geräteliste ist nicht beschreibbar ({e.strerror})") from None
-    return antwort, kopf
+        raise ValueError(f"Die Geräteliste ist nicht beschreibbar ({e.strerror})") from None
 
 
 def schalten(body):
-    """Betreiber: Liste hier verwenden oder nicht. In den anderen Tools ändert sich nichts."""
+    """Betreiber: Geräte hier gelten lassen oder nur das Passwort. In den anderen Tools ändert sich nichts."""
     if not isinstance(body.get("an"), bool):
         raise ValueError("an: ja oder nein")
+    if not body["an"] and not anmeldung.hat_passwort():
+        raise ValueError("Lege zuerst ein Passwort fest, sonst kommst du nicht mehr hinein")
     _merken("geraeteliste", body["an"])
     return {"ok": True}
 

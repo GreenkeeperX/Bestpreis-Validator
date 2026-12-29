@@ -1,9 +1,12 @@
 """Version und Neuigkeiten. Jede Version bekommt eine neue Nummer und einen Eintrag oben in NEUIGKEITEN."""
 
-VERSION = "0.8.2"
+VERSION = "0.9.0"
 
 # (Version, Datum, Text): die Oberfläche zeigt die Einträge seit dem letzten Besuch unter „Was ist neu?“
 NEUIGKEITEN = [
+    ("0.9.0", "2026-12-29", "Kein Passwort mehr nötig: Freigeschaltete Geräte gehören dir, alle anderen sind Gäste. Weitere Geräte schaltest du unter "
+                            "Einstellungen, Anmeldung per QR-Code oder Code frei. Das allererste Gerät braucht den Startcode aus dem Protokoll des Containers, "
+                            "oder du bestätigst es in einem anderen Tool. Ein vorhandenes Passwort gilt weiter und lässt sich dort entfernen."),
     ("0.8.2", "2026-12-29", "Portainer zeigt den Container jetzt auch dann als „unhealthy“, wenn Preisabruf, Sicherung oder Benachrichtigungen im "
                             "Hintergrund abgestürzt sind. Ein Fehler bei den Konten der Gäste hält die tägliche Sicherung nicht mehr auf."),
     ("0.8.1", "2026-12-29", "Der Port ist jetzt 8791 statt 8790, im Container und auf dem Server. In einem vorhandenen Stack „8791:8791“ eintragen."),

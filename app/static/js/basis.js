@@ -2,7 +2,7 @@
 /* Grundlagen: Zustand, Server, Formate, Tooltips, Hover-Karten, Ansicht hell/dunkel. Reihenfolge der Dateien in index.html */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const S = {stand: null, tag: null, byId: new Map(), view: "liste", arg: null, code: ""};
+const S = {stand: null, tag: null, byId: new Map(), view: "liste", arg: null, code: "", frei: ""};
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const eur = (c) => c == null ? "–" : (c / 100).toLocaleString("de-DE", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " €";
