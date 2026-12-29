@@ -203,6 +203,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px}
 .form label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:2px}
 .form label.wide{grid-column:1/-1}
+.form .knopf{display:flex;flex-direction:column;justify-content:flex-end}
 .form textarea{min-height:70px;font:inherit}
 .detail-head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline}
 .detail-head h2{margin:6px 0;font-size:23px}
@@ -264,5 +265,6 @@ dl.legend dd{margin:0}
 .form1 label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:2px}
 @media (max-width:600px){header.top h1{flex:1;font-size:17px;margin:0;white-space:nowrap}header.top h1 a{gap:7px}.pille{max-width:90px}header.top .meta{order:3;flex-basis:100%;font-size:12px}}
 #nav:empty{display:none}
-.form label.haken{flex-direction:row;align-items:center;gap:6px;font-size:13px;color:var(--ink)}
+/* nur so breit wie der Text: Die leere Fläche daneben schaltet nichts um */
+.form label.haken{justify-self:start;align-self:flex-start;flex-direction:row;align-items:center;gap:6px;font-size:13px;color:var(--ink)}
 .arten{gap:8px;margin-bottom:8px;font-size:13px}

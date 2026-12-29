@@ -137,8 +137,8 @@ async function detailZeichnen(id) {
         <label>Zustand<select name="zustand">${Object.entries(S.stand.zustand).map(([k, n]) => `<option value="${k}"${pe && pe.zustand === k ? " selected" : ""}>${n}</option>`).join("")}</select></label>
         <label>Link<select name="url"><option value="">–</option>${urls.map(([u, s]) => `<option value="${esc(u)}"${pe && pe.url === u ? " selected" : ""}>${esc(s)}: ${esc(u.slice(0, 60))}</option>`).join("")}</select></label>
         ${v.alternativen.length ? `<label>Gehört zu<select name="alternative">${altOptionen(v, pe && pe.alternative)}</select></label>` : ""}
-        <label style="justify-content:flex-end"><button class="primary">${pe ? "Preis ändern" : "Preis eintragen"}</button></label>
-        ${pe ? `<label style="justify-content:flex-end"><button type="button" data-act="preiseditweg">Abbrechen</button></label>` : ""}
+        <div class="knopf"><button class="primary">${pe ? "Preis ändern" : "Preis eintragen"}</button></div>
+        ${pe ? `<div class="knopf"><button type="button" data-act="preiseditweg">Abbrechen</button></div>` : ""}
       </form>
       ${verlauf ? `<details class="grp" data-keep="verlauf"><summary><b>Verlauf</b><span class="muted">${v.verlauf.length} Preise</span></summary><div class="scroll"><table><tbody>${verlauf}</tbody></table></div></details>` : ""}
     </div>
