@@ -22,11 +22,11 @@ services:
     tmpfs:
       - /tmp
     ports:
-      - "8795:8080"
+      - "8795:8795"
     environment:
       # Genau die Adresse, die auch das Handy benutzt
       NTFY_BASE_URL: "http://<server>:8795"
-      NTFY_LISTEN_HTTP: ":8080"
+      NTFY_LISTEN_HTTP: ":8795"
       NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
       # So lange wartet eine Nachricht, bis das Handy wieder verbunden ist (7 Tage)
       NTFY_CACHE_DURATION: "168h"
@@ -37,20 +37,29 @@ services:
       # NTFY_BEHIND_PROXY: "true"
       # Nur für das iPhone, siehe unten:
       # NTFY_UPSTREAM_BASE_URL: "https://ntfy.sh"
+    # Im Stack, weil das fremde Image keinen mitbringt
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8080/v1/health | grep -q true"]
+      test: ["CMD-SHELL", "wget -q -T 4 -O - http://127.0.0.1:8795/v1/health | grep -q true"]
       interval: 60s
       timeout: 5s
-      start_period: 10s
+      start_period: 30s
     volumes:
       - ntfy-daten:/var/lib/ntfy
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
 
 volumes:
   ntfy-daten:
 ```
 
-Mit Nginx Proxy Manager: einen *Proxy Host* auf Port 8795 anlegen, *Websockets Support* einschalten und die `https://`-Adresse als
-`NTFY_BASE_URL` eintragen. Ohne HTTPS gehen Passwort und Nachrichten im Heimnetz unverschlüsselt über die Leitung.
+Mit eigenem Namen, etwa `ntfy.home.arpa`:
+
+- **AdGuard Home** (oder ein anderer lokaler DNS): *Filter → DNS-Umschreibungen*, den Namen auf die Adresse des Servers mit Nginx Proxy Manager.
+- **Nginx Proxy Manager:** neuer *Proxy Host* mit dem Namen, Ziel `http`, Adresse des Servers, Port `8795`, *Websockets Support* an, Zertifikat wie
+  bei den anderen Tools.
+- **Stack:** `NTFY_BASE_URL` auf genau diese Adresse setzen (`http://` oder `https://`) und `NTFY_BEHIND_PROXY` einschalten.
+
+Ohne HTTPS gehen Passwort und Nachrichten im Heimnetz unverschlüsselt über die Leitung.
 
 ## 2. Zugänge anlegen
 
@@ -88,8 +97,8 @@ Ohne Verbindung geht nichts verloren: Die Nachricht wartet bis zu 7 Tage auf dem
 
 ## 5. Kaufzentrale
 
-Unter *Einstellungen → Benachrichtigungen* Adresse, Kanal und Token eintragen, einschalten und *Speichern und Testnachricht senden* drücken. Läuft
-ntfy im selben Docker-Netz, geht als Adresse auch `http://ntfy:8080`.
+Unter *Einstellungen → Benachrichtigungen* Adresse (am besten direkt `http://<server>:8795`, dann hängt das Senden nicht am Proxy), Kanal und Token eintragen, einschalten und *Speichern und Testnachricht senden* drücken. Läuft
+ntfy im selben Docker-Netz, geht als Adresse auch `http://ntfy:8795`.
 
 | Nachricht | Wann |
 |---|---|
