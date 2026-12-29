@@ -174,7 +174,7 @@ details.grp>summary b{color:var(--ink-hi)}
 details.grp>summary .muted{margin-left:6px}
 
 /* Karten der Einstellungen: Zustand als Marke hinter der Überschrift, Tabellen so breit wie ihr Inhalt */
-.karte>summary::before{content:"";width:0;height:0;margin-right:8px;border:5px solid transparent;border-left:8px solid var(--muted);border-right:0}
+details.karte>summary::before{content:"";width:0;height:0;margin-right:8px;border:5px solid transparent;border-left:8px solid var(--muted);border-right:0}
 .karte>summary>b{font-size:17px}
 .karte>summary>.muted{font-size:13px}
 .badge{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
