@@ -13,6 +13,18 @@ ABRUF_STEHT = datetime.timedelta(days=2)
 SHOP_TAGE, SHOP_FEHLER = 7, 3                     # so lange und so oft vergeblich, bis ein Shop als verstummt gilt
 
 
+dienste = []                                      # Threads im Hintergrund, vom Server beim Start eingetragen
+
+
+def gesund():
+    """Für /healthz und den HEALTHCHECK des Containers: (gesund?, Grund). Regeln in docs/betrieb.md: billig, ohne Datenbank und Netz, und nur,
+    was ein Neustart beheben kann. Alles andere steht auf der Statuskarte."""
+    if not os.path.isdir(db.DATA_DIR) or not os.access(db.DATA_DIR, os.W_OK | os.X_OK):
+        return False, "Datenordner nicht beschreibbar"
+    tot = [t.name for t in dienste if not t.is_alive()]
+    return not tot, f"Dienst läuft nicht mehr: {', '.join(tot)}" if tot else ""
+
+
 def _arbeitsspeicher():
     try:
         with open("/proc/self/status", encoding="ascii") as f:

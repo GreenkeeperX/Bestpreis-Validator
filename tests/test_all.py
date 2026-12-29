@@ -1919,6 +1919,47 @@ class BetriebTest(unittest.TestCase):
         con.execute("UPDATE vorhaben SET status = 'gekauft' WHERE id = ?", (vid,))
         self.assertEqual(lage()[1], [])
 
+    def test_gesund(self):
+        self.assertEqual(betrieb.gesund(), (True, ""))
+        halt = threading.Event()
+        lebt = threading.Thread(target=halt.wait, name="Preisabruf", daemon=True)
+        tot = threading.Thread(target=lambda: None, name="Sicherung")
+        for t in (lebt, tot):
+            t.start()
+        tot.join()
+        self.addCleanup(halt.set)
+        with unittest.mock.patch.object(betrieb, "dienste", [lebt]):
+            self.assertEqual(betrieb.gesund(), (True, ""))
+        with unittest.mock.patch.object(betrieb, "dienste", [lebt, tot]):
+            self.assertEqual(betrieb.gesund(), (False, "Dienst läuft nicht mehr: Sicherung"))
+        with unittest.mock.patch.object(db, "DATA_DIR", os.path.join(_TMP, "fehlt")):
+            self.assertEqual(betrieb.gesund(), (False, "Datenordner nicht beschreibbar"))
+        # ein nicht beschreibbarer Ordner; als root darf man immer schreiben, deshalb nachgestellt
+        with unittest.mock.patch.object(os, "access", return_value=False):
+            self.assertFalse(betrieb.gesund()[0])
+
+    def test_healthz(self):
+        srv = server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        url = f"http://127.0.0.1:{srv.server_address[1]}/healthz"
+        with urllib.request.urlopen(url) as r:
+            self.assertEqual(json.loads(r.read()), {"ok": True, "why": "", "version": server.sources.VERSION})
+        with unittest.mock.patch.object(betrieb, "gesund", return_value=(False, "Grund")), self.assertRaises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(url)
+        self.assertEqual((e.exception.code, json.loads(e.exception.read())["why"]), (503, "Grund"))
+
+    def test_sicherung_trotz_kaputter_konten(self):
+        """Ein Fehler bei den Konten beendet weder den Dienst noch fällt die eigene Sicherung aus."""
+        class Ende(Exception):
+            pass
+        with unittest.mock.patch.object(konten, "aufraeumen"), unittest.mock.patch.object(konten, "aktive", side_effect=OSError), \
+                unittest.mock.patch.object(db, "daily_backup") as sichern, unittest.mock.patch.object(server.time, "sleep", side_effect=Ende), \
+                unittest.mock.patch("sys.stderr"), self.assertRaises(Ende):
+            server._backup_loop()
+        sichern.assert_called_once()
+
     def test_status(self):
         leeren()
         v = betrieb.status()

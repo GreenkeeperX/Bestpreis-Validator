@@ -12,7 +12,7 @@ ENV TZ=CET-1CEST,M3.5.0,M10.5.0/3
 VOLUME /data
 EXPOSE 8791
 USER 10001:10001
-# /healthz prüft nur, ob der Datenordner beschreibbar ist. wget aus BusyBox ist im Image
-HEALTHCHECK --interval=60s --timeout=5s --start-period=20s --retries=3 \
+# Was /healthz prüft und was nicht: docs/betrieb.md. wget aus BusyBox ist im Image
+HEALTHCHECK --interval=60s --timeout=5s --start-period=30s --retries=3 \
     CMD wget -q -T 4 -O /dev/null "http://127.0.0.1:${PORT}/healthz" || exit 1
 CMD ["python", "-m", "app.server"]
