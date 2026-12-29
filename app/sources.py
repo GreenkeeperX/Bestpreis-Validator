@@ -1,9 +1,12 @@
 """Version und Neuigkeiten. Jede Version bekommt eine neue Nummer und einen Eintrag oben in NEUIGKEITEN."""
 
-VERSION = "0.9.0"
+VERSION = "0.9.1"
 
 # (Version, Datum, Text): die Oberfläche zeigt die Einträge seit dem letzten Besuch unter „Was ist neu?“
 NEUIGKEITEN = [
+    ("0.9.1", "2026-12-29", "Adresse und Token von ntfy liegen jetzt bei der gemeinsamen Geräteliste, damit auch die anderen Tools sie benutzen können. "
+                            "Kanal und Auswahl der Nachrichten bleiben je Tool. Wer für die Kaufzentrale einen eigenen Zugang will, setzt unter "
+                            "Einstellungen, Benachrichtigungen den Haken dafür."),
     ("0.9.0", "2026-12-29", "Kein Passwort mehr nötig: Freigeschaltete Geräte gehören dir, alle anderen sind Gäste. Weitere Geräte schaltest du unter "
                             "Einstellungen, Anmeldung per QR-Code oder Code frei. Das allererste Gerät braucht den Startcode aus dem Protokoll des Containers, "
                             "oder du bestätigst es in einem anderen Tool. Ein vorhandenes Passwort gilt weiter und lässt sich dort entfernen."),

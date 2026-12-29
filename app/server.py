@@ -536,6 +536,7 @@ def main():
     anmeldung.zuruecksetzen_beim_start()
     konten.beim_start()
     geraeteliste.beim_start()
+    melden.beim_start()
     port = int(os.environ.get("PORT", "8791"))
     srv = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     srv.daemon_threads = True

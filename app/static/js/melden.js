@@ -11,6 +11,7 @@ function meldenKarte(m) {
       <label>Adresse von ntfy<input name="server" value="${esc(m.server)}" placeholder="https://ntfy.beispiel.de" inputmode="url" autocapitalize="none" spellcheck="false"></label>
       <label>Kanal<input name="kanal" value="${esc(m.kanal || "kaufzentrale")}" maxlength="64" autocapitalize="none" spellcheck="false"></label>
       <label>Token<input name="token" type="password" autocomplete="off" placeholder="${m.token ? "gespeichert, zum Ändern neu eintragen" : "tk_…"}"></label>
+      ${m.gemeinsam ? haken("eigen", `Eigene Adresse und eigenes Token nur für die Kaufzentrale <span class="muted">${m.eigen ? "Ohne Haken gilt der gemeinsame Zugang aller Tools" : "Ohne Haken liegen beide bei der gemeinsamen Geräteliste, für alle Tools"}</span>`) : ""}
       <label>Adresse der Kaufzentrale<input name="adresse" value="${esc(m.adresse || location.origin)}" inputmode="url" autocapitalize="none" spellcheck="false" data-tip="Öffnet sich, wenn du eine Nachricht antippst"></label>
       <div class="wide form1 arten" role="group" aria-label="Was gemeldet wird"><b>Was gemeldet wird</b>
       ${haken("ziel", "Zielpreis erreicht: wieder erst, wenn der Preis um weitere 5 % fällt oder mehr als 3 % über dem Ziel lag")}
@@ -23,7 +24,7 @@ function meldenKarte(m) {
       ${haken("inhalt", "Bei Zielpreis und Preissturz Produkt und Preis nennen, sonst nur die Anzahl")}
       ${haken("nacht", "Nachts still, 22 bis 8 Uhr; was ansteht, kommt am Morgen")}
       <div class="wide row"><button class="primary">Speichern</button><button data-test="1">Speichern und Testnachricht senden</button>
-        ${m.token ? `<button type="button" class="link hint" data-act="tokenweg">Token löschen</button>` : ""}</div>
+        ${m.token ? `<button type="button" class="link hint" data-act="tokenweg"${m.gemeinsam && !m.eigen ? ` data-alle="1"` : ""}>Token löschen</button>` : ""}</div>
     </form>
     ${l ? `<p class="hint">Zuletzt ${esc(seit(l.am))}: „${esc(l.titel)}“ ${kaputt ? `<span class="over">nicht angekommen. ${esc(l.fehler)}</span>` : `<span class="goal-ok">an ntfy übergeben</span>`}</p>` : ""}
     <p class="hint">Zielpreis und Preissturz kommen tagsüber spätestens eine halbe Stunde nach dem Abruf, mehrere zusammen. Von Hand eingetragene Preise melden sich nicht.</p>`);
@@ -32,6 +33,7 @@ function meldenKarte(m) {
 async function meldenAbschicken(form, test) {
   const f = form.elements, body = {};
   for (const k of ["an", "ziel", "sturz", "woche", "sicherung", "speicher", "abruf", "shop", "inhalt", "nacht"]) body[k] = f.namedItem(k).checked;
+  if (f.namedItem("eigen")) body.eigen = f.namedItem("eigen").checked;
   for (const k of ["server", "kanal", "token", "adresse"]) body[k] = f.namedItem(k).value.trim();
   const knoepfe = $$("button", form);
   knoepfe.forEach((b) => { b.disabled = true; });

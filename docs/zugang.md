@@ -33,7 +33,7 @@ anderen Tools, nach dem Ausschalten dürfe dort jedes Gerät alles ändern, gilt
 ## Gemeinsame Geräteliste
 
 - In jedem Stack ist dasselbe externe Volume `geraete` unter `/geraete` eingehängt. Darin liegen `geraete.json` (Geräte, nur Prüfsummen der
-  Kennungen) und `karten.json` (kurzlebige Codes).
+  Kennungen), `karten.json` (kurzlebige Codes) und `ntfy.json` ([Zugang zu ntfy](benachrichtigungen.md#ein-zugang-für-alle-tools)).
 - Alle Tools nutzen denselben Baustein: `app/zugang.py`, `app/anmelden.html` und `tests/gemeinsame_geraete.py`. Er bleibt überall gleich; wer ihn
   ändert, erhöht den Stand im Kopf der Datei und zieht die anderen nach. Eigenes gehört in eine eigene Datei (hier `app/geraeteliste.py`).
 - An und Aus des Gast-Modus gilt je Tool, geschaltet von jedem Tool aus.

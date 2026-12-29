@@ -95,6 +95,21 @@ aufrufst, dafür sorgen, dass das Handy diesen Namen auflösen kann.
 
 Ohne Verbindung geht nichts verloren: Die Nachricht wartet bis zu 7 Tage auf dem Server.
 
+## Ein Zugang für alle Tools
+
+Ist die [gemeinsame Geräteliste](zugang.md) eingehängt, liegen Adresse und Token dort in `ntfy.json`. Du trägst sie einmal ein, und jedes Tool,
+das diese Ablage kennt, benutzt sie. Die Kaufzentrale kann es seit 0.9.1.
+
+- **Je Tool bleiben:** ein und aus, Kanal, Auswahl der Nachrichten und die Adresse zum Antippen.
+- **Ausnahme:** Mit dem Haken „Eigene Adresse und eigenes Token“ nimmt ein Tool seinen eigenen Zugang. Er ist von selbst gesetzt, wenn beim
+  ersten Abgleich schon ein anderer Zugang eingetragen war.
+- **Fehlt der Ordner,** gilt die letzte Kopie im Datenordner des Tools.
+- **Schreiben darf nur der Betreiber** an einem freigeschalteten Gerät (in der Kaufzentrale auch mit Passwort), auch wenn der Gast-Modus eines
+  Tools aus ist. Sonst könnte jeder im Heimnetz die Nachrichten aller Tools umleiten. Eine neue Adresse verlangt auch das Token neu.
+
+Für ein weiteres Tool: `app/ntfy.py` unverändert übernehmen (`zugang_lesen`, `zugang_schreiben`), Vorbild ist `beim_start` und `einstellen` in
+`app/melden.py`.
+
 ## 5. Kaufzentrale
 
 Unter *Einstellungen → Benachrichtigungen* Adresse (am besten direkt `http://<server>:8795`, dann hängt das Senden nicht am Proxy), Kanal und Token eintragen, einschalten und *Speichern und Testnachricht senden* drücken. Läuft
