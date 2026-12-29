@@ -259,7 +259,7 @@ class EinlesenTest(unittest.TestCase):
 
 class HostTest(unittest.TestCase):
     def test_erlaubt(self):
-        for h in ("localhost:8790", "192.168.1.5:8790", "[::1]:8790", "homeserver", "nas.local", "kauf.home.arpa"):
+        for h in ("localhost:8791", "192.168.1.5:8791", "[::1]:8791", "homeserver", "nas.local", "kauf.home.arpa"):
             self.assertTrue(server.host_allowed(h, ""), h)
 
     def test_fremd(self):

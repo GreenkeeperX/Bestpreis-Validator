@@ -120,7 +120,7 @@ Alle Farben und Zeichen stehen auch in der Oberfläche unter **?** in der Kopfze
 ## Betrieb
 
 Portainer: *Stacks → Add stack* und den Inhalt von [docker-compose.yml](docker-compose.yml) einfügen. Danach unter
-`http://<server>:8790` aufrufen. Das Image entsteht bei jedem Push auf `main` (GitHub Actions) und liegt unter
+`http://<server>:8791` aufrufen. Das Image entsteht bei jedem Push auf `main` (GitHub Actions) und liegt unter
 `ghcr.io/greenkeeperx/kaufzentrale`; Watchtower holt neue Versionen.
 
 Lokal ohne Docker (Python 3.11 oder neuer, keine Pakete nötig):
@@ -201,10 +201,10 @@ kein Port nach außen offen sein:
    Challenge* wählen und den API-Schlüssel angeben. Das Zertifikat gilt für alle Dienste darunter; NPM verlängert es.
 3. Im Router oder lokalen DNS `kauf.name.duckdns.org` auf die Adresse des Heimservers zeigen lassen.
 4. In NPM einen *Proxy Host* anlegen: Domain `kauf.name.duckdns.org`, Ziel `http`, Host `kaufzentrale` (gleiches
-   Docker-Netz) oder die Adresse des Servers, Port `8790`. Unter *SSL* das Zertifikat wählen, *Force SSL* und *HSTS*
+   Docker-Netz) oder die Adresse des Servers, Port `8791`. Unter *SSL* das Zertifikat wählen, *Force SSL* und *HSTS*
    einschalten. NPM reicht `Host`, `X-Forwarded-Proto` und `X-Forwarded-For` selbst weiter.
 5. In der Kaufzentrale `ALLOWED_HOSTS: "kauf.name.duckdns.org"` setzen und `TRUSTED_PROXY` auf die Adresse oder das
-   Docker-Netz von NPM (siehe unten). Wenn NPM im selben Docker-Netz läuft, kann der Port 8790 in der Compose-Datei
+   Docker-Netz von NPM (siehe unten). Wenn NPM im selben Docker-Netz läuft, kann der Port 8791 in der Compose-Datei
    entfallen; dann geht jeder Zugriff über HTTPS.
 
 Ohne `TRUSTED_PROXY` kommen hinter dem Proxy alle Anmeldungen von dessen Adresse. Das ist sicher, aber nach 5
@@ -223,7 +223,7 @@ die Adresse aus `X-Forwarded-For`, und zwar nur, wenn die Anfrage wirklich von d
         client_max_body_size 10m;                 # große Tabellen beim Einlesen (bis 7,5 MB)
 
         location / {
-            proxy_pass http://kaufzentrale:8790;
+            proxy_pass http://kaufzentrale:8791;
             proxy_set_header Host $http_host;     # mit Port, sonst passt Origin nicht zum Host
             proxy_set_header X-Forwarded-Proto $scheme;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

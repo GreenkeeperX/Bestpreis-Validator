@@ -12,7 +12,7 @@ services:
     tmpfs:
       - /tmp
     ports:
-      - "8790:8790"
+      - "8791:8791"
     # Nur nötig, wenn du das Tool über eine Domain aufrufst. IP-Adressen, Namen ohne Punkt und
     # Namen im eigenen Netz (.home.arpa, .local, .lan, .internal) gelten ohne Eintrag
     # environment:
