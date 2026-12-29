@@ -1,7 +1,7 @@
 # Betrieb im Container: gemeinsame Regeln
 
 Gedacht für alle Tools, die auf demselben Server laufen (Pokédex, eShopKompass, VR-Navigator, Kaufzentrale und künftige). Die Kaufzentrale setzt
-die Regeln seit 0.8.2 vollständig um und dient als Vorlage.
+die Regeln seit 0.8.2 vollständig um und dient als Vorlage. Gast-Modus und freigeschaltete Geräte: [zugang.md](zugang.md).
 
 ## Healthcheck
 
@@ -52,3 +52,4 @@ ist also ein Hinweis: Den Grund nennt `http://<server>:<port>/healthz`, Einzelhe
 - [ ] `/healthz` mit `ok`, `why` und `version`, 503 bei einem Fehler
 - [ ] Datenordner und alle Dienste im Hintergrund geprüft, mit Tests für jeden Fall
 - [ ] Portzeile links und rechts gleich
+- [ ] Zugang nach [zugang.md](zugang.md)

@@ -165,6 +165,8 @@ Mit `ANMELDUNG=aus` gibt es keinen Gast-Modus: Dann sieht und ändert jeder alle
 
 ### Ein Gerät, alle Tools
 
+Die Regeln dazu und die Unterschiede zwischen den Tools stehen in [docs/zugang.md](docs/zugang.md).
+
 Freiwillig: Die Kaufzentrale kann die gemeinsame Geräteliste von Pokédex, eShopKompass und VR-Navigator mitbenutzen. Ein dort
 freigeschaltetes Gerät ist hier dann ohne Passwort als Betreiber angemeldet. Hänge die Liste also nur ein, wenn dort nur deine eigenen Geräte stehen.
 
