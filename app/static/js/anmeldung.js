@@ -97,12 +97,12 @@ function anmeldungKarte(st, z) {
       <label>Noch einmal<input name="wdh" type="password" required minlength="8" autocomplete="new-password"></label>`;
   const pw = st.passwort ? `
     <form data-form="pwneu" class="form"><label>Bisheriges Passwort<input name="alt" type="password" required autocomplete="current-password"></label>${neu}
-      <label style="justify-content:flex-end"><button>Passwort ändern</button></label></form>
+      <div class="knopf"><button>Passwort ändern</button></div></form>
     <div class="row" style="margin-top:10px">${st.liste ? `<button data-act="pwweg">Passwort entfernen</button>` : `<button data-act="abmelden">Abmelden</button>`}
       <button data-act="alleab" data-tip="${st.liste ? "Freigeschaltete Geräte bleiben angemeldet" : "Auch dieses Gerät. Freigeschaltete Geräte bleiben angemeldet"}">Alle Anmeldungen mit Passwort beenden</button></div>
     <p class="hint">Mit dem Passwort bleibt ein Gerät 30 Tage nach der letzten Nutzung angemeldet. Ohne HTTPS geht es im Heimnetz unverschlüsselt über die Leitung.</p>`
     : `<p class="hint">Nicht nötig, solange du ein freigeschaltetes Gerät hast. Praktisch ist es, wenn du dich an einem fremden Gerät nur kurz anmelden willst.</p>
-    <form data-form="einrichten" class="form">${neu}<label style="justify-content:flex-end"><button>Passwort festlegen</button></label></form>`;
+    <form data-form="einrichten" class="form">${neu}<div class="knopf"><button>Passwort festlegen</button></div></form>`;
   return karte("anm", "Anmeldung", st.liste ? "dieses Gerät ist freigeschaltet" : "mit Passwort", `${geraeteTeil(z, st.passwort)}
     <details class="grp"><summary><b>Passwort</b><span class="muted">${st.passwort ? "festgelegt" : "keines, freiwillig"}</span></summary>${pw}</details>`);
 }

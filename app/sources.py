@@ -1,9 +1,11 @@
 """Version und Neuigkeiten. Jede Version bekommt eine neue Nummer und einen Eintrag oben in NEUIGKEITEN."""
 
-VERSION = "0.9.1"
+VERSION = "0.9.2"
 
 # (Version, Datum, Text): die Oberfläche zeigt die Einträge seit dem letzten Besuch unter „Was ist neu?“
 NEUIGKEITEN = [
+    ("0.9.2", "2026-12-29", "Kästchen in den Einstellungen schalten nur noch um, wenn du das Kästchen oder seinen Text anklickst, nicht mehr bei einem Klick "
+                            "auf die leere Fläche daneben. Ebenso lösen Knöpfe in Formularen nicht mehr aus, wenn du knapp darüber klickst."),
     ("0.9.1", "2026-12-29", "Adresse und Token von ntfy liegen jetzt bei der gemeinsamen Geräteliste, damit auch die anderen Tools sie benutzen können. "
                             "Kanal und Auswahl der Nachrichten bleiben je Tool. Wer für die Kaufzentrale einen eigenen Zugang will, setzt unter "
                             "Einstellungen, Benachrichtigungen den Haken dafür."),

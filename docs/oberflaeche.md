@@ -38,6 +38,8 @@ Wie in den Schwesterprojekten:
   Marke: `.badge` mit `ok` (grün), `warn` (violett), `bad` (rot) oder `still` (grau). Der Browser merkt sich, was offen ist.
 - Der Knopf „Filter“ zählt aktive Filter; sie bleiben auch zugeklappt als Marke sichtbar. Am Handy ist er anfangs zu.
 - Symbole für alle auf und alle zu sind grau, wenn sie nichts ändern würden.
+- Ein Kästchen schaltet nur beim Klick auf das Kästchen oder seinen Text um: Die Beschriftung ist so breit wie ihr Text (`label.haken`). Knöpfe stehen
+  nie in einem `label`, sonst löst auch die Fläche darüber aus (`.knopf`).
 - Schriftgrößen: 23, 17, 15, 14, 13, 12, 11 und 9 px, keine Zwischenstufen.
 
 ## Tooltips und Hover-Karten
