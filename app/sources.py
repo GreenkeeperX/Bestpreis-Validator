@@ -1,9 +1,12 @@
 """Version und Neuigkeiten. Jede Version bekommt eine neue Nummer und einen Eintrag oben in NEUIGKEITEN."""
 
-VERSION = "0.7.3"
+VERSION = "0.8.0"
 
 # (Version, Datum, Text): die Oberfläche zeigt die Einträge seit dem letzten Besuch unter „Was ist neu?“
 NEUIGKEITEN = [
+    ("0.8.0", "2026-12-29", "Gemeinsame Geräteliste mit Pokédex, eShopKompass und VR-Navigator: Was dort freigeschaltet ist, braucht hier kein "
+                            "Passwort mehr. Dafür das Volume „geraete“ im Stack einhängen; verwalten und abschalten unter Einstellungen, "
+                            "Anmeldung. Das Passwort gilt weiter."),
     ("0.7.3", "2026-12-28", "Benachrichtigung „Preissturz“ für Vorhaben ohne Zielpreis: mindestens 15 % und 5 € unter dem üblichen Preis der "
                             "letzten 30 Tage und zugleich der tiefste seit 90 Tagen."),
     ("0.7.2", "2026-12-28", "Benachrichtigungen mit sinnvollen Schwellen: Ein erreichter Zielpreis meldet sich erst wieder, wenn der Preis um weitere "

@@ -17,7 +17,7 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import abruf, anmeldung, betrieb, db, geld, importe, konten, melden, sources, vorhaben
+from . import abruf, anmeldung, betrieb, db, geld, geraeteliste, importe, konten, melden, sources, vorhaben, zugang
 
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 LOCAL_SUFFIXES = (".home.arpa", ".local", ".lan", ".internal", ".localhost")
@@ -167,7 +167,7 @@ KONTO_POST = frozenset("/api/" + w for w in (
     "vorhaben/speichern vorhaben/schnell vorhaben/loeschen vorhaben/sammel vorhaben/gesehen vorhaben/wecker link/neu link/weg link/alternative "
     "alternative/speichern alternative/weg kauf/speichern kauf/weg preis/neu preis/aendern preis/weg zurueck einstellung/pruefen "
     "sicherung/wiederherstellen sicherung/jetzt einlesen/vorschau einlesen/uebernehmen abruf/jetzt abruf/vorschlag quelle quelle/versand").split())
-BETREIBER_POST = frozenset("/api/" + w for w in "abruf/test konten konten/einstellen melden/einstellen melden/test".split())
+BETREIBER_POST = frozenset("/api/" + w for w in "abruf/test konten konten/einstellen geraeteliste melden/einstellen melden/test".split())
 KONTO_MUSTER = re.compile(r"/api/(vorhaben/\d{1,9}|sicherung/[\w.-]+\.db)")
 KONTO_RUMPF = 2_000_000
 
@@ -211,7 +211,8 @@ class Handler(BaseHTTPRequestHandler):
         "/api/einlesen/uebernehmen": importe.uebernehmen,
         "/api/sicherung/jetzt": lambda b: {"name": os.path.basename(db.backup("manuell"))},
         "/api/konten": konten.verwalten,
-        "/api/konten/einstellen": konten.einstellen,
+        "/api/konten/einstellen": geraeteliste.konten_einstellen,
+        "/api/geraeteliste": geraeteliste.schalten,
         "/api/melden/einstellen": melden.einstellen,
         "/api/melden/test": melden.test,
         "/api/abruf/jetzt": abruf.jetzt_pruefen,
@@ -251,8 +252,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
+        # connect: nur die Seite /anmelden fragt andere Tools, ob sie erreichbar sind
         self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
-                                                    "script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+                                                    f"script-src 'self' 'unsafe-inline'; {extra.pop('connect', '')}frame-ancestors 'none'")
         if self.close_connection:
             self.send_header("Connection", "close")
         for k, v in extra.items():
@@ -292,7 +294,7 @@ class Handler(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------------ Wer fragt?
 
-    ANMELDE_POST = ("/api/anmeldung", "/api/anmeldung/einrichten", "/api/anmeldung/aendern", "/api/anmeldung/abmelden", "/api/konto", "/api/ansicht")
+    ANMELDE_POST = ("/api/anmeldung", "/api/anmeldung/einrichten", "/api/anmeldung/aendern", "/api/anmeldung/abmelden", "/api/konto", "/api/ansicht", "/api/zugang")
 
     def _keks(self, name):
         try:
@@ -308,14 +310,19 @@ class Handler(BaseHTTPRequestHandler):
         self._cookies = [*self._cookies, f"{name}={wert or ''}; Path=/; HttpOnly; SameSite=Strict{alter}{secure}"]
 
     def _wer(self):
-        """Bestimmt für diese Anfrage: betreiber (angemeldet oder Anmeldung abgeschaltet), probe (Betreiber in der Gast-Ansicht), gast
+        """Bestimmt für diese Anfrage: betreiber (mit Passwort oder über die gemeinsame Geräteliste angemeldet, oder Anmeldung abgeschaltet),
+        liste (über die Geräteliste angemeldet), zugang (Auskunft der Geräteliste), probe (Betreiber in der Gast-Ansicht), gast
         (Gast-Modus an und nicht angemeldet) und konto (das eigene Konto des Gasts). Die Seite „/“ und ihre Dateien brauchen es nicht."""
-        self.betreiber = self.gast = self.probe = False
-        self.konto = None
+        self.betreiber = self.gast = self.probe = self.liste = False
+        self.konto, self.zugang = None, geraeteliste.NIEMAND
         if not anmeldung.aktiv():
             self.betreiber = True
             return
-        if anmeldung.pruefen(self._keks(anmeldung.COOKIE)):
+        self.zugang = geraeteliste.wer(self.headers.get("Cookie"))
+        self.liste = geraeteliste.gilt(self.zugang)
+        if self.zugang.kopf:                                # der erste Besuch eines Tages verlängert, für alle Tools
+            self._cookies = [*self._cookies, self.zugang.kopf]
+        if self.liste or anmeldung.pruefen(self._keks(anmeldung.COOKIE)):
             self.probe = self._keks(ANSICHT) == "gast" and konten.an()
             self.betreiber = not self.probe
         self.gast = self.probe or (not self.betreiber and konten.an())
@@ -341,7 +348,8 @@ class Handler(BaseHTTPRequestHandler):
     def _wer_bin_ich(self):
         """Für die Oberfläche vor dem ersten Laden. Ein Gast erfährt hier nur sein eigenes Konto."""
         return {"aktiv": anmeldung.aktiv(), "eingerichtet": anmeldung.eingerichtet(), "angemeldet": self.betreiber, "gast": self.gast,
-                "probe": self.probe, "konto": konten.sicht(self.konto) if self.konto else None, "frei": self.gast and konten.frei()}
+                "probe": self.probe, "konto": konten.sicht(self.konto) if self.konto else None, "frei": self.gast and konten.frei(),
+                "liste": self.liste, "geraeteliste": geraeteliste.an()}
 
     def _anmeldung_post(self, path):
         body = self._body(10_000)
@@ -350,7 +358,13 @@ class Handler(BaseHTTPRequestHandler):
         token = self._keks(anmeldung.COOKIE)
         antwort = {"ok": True}
         try:
-            if path == "/api/konto":
+            if path == "/api/zugang":
+                # In der Gast-Ansicht nur der Schritt der Reihe, mit der ein anderes Tool diesen Browser hier anmeldet
+                w = self.zugang if not self.probe or body.get("aktion") == "anmelden" else geraeteliste.NIEMAND
+                antwort, kopf = geraeteliste.anfrage(body, w, adresse, self.headers.get("Host") or "")
+                if kopf:
+                    self._cookies = [*self._cookies, kopf]
+            elif path == "/api/konto":
                 if not self.gast:
                     return self._send(403, {"error": "Du bist als Betreiber angemeldet; Konten sind für Gäste"} if self.betreiber else
                                       {"error": "Der Gast-Modus ist aus"})
@@ -365,11 +379,11 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Der Gast-Modus ist aus")
                 self._setze(ANSICHT, "gast" if an else "")
             elif path == "/api/anmeldung/aendern":
-                if not self.betreiber or not anmeldung.pruefen(token):
+                if not (self.betreiber and anmeldung.aktiv()):
                     return self._send(401, {"error": "Bitte anmelden", "anmeldung": True})
                 self._setze(anmeldung.COOKIE, anmeldung.aendern(body.get("alt"), body.get("neu"), adresse, geraet), anmeldung.DAUER_TAGE)
             elif path == "/api/anmeldung/abmelden":
-                if body.get("alle") and not anmeldung.pruefen(token):
+                if body.get("alle") and not (self.liste or anmeldung.pruefen(token)):
                     return self._send(401, {"error": "Bitte anmelden", "anmeldung": True})
                 anmeldung.abmelden(token, alle=bool(body.get("alle")))
                 self._setze(anmeldung.COOKIE, "")
@@ -403,10 +417,14 @@ class Handler(BaseHTTPRequestHandler):
                 immutable = urllib.parse.parse_qs(split.query).get("v") == [tag]
                 self._send(200, roh, TYPES[os.path.splitext(path)[1]],
                            {"Cache-Control": "public, max-age=31536000, immutable" if immutable else "no-cache"}, etag=not immutable, gz=gz)
+            elif path == "/anmelden":
+                self._send(200, zugang.SEITE, TYPES[".html"], {"connect": "connect-src 'self' http: https:; "})
             elif path.startswith("/api/"):
                 self._wer()
                 if path == "/api/anmeldung":
                     self._send(200, self._wer_bin_ich())
+                elif path == "/api/zugang":
+                    self._send(200, geraeteliste.sicht(geraeteliste.NIEMAND if self.probe else self.zugang, self.betreiber))
                 elif self._darf(path):
                     with db.konto(self.konto and self.konto["id"]):
                         self._lesen(path)
@@ -498,6 +516,7 @@ def main():
     db.migrate()
     anmeldung.zuruecksetzen_beim_start()
     konten.beim_start()
+    geraeteliste.beim_start()
     port = int(os.environ.get("PORT", "8790"))
     srv = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     srv.daemon_threads = True

@@ -9,6 +9,7 @@ async function starten() {
     S.stand = S.tag = null;
     await laden();
     route();
+    adresseMelden(st);
     if (code) hinweis("Du bist hier als Betreiber angemeldet. Den Link für das Konto öffnest du am Gerät des Gasts", "err", 9000);
   } else if (st.gast && location.hash !== "#anmelden") willkommenZeichnen(st);
   else anmeldungZeichnen(st);
@@ -180,6 +181,14 @@ document.addEventListener("click", async (e) => {
   else if (act === "abmelden" || act === "alleab") {
     if (act === "alleab" && !confirm("Alle Geräte abmelden, auch dieses?")) return;
     try { await api("/api/anmeldung/abmelden", {alle: act === "alleab"}); location.hash = ""; await starten(); } catch (err) { fehler("Abmelden")(err); }
+  }
+  else if (act === "geraeteliste") {
+    if (!b.dataset.v && !confirm("Die gemeinsame Geräteliste hier nicht mehr verwenden? Jedes Gerät braucht dann das Passwort, auch dieses.")) return;
+    try { await api("/api/geraeteliste", {an: b.dataset.v === "1"}); await starten(); } catch (err) { fehler("Geräteliste")(err); }
+  }
+  else if (act === "geraetweg") {
+    if (!confirm(`„${b.dataset.name}“ aus der gemeinsamen Geräteliste entfernen? Das gilt in allen Tools${b.dataset.selbst ? ", und du bist gerade an diesem Gerät" : ""}.`)) return;
+    try { await api("/api/zugang", {aktion: "entfernen", id: b.dataset.id}); await starten(); } catch (err) { fehler("Gerät")(err); }
   }
   else if (act === "jetztpruefen") {
     try {

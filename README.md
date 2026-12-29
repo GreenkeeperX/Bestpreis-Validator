@@ -160,6 +160,36 @@ dazu, zum Abtippen oder als QR-Code; er gilt einmal und 24 Stunden.
 
 Mit `ANMELDUNG=aus` gibt es keinen Gast-Modus: Dann sieht und ändert jeder alles.
 
+### Ein Gerät, alle Tools
+
+Freiwillig: Die Kaufzentrale kann die gemeinsame Geräteliste von Pokédex, eShopKompass und VR-Navigator mitbenutzen. Ein dort
+freigeschaltetes Gerät ist hier dann ohne Passwort als Betreiber angemeldet. Hänge die Liste also nur ein, wenn dort nur deine eigenen Geräte stehen.
+
+1. Das Volume `geraete` gibt es schon, wenn die anderen Tools es nutzen. Sonst einmal anlegen (Portainer: Volumes, Add volume).
+2. Im Stack zwei Stellen ergänzen:
+
+```yaml
+    volumes:
+      - kaufzentrale-daten:/data
+      - geraete:/geraete      # neu
+
+volumes:
+  kaufzentrale-daten:
+  geraete:                    # neu
+    external: true
+```
+
+3. Beim ersten Aufruf das Passwort festlegen. Vorher zählt die Liste nicht.
+4. Unter derselben IP-Adresse wie ein anderes Tool bist du danach gleich angemeldet. Unter einem eigenen Namen klickst du einmal auf „In einem
+   anderen Tool schon freigeschaltet“ und bestätigst dort.
+
+- Neue Geräte schaltest du in einem der anderen Tools frei. Unter *Einstellungen → Anmeldung* stehen alle Geräte der Liste; *Entfernen* gilt überall.
+- Das Passwort gilt weiter, etwa für ein Gerät, das nicht in der Liste steht. Ein neues Passwort und „Alle Geräte abmelden“ betreffen nur
+  Anmeldungen mit Passwort, nicht die Liste.
+- Dort lässt sich die Liste für die Kaufzentrale auch abschalten. Fehlt der Ordner oder ist die Liste beschädigt, gilt nur das Passwort.
+- Der Gast-Modus der Kaufzentrale lässt sich auch in den anderen Tools schalten. Der Hinweis dort, jedes Gerät dürfe danach alles ändern, trifft
+  hier nicht zu: „Aus“ heißt, dass ohne Anmeldung niemand etwas sieht.
+
 ### HTTPS mit Nginx Proxy Manager
 
 Ein Zertifikat, dem jedes Gerät ohne Installation vertraut, gibt es von Let's Encrypt über die DNS-Prüfung. Dafür muss
@@ -239,6 +269,8 @@ Eine Sicherung im selben Volume schützt nicht vor dem Verlust des Servers: ab u
 
 - `app/server.py`: Webserver und JSON-Schnittstelle (nur Standardbibliothek)
 - `app/konten.py`: Gast-Modus und Konten der Gäste
+- `app/geraeteliste.py`: gemeinsame Geräteliste; `app/zugang.py` und `app/anmelden.html` sind der Baustein der Schwesterprojekte, unverändert,
+  `app/store.py` liest und schreibt seine Dateien
 - `app/betrieb.py`: Statuskarte der Einstellungen
 - `app/melden.py`: was gemeldet wird; `app/ntfy.py`: der Versand, unabhängig von der Kaufzentrale
 - `app/vorhaben.py`: Vorhaben, Links, Preise und die Preisbewertung

@@ -17,6 +17,7 @@ async function anmeldungZeichnen(st) {
         <p class="banner err" data-anm-fehler hidden></p>
       </form>
       ${neu ? "" : `<details class="grp"><summary class="hint">Passwort vergessen?</summary><p class="hint">Container stoppen, die Umgebungsvariable <code>ANMELDUNG_ZURUECKSETZEN=1</code> setzen und starten. Dann hier ein neues Passwort festlegen und die Variable wieder entfernen. Deine Daten bleiben erhalten.</p></details>`}
+      ${neu ? "" : ausAnderemTool(st)}
       ${st.gast ? `<p class="hint"><button class="link" data-act="neustart">Ohne Passwort weiter</button>, mit einem eigenen Konto als Gast</p>` : ""}
     </div>`;
   const f = $("#main input[name=passwort]");
@@ -49,15 +50,42 @@ async function anmeldungAbschicken(form) {
   }
 }
 
-function anmeldungKarte() {
-  return karte("anm", "Anmeldung", "Passwort und Geräte", `
+/* Gemeinsame Geräteliste (app/geraeteliste.py): Was in Pokédex, eShopKompass oder VR-Navigator freigeschaltet ist, gilt hier als angemeldet */
+const ausAnderemTool = (st) => st.geraeteliste ? `<p class="hint"><a href="/anmelden#fragen">In einem anderen Tool schon freigeschaltet</a></p>` : "";
+
+// Unter dieser Adresse war das Gerät: Erst dann führen die anderen Tools neue Geräte auch hierher. Je Tab einmal
+async function adresseMelden(st) {
+  try {
+    if (!st.liste || sessionStorage.getItem("kz.hier")) return;
+    await api("/api/zugang", {aktion: "hier", adresse: location.origin});
+    sessionStorage.setItem("kz.hier", "1");
+  } catch (e) { /* localhost oder ohne Speicher: dann eben nicht */ }
+}
+
+function geraeteTeil(z) {
+  if (!z.da) return z.fehler ? `<h4>Gemeinsame Geräteliste</h4><p class="banner err">${esc(z.fehler)}</p>` : "";
+  const schalter = `<button data-act="geraeteliste" data-v="${z.aktiv ? "" : "1"}">${z.aktiv ? "Hier nicht mehr verwenden" : "Hier verwenden"}</button>`;
+  if (!z.aktiv) return `<h4>Gemeinsame Geräteliste</h4><p class="hint">Ist hier ausgeschaltet: Jedes Gerät braucht das Passwort.</p><div class="row">${schalter}</div>`;
+  const fehlt = (z.adressen || []).some((a) => !a.da);
+  const rows = (z.geraete || []).map((g) => `<tr><td>${esc(g.name)}${g.id === z.geraet ? ` <span class="muted">dieses Gerät</span>` : ""}</td><td class="r hide-s">${esc(day(g.seit.slice(0, 10)))}</td><td class="r">${esc(day(g.zuletzt.slice(0, 10)))}</td>
+    <td class="r"><button class="small" data-act="geraetweg" data-id="${esc(g.id)}" data-name="${esc(g.name)}"${g.id === z.geraet ? ` data-selbst="1"` : ""}>Entfernen</button></td></tr>`).join("");
+  return `<h4>Gemeinsame Geräteliste</h4>
+    <p class="hint">Geräte, die du in Pokédex, eShopKompass oder VR-Navigator freigeschaltet hast, brauchen hier kein Passwort. Ein neues Gerät schaltest du dort frei.</p>
+    ${z.geraet ? `<div class="scroll"><table class="schmal"><thead><tr><th>Gerät</th><th class="r hide-s">Seit</th><th class="r">Zuletzt</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    : `<p>Dieser Browser steht nicht in der Liste, du bist mit dem Passwort angemeldet.</p>`}
+    <div class="row">${z.geraet ? `<a class="btn" href="/anmelden${fehlt ? "#start" : ""}">${fehlt ? "Dieses Gerät überall anmelden" : "Wo ist dieses Gerät angemeldet?"}</a>` : `<a class="btn" href="/anmelden#fragen">In einem anderen Tool schon freigeschaltet</a>`}${schalter}</div>`;
+}
+
+function anmeldungKarte(st, z) {
+  return karte("anm", "Anmeldung", st.liste ? "über die gemeinsame Geräteliste" : "mit Passwort", `
     <form data-form="pwneu" class="form" style="margin-top:6px">
       <label>Bisheriges Passwort<input name="alt" type="password" required autocomplete="current-password"></label>
       <label>Neues Passwort<input name="neu" type="password" required minlength="8" autocomplete="new-password"></label>
       <label>Noch einmal<input name="wdh" type="password" required minlength="8" autocomplete="new-password"></label>
       <label style="justify-content:flex-end"><button class="primary">Passwort ändern</button></label>
     </form>
-    <div class="row" style="margin-top:10px"><button data-act="abmelden">Abmelden</button>
-      <button data-act="alleab" data-tip="Meldet alle Browser ab, die angemeldet sind, auch diesen">Alle Geräte abmelden</button></div>
-    <p class="hint">Angemeldet bleibt ein Gerät 30 Tage nach der letzten Nutzung. Ohne HTTPS geht das Passwort im Heimnetz unverschlüsselt über die Leitung; HTTPS liefert ein Reverse-Proxy (siehe README).</p>`);
+    <div class="row" style="margin-top:10px">${st.liste ? "" : `<button data-act="abmelden">Abmelden</button>`}
+      <button data-act="alleab" data-tip="${st.liste ? "Meldet alle Browser ab, die mit dem Passwort angemeldet sind. Geräte aus der gemeinsamen Liste bleiben" : "Meldet alle Browser ab, die mit dem Passwort angemeldet sind, auch diesen"}">Alle Geräte abmelden</button></div>
+    <p class="hint">Mit dem Passwort bleibt ein Gerät 30 Tage nach der letzten Nutzung angemeldet. Ohne HTTPS geht das Passwort im Heimnetz unverschlüsselt über die Leitung; HTTPS liefert ein Reverse-Proxy (siehe README).</p>
+    ${geraeteTeil(z)}`);
 }

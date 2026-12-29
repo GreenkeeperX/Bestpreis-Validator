@@ -8,16 +8,16 @@ const karte = (k, titel, info, inhalt, auf = false) => `<details class="card grp
 /* Reihenfolge wie in den Schwesterprojekten: Status, Abruf, Benachrichtigungen, Sicherung, Anmeldung, Gast-Modus. Ein Gast sieht nur, was zu seinem Konto gehört */
 async function einstellungenZeichnen() {
   const chef = S.stand.betreiber;
-  let sich, anm, qu, be, ga, me;
+  let sich, anm, qu, be, ga, me, zu;
   try {
-    [sich, qu, anm, be, ga, me] = await Promise.all([api("/api/sicherungen"), api("/api/quellen"), ...(chef ? [api("/api/anmeldung"), api("/api/betrieb"), api("/api/konten"), api("/api/melden")] : [])]);
+    [sich, qu, anm, be, ga, me, zu] = await Promise.all([api("/api/sicherungen"), api("/api/quellen"), ...(chef ? [api("/api/anmeldung"), api("/api/betrieb"), api("/api/konten"), api("/api/melden"), api("/api/zugang")] : [])]);
   } catch (e) {
     fehler("Einstellungen")(e);
     if (!e.anmeldung && S.view === "einstellungen") $("#main").innerHTML = `<p class="banner err">Einstellungen nicht geladen: ${esc(e.message)}</p>`;
     return;
   }
   if (S.view !== "einstellungen" || !S.stand) return;
-  $("#main").innerHTML = chef ? statusKarte(be) + quellenKarte(qu) + meldenKarte(me) + sicherungKarte(sich) + (anm.aktiv ? anmeldungKarte() : "") + gastKarte(ga)
+  $("#main").innerHTML = chef ? statusKarte(be) + quellenKarte(qu) + meldenKarte(me) + sicherungKarte(sich) + (anm.aktiv ? anmeldungKarte(anm, zu) : "") + gastKarte(ga)
     : meinKontoKarte(S.stand.konto) + quellenKarte(qu) + sicherungKarte(sich);
 }
 
