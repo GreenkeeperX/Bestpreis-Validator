@@ -143,11 +143,13 @@ def index_page():
 
 def _backup_loop():
     while True:
+        kennungen = [None]
         try:
             konten.aufraeumen()
-        except Exception:
+            kennungen += konten.aktive()
+        except Exception:                       # die eigene Sicherung kommt trotzdem dran
             traceback.print_exc()
-        for kid in [None] + konten.aktive():
+        for kid in kennungen:
             try:
                 with db.konto(kid):
                     db.daily_backup()
@@ -408,8 +410,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             if path == "/healthz":
-                ok = os.access(db.DATA_DIR, os.W_OK)
-                self._send(200 if ok else 503, {"ok": ok, "version": sources.VERSION})
+                ok, grund = betrieb.gesund()
+                self._send(200 if ok else 503, {"ok": ok, "why": grund, "version": sources.VERSION})
             elif path in ("/", "/index.html"):
                 self._send(200, index_page(), TYPES[".html"], {"Cache-Control": "no-cache"}, etag=True)
             elif re.fullmatch(r"/(style\.css|icon\.svg|js/[a-z-]+\.js)", path) and os.path.isfile(os.path.join(STATIC, path[1:])):
@@ -520,10 +522,12 @@ def main():
     port = int(os.environ.get("PORT", "8791"))
     srv = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     srv.daemon_threads = True
-    threading.Thread(target=_backup_loop, daemon=True, name="sicherung").start()
     halt = threading.Event()
-    threading.Thread(target=abruf.schleife, args=(halt,), daemon=True, name="abruf").start()
-    threading.Thread(target=melden.schleife, args=(halt,), daemon=True, name="melden").start()
+    betrieb.dienste[:] = [threading.Thread(target=_backup_loop, daemon=True, name="Sicherung"),
+                          threading.Thread(target=abruf.schleife, args=(halt,), daemon=True, name="Preisabruf"),
+                          threading.Thread(target=melden.schleife, args=(halt,), daemon=True, name="Benachrichtigungen")]
+    for t in betrieb.dienste:
+        t.start()
     # docker stop schickt SIGTERM; als Prozess 1 im Container gäbe es sonst keine Reaktion und nach 10 s SIGKILL.
     # Laufende Anfragen sind kurze SQLite-Transaktionen; abgebrochene rollt SQLite beim nächsten Start zurück.
     stop = lambda *_: (halt.set(), threading.Thread(target=srv.shutdown, daemon=True).start())

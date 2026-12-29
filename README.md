@@ -123,6 +123,9 @@ Portainer: *Stacks → Add stack* und den Inhalt von [docker-compose.yml](docker
 `http://<server>:8791` aufrufen. Das Image entsteht bei jedem Push auf `main` (GitHub Actions) und liegt unter
 `ghcr.io/greenkeeperx/kaufzentrale`; Watchtower holt neue Versionen.
 
+Ob das Programm arbeitet, prüft Docker jede Minute über `/healthz`; Portainer zeigt „healthy“ oder „unhealthy“. Was dabei zählt und die
+gemeinsamen Regeln für Port und Stack stehen in [docs/betrieb.md](docs/betrieb.md).
+
 Lokal ohne Docker (Python 3.11 oder neuer, keine Pakete nötig):
 
     DATA_DIR=./data python3 -m app.server

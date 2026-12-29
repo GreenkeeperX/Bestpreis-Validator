@@ -42,6 +42,8 @@ in Commits und Pull Requests.
 - **29.12.2026: Gemeinsame Geräteliste mit den Schwesterprojekten** (seit 0.8.0, ersetzt die Entscheidung vom 28.12.2026 dagegen). Dort sind
   nur eigene Geräte freigeschaltet, alle anderen sind Gäste. Das Passwort bleibt daneben und muss zuerst festgelegt sein. Der Baustein
   (`app/zugang.py`, `app/anmelden.html`) bleibt in allen Tools gleich; was hier anders ist, steht in `app/geraeteliste.py`.
+- **29.12.2026: Einheitliche Regeln für Healthcheck, Port und Stack** in [docs/betrieb.md](docs/betrieb.md), gedacht auch für die Schwesterprojekte. Der
+  Healthcheck steht im Image und wird nur rot, wenn das Programm selbst nicht mehr arbeitet.
 - **28.12.2026: Benachrichtigungen nur über einen eigenen ntfy-Server im Heimnetz.** Unterwegs erreicht ihn das Handy per VPN, das nur
   Adressen im Heimnetz umleitet. E-Mail und ntfy.sh entfallen, weil Inhalte über fremde Server gingen; Web Push, weil Python die
   Verschlüsselung nicht mitbringt. Der Versand (`app/ntfy.py`) soll auch in die Schwesterprojekte; ein ntfy-Server reicht für alle.

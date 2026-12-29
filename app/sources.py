@@ -1,9 +1,11 @@
 """Version und Neuigkeiten. Jede Version bekommt eine neue Nummer und einen Eintrag oben in NEUIGKEITEN."""
 
-VERSION = "0.8.1"
+VERSION = "0.8.2"
 
 # (Version, Datum, Text): die Oberfläche zeigt die Einträge seit dem letzten Besuch unter „Was ist neu?“
 NEUIGKEITEN = [
+    ("0.8.2", "2026-12-29", "Portainer zeigt den Container jetzt auch dann als „unhealthy“, wenn Preisabruf, Sicherung oder Benachrichtigungen im "
+                            "Hintergrund abgestürzt sind. Ein Fehler bei den Konten der Gäste hält die tägliche Sicherung nicht mehr auf."),
     ("0.8.1", "2026-12-29", "Der Port ist jetzt 8791 statt 8790, im Container und auf dem Server. In einem vorhandenen Stack „8791:8791“ eintragen."),
     ("0.8.0", "2026-12-29", "Gemeinsame Geräteliste mit Pokédex, eShopKompass und VR-Navigator: Was dort freigeschaltet ist, braucht hier kein "
                             "Passwort mehr. Dafür das Volume „geraete“ im Stack einhängen; verwalten und abschalten unter Einstellungen, "

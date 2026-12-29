@@ -37,7 +37,8 @@ Feste Regeln (wie im eShopKompass, VR-Navigator und Pokédex):
   `/api/` gehört in genau eine Klasse in `server.py` (`KONTO_*` oder `BETREIBER_*`)
 - `app/geraeteliste.py`: gemeinsame Geräteliste mit den Schwesterprojekten. `app/zugang.py` und `app/anmelden.html` sind deren Baustein und
   bleiben Zeichen für Zeichen gleich; Eigenes gehört nach `geraeteliste.py`. Von dort zählt nur `Wer.geraet`, nie `Wer.admin`
-- `app/betrieb.py`: Statuskarte
+- `app/betrieb.py`: Statuskarte und `gesund` für `/healthz`. Regeln für Healthcheck, Port und Stack: docs/betrieb.md; ein neuer Thread im
+  Hintergrund gehört in `betrieb.dienste`
 - `app/melden.py`: Benachrichtigungen (was und wann); `app/ntfy.py`: Versand, bleibt ohne Bezug zur Kaufzentrale, damit ihn die
   Schwesterprojekte übernehmen können
 - `app/vorhaben.py`: Vorhaben, Links, Preise, Alternativen, Käufe; `bewertung` legt fest, was „bester Preis“ heißt
