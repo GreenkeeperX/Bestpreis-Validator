@@ -48,6 +48,7 @@ in Commits und Pull Requests.
 - **28.12.2026: Benachrichtigungen nur über einen eigenen ntfy-Server im Heimnetz.** Unterwegs erreicht ihn das Handy per VPN, das nur
   Adressen im Heimnetz umleitet. E-Mail und ntfy.sh entfallen, weil Inhalte über fremde Server gingen; Web Push, weil Python die
   Verschlüsselung nicht mitbringt. Der Versand (`app/ntfy.py`) soll auch in die Schwesterprojekte; ein ntfy-Server reicht für alle.
+- **29.12.2026: Die Karte „Benachrichtigungen“ sieht in allen Tools gleich aus** (seit 0.9.3, gemeinsamer Baustein `js/meldeform.js`).
 - **29.12.2026: Ein Zugang zu ntfy für alle Tools** (seit 0.9.1). Adresse und Token liegen im Ordner der gemeinsamen Geräteliste, Kanal und
   Auswahl bleiben je Tool.
 - **28.12.2026: Schwellen gegen Meldungsflut.** Ein erreichtes Ziel meldet sich erst nach weiteren 5 % oder nach mehr als 3 % über dem Ziel

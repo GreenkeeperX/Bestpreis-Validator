@@ -174,6 +174,7 @@ details.grp>summary b{color:var(--ink-hi)}
 details.grp>summary .muted{margin-left:6px}
 
 /* Karten der Einstellungen: Zustand als Marke hinter der Überschrift, Tabellen so breit wie ihr Inhalt */
+.karte>summary::before{content:"";width:0;height:0;margin-right:8px;border:5px solid transparent;border-left:8px solid var(--muted);border-right:0}
 .karte>summary>b{font-size:17px}
 .karte>summary>.muted{font-size:13px}
 .badge{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
@@ -266,5 +267,3 @@ dl.legend dd{margin:0}
 @media (max-width:600px){header.top h1{flex:1;font-size:17px;margin:0;white-space:nowrap}header.top h1 a{gap:7px}.pille{max-width:90px}header.top .meta{order:3;flex-basis:100%;font-size:12px}}
 #nav:empty{display:none}
 /* nur so breit wie der Text: Die leere Fläche daneben schaltet nichts um */
-.form label.haken{justify-self:start;align-self:flex-start;flex-direction:row;align-items:center;gap:6px;font-size:13px;color:var(--ink)}
-.arten{gap:8px;margin-bottom:8px;font-size:13px}

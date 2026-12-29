@@ -41,7 +41,8 @@ Feste Regeln (wie im eShopKompass, VR-Navigator und Pokédex):
 - `app/betrieb.py`: Statuskarte und `gesund` für `/healthz`. Regeln für Healthcheck, Port und Stack: docs/betrieb.md; ein neuer Thread im
   Hintergrund gehört in `betrieb.dienste`
 - `app/melden.py`: Benachrichtigungen (was und wann); `app/ntfy.py`: Versand, bleibt ohne Bezug zur Kaufzentrale, damit ihn die
-  Schwesterprojekte übernehmen können
+  Schwesterprojekte übernehmen können. Ebenso `app/static/js/meldeform.js`, das Formular der Karte: gleich in allen Tools, Stand im Kopf; wer
+  es ändert, erhöht ihn und zieht die anderen nach. Was gemeldet wird, steht in `js/melden.js`
 - `app/vorhaben.py`: Vorhaben, Links, Preise, Alternativen, Käufe; `bewertung` legt fest, was „bester Preis“ heißt
 - `app/rueckgaengig.py`: merkt sich die letzten Änderungen (nur im Speicher) und nimmt sie zurück
 - `app/importe.py`: Leser für Text, CSV, xlsx, Browser-Lesezeichen und „Seite lesen“; Vorschau und Übernahme
